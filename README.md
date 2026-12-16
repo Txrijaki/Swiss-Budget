@@ -1,33 +1,26 @@
-# Swiss Budget Optimizer
+# Swiss Budget Optimizer — PWA
 
-A lightweight Progressive Web App (PWA) for personal budget planning in Switzerland.
+## GitHub Pages deployment (HTTPS)
+1. Create a GitHub repository, for example `swiss-budget-optimizer`.
+2. Upload **all contents of this folder** to the repository root (not the containing folder).
+3. Open **Settings → Pages**.
+4. Under **Build and deployment**, select **Deploy from a branch**.
+5. Select branch `main` and folder `/ (root)`, then Save.
+6. Wait for GitHub Pages to publish the site. Its `https://<username>.github.io/<repository>/` URL uses HTTPS.
 
-## Project files
+## Install on iPhone
+1. Open the published HTTPS URL in Safari.
+2. Tap Share → Add to Home Screen.
+3. Enable “Open as Web App” if that option is shown, then tap Add.
 
-Upload the PWA package contents to the repository root:
-- `index.html` — application
-- `manifest.webmanifest` — PWA manifest
-- `sw.js` — offline app-shell cache
-- `icons/` — install icons
+## Included
+- `index.html` — app, adapted for PWA installation.
+- `manifest.webmanifest` — app name, icons and standalone display mode.
+- `sw.js` — caches the app shell for offline startup after the first successful load.
+- `icons/` — app icons.
 
-## Publish with GitHub Pages
+## Data and privacy
+The app continues to store its budget data in browser `localStorage`. This PWA package does not add cloud sync or a server-side database. Data is not automatically shared between devices. Keep using the app's JSON export as a backup.
 
-1. Open **Settings → Pages**.
-2. Under **Build and deployment**, choose **Deploy from a branch**.
-3. Choose branch **main** and folder **/(root)**, then Save.
-4. Wait for GitHub Pages to publish the site.
-5. Open the published HTTPS URL. The app can then be installed from the browser.
-
-> The repository is currently private. GitHub Pages availability for private repositories depends on the account plan. If Pages cannot be enabled, change repository visibility to Public under **Settings → General → Danger Zone → Change visibility**.
-
-## PWA and offline use
-
-The service worker caches the app shell on first successful visit. HTTPS (or localhost for development) is required for service-worker installation.
-
-## Data
-
-Budget data is stored locally in browser `localStorage`. This package does not provide cloud sync or cross-device synchronization. Use the app's JSON export to back up data.
-
-## Updating the offline cache
-
-When changing the app shell, increment the `CACHE_NAME` version in `sw.js` so installed clients fetch the updated files.
+## Updating
+After uploading changed files to GitHub, the service worker cache is versioned in `sw.js`. If you change the app later, increment `CACHE_NAME` (for example `sbo-pwa-v2`) to force a fresh app-shell cache.
