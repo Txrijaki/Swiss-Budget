@@ -43,6 +43,6 @@ async function newCategory(){const name=prompt(t('catName'));if(name===null||!na
 async function removeExpense(id){if(!confirm(t('confirm')))return;try{const item=(await all(E)).find(x=>x.id===id&&x.profileId===pid());if(item)await del(E,id);if(editing===id)editing=null;await render();if(window.SBNotify)window.SBNotify(t('deleted'))}catch(e){alert(t('error'))}}
 async function init(options){ctx=Object.assign(ctx,options||{});try{if(!db)db=await openDB();await render()}catch(e){const root=document.getElementById('expenseApp');if(root)root.innerHTML='<div class="card notice warn">'+t('error')+'</div>';console.error(e)}}
 async function exportAll(){return {expenses:await all(E),categories:await all(C)}}
-async function importAll(data){if(!data||!Array.isArray(data.expenses)||!Array.isArray(data.categories))throw new Error('Invalid expense backup');for(const x of data.categories){if(x&&x.id&&x.profileId&&x.name)await put(C,x)}for(const x of data.expenses){if(x&&x.id&&x.profileId&&Number.isFinite(Number(x.amount))&&x.amount>0&&/^\\d{4}-\\d{2}-\\d{2}$/.test(x.date))await put(E,x)}await render()}
+async function importAll(data){if(!data||!Array.isArray(data.expenses)||!Array.isArray(data.categories))throw new Error('Invalid expense backup');for(const x of data.categories){if(x&&x.id&&x.profileId&&x.name)await put(C,x)}for(const x of data.expenses){if(x&&x.id&&x.profileId&&Number.isFinite(Number(x.amount))&&x.amount>0&&/^\d{4}-\d{2}-\d{2}$/.test(x.date))await put(E,x)}await render()}
 window.ExpenseManager={init,render,exportAll,importAll};
 })();
