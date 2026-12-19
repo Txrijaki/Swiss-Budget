@@ -14,13 +14,14 @@
 3. Enable “Open as Web App” if that option is shown, then tap Add.
 
 ## Included
-- `index.html` — app, adapted for PWA installation.
+- `index.html`, `app.css` and `js/` — the current app.
 - `manifest.webmanifest` — app name, icons and standalone display mode.
 - `sw.js` — caches the app shell for offline startup after the first successful load.
-- `icons/` — app icons.
+- `icon-192.png`, `icon-512.png` and `icon-maskable-512.png` — app icons in the root.
+- `swiss-budget-optimizer-pwa.zip` — historical archive from an older version.
 
 ## Data and privacy
-The app continues to store its budget data in browser `localStorage`. This PWA package does not add cloud sync or a server-side database. Data is not automatically shared between devices. Keep using the app's JSON export as a backup.
+The app stores profiles, budgets, goals, history and expenses in browser IndexedDB. Existing browser data is migrated from the earlier storage format. Use the JSON export for backups and to transfer data to another device. For development and verification details, see [PROJECT.md](PROJECT.md).
 
 ## Updating
 After uploading changed files to GitHub, the service worker cache is versioned in `sw.js`. If you change the app later, increment `CACHE_NAME` (for example `sbo-pwa-v2`) to force a fresh app-shell cache.

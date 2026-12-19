@@ -1,0 +1,115 @@
+export const CATEGORIES = [
+  ['housing', 'Wohnen', 'Жильё'],
+  ['food', 'Lebensmittel', 'Продукты'],
+  ['restaurants', 'Gastronomie', 'Рестораны'],
+  ['transport', 'Transport', 'Транспорт'],
+  ['health', 'Gesundheit', 'Здоровье'],
+  ['insurance', 'Versicherungen', 'Страхование'],
+  ['communication', 'Kommunikation', 'Связь'],
+  ['leisure', 'Freizeit', 'Досуг'],
+  ['sport', 'Sport', 'Спорт'],
+  ['clothing', 'Kleidung', 'Одежда'],
+  ['education', 'Bildung', 'Образование'],
+  ['subscriptions', 'Abonnements', 'Подписки'],
+  ['personal-care', 'Körperpflege', 'Личная гигиена'],
+  ['gifts', 'Geschenke', 'Подарки'],
+  ['taxes', 'Steuern', 'Налоги'],
+  ['other', 'Sonstiges', 'Прочее'],
+];
+export const WORDS = {
+  de: {
+    title: 'Ausgaben erfassen',
+    lead: 'Erfasse tatsächliche Ausgaben. Sie werden getrennt vom geplanten Budget gespeichert.',
+    amount: 'Betrag (CHF)',
+    category: 'Kategorie',
+    date: 'Datum',
+    note: 'Notiz (optional)',
+    type: 'Ausgabeart',
+    regular: 'Einzelne Ausgabe',
+    recurring: 'Regelmässig · monatlich',
+    once: 'Einmalige Sonderausgabe',
+    add: 'Ausgabe speichern',
+    update: 'Änderungen speichern',
+    cancel: 'Abbrechen',
+    month: 'Monat',
+    filter: 'Kategorie filtern',
+    total: 'Ausgaben im Monat',
+    count: 'Transaktionen',
+    list: 'Transaktionsverlauf',
+    newCat: '+ Eigene Kategorie',
+    catSave: 'Kategorie speichern',
+    catCancel: 'Abbrechen',
+    empty: 'Keine Ausgaben für diesen Zeitraum.',
+    edit: 'Bearbeiten',
+    del: 'Löschen',
+    confirm: 'Diese Ausgabe löschen?',
+    catName: 'Name der neuen Kategorie',
+    invalid: 'Bitte Betrag, Datum und Kategorie prüfen.',
+    saved: 'Ausgabe gespeichert.',
+    deleted: 'Ausgabe gelöscht.',
+    catExists: 'Kategorie existiert bereits.',
+    catAdded: 'Kategorie hinzugefügt.',
+    all: 'Alle Kategorien',
+    error: 'Speichern fehlgeschlagen. Browser-Speicher prüfen.',
+    uncat: 'Ohne Kategorie',
+  },
+  ru: {
+    title: 'Учёт расходов',
+    lead: 'Записывай фактические расходы. Они хранятся отдельно от планового бюджета.',
+    amount: 'Сумма (CHF)',
+    category: 'Категория',
+    date: 'Дата',
+    note: 'Заметка (необязательно)',
+    type: 'Тип расхода',
+    regular: 'Обычный расход',
+    recurring: 'Регулярный · ежемесячный',
+    once: 'Разовый особый расход',
+    add: 'Сохранить расход',
+    update: 'Сохранить изменения',
+    cancel: 'Отмена',
+    month: 'Месяц',
+    filter: 'Фильтр категории',
+    total: 'Расходы за месяц',
+    count: 'Операций',
+    list: 'История операций',
+    newCat: '+ Своя категория',
+    catSave: 'Сохранить категорию',
+    catCancel: 'Отмена',
+    empty: 'За этот период расходов нет.',
+    edit: 'Изменить',
+    del: 'Удалить',
+    confirm: 'Удалить этот расход?',
+    catName: 'Название новой категории',
+    invalid: 'Проверь сумму, дату и категорию.',
+    saved: 'Расход сохранён.',
+    deleted: 'Расход удалён.',
+    catExists: 'Такая категория уже существует.',
+    catAdded: 'Категория добавлена.',
+    all: 'Все категории',
+    error: 'Не удалось сохранить данные. Проверь хранилище.',
+    uncat: 'Без категории',
+  },
+};
+
+Object.assign(WORDS.de, {
+  kicker: 'AUSGABEN',
+  readError: 'Ausgaben konnten nicht geladen werden.',
+  recurringHint:
+    'Regelmässige Ausgaben ergänzen ab dem erfassten Monat das Budget.',
+});
+Object.assign(WORDS.ru, {
+  kicker: 'РАСХОДЫ',
+  readError: 'Не удалось загрузить расходы.',
+  recurringHint: 'Регулярные расходы дополняют бюджет с указанного месяца.',
+});
+
+export function categoryList(profile, custom, lang) {
+  const categories = new Map(
+    CATEGORIES.map(([id, de, ru]) => ['sys-' + id, lang === 'ru' ? ru : de]),
+  );
+  for (const category of custom) categories.set(category.id, category.name);
+  for (const row of profile.custom) {
+    categories.set(row.expenseCategoryId ?? 'budget-' + row.id, row.name);
+  }
+  return categories;
+}
