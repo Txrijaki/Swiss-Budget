@@ -14,7 +14,7 @@ test('mobile payroll uses year-specific manual values offline', async ({
     .getByRole('button', { name: 'Einstellungen' })
     .tap();
   const form = page.locator('#payrollForm');
-  await page.locator('#incomeSettings summary').tap();
+  await page.locator('#incomeSettings > summary').tap();
   await form.locator('[name=enable]').check();
   await form.locator('[name=year]').selectOption('2027');
   await form.locator('[name=canton]').selectOption('GE');

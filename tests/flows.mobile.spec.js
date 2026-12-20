@@ -42,7 +42,7 @@ test('touch, forms, localized views, modals and charts fit the mobile viewport',
   await fit(page, 'dashboard');
   await expect(page.locator('#chart .col')).toHaveCount(3);
   await tapNav(page, 'Einstellungen');
-  await page.locator('#incomeSettings summary').tap();
+  await page.locator('#incomeSettings > summary').tap();
   await page.locator('#gross').tap();
   await expect(page.locator('#gross')).toBeFocused();
   await expect(page.locator('#gross')).toHaveAttribute('inputmode', 'decimal');
