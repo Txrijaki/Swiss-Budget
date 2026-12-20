@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sbo-pwa-v9';
+const CACHE_NAME = 'sbo-pwa-v10';
 const APP_SHELL = [
   './',
   './index.html',

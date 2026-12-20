@@ -1,4 +1,4 @@
-import { zurichDate } from './months.mjs';
+import { expenseTotals, zurichDate } from './months.mjs';
 import { categoryList, WORDS } from './expense-labels.mjs';
 import {
   cents,
@@ -90,18 +90,17 @@ export function createExpenses(root, api) {
         return order[filters.exSort] || date || a.id.localeCompare(b.id);
       });
     const currency = (value) => money(value, lang, 2);
-    const total = (plans) =>
-      visible.reduce(
-        (sum, row) =>
-          (row.type === 'recurring') === plans ? sum + cents(row.amount) : sum,
-        0,
-      ) / 100;
+    const source = period.journal ?? period.rows;
+    const known = period.journalKnown || expenseTotals(source).count !== null;
+    const actual = expenseTotals(visible, known).actualExpenses;
+    const plans = visible.filter((row) => row.type === 'recurring');
     return `
-        <p id="exFiltered" role="status">${t('filtered')} <b id="exFilteredCount">${visible.length}</b> · <b id="exFilteredTotal">${currency(total(false))}</b>${
-          visible.some((row) => row.type === 'recurring')
-            ? ` · ${t('scheduled')} <b id="exFilteredPlan">${currency(total(true))}</b>`
-            : ''
-        }</p>
+        <p id="exFiltered" role="status">${t('filtered')} <b id="exFilteredCount">${visible.length}</b>
+          · ${t('total')} <b id="exFilteredTotal">${actual === null ? '—' : currency(actual / 100)}</b>${
+            plans.length
+              ? ` · ${t('scheduled')} <b id="exFilteredPlan">${currency(plans.reduce((sum, row) => sum + cents(row.amount), 0) / 100)}</b>`
+              : ''
+          }</p>
         ${
           visible.length
             ? `<div class="expense-scroll" tabindex="0" role="region" aria-labelledby="exJournal">
@@ -173,16 +172,19 @@ export function createExpenses(root, api) {
       );
     const paymentName = (row) =>
       esc(row.name || categories.get(row.categoryId) || t('uncat'));
-    const monthlyRows = rows.filter((row) => row.type !== 'recurring-payment');
-    const total =
-      monthlyRows.reduce((sum, row) => sum + cents(row.amount), 0) / 100;
+    const totals = expenseTotals(rows, period.known);
+    const display = (amount) =>
+      amount === null ? '—' : currency(amount / 100);
+    const plannedAmount = (entries) =>
+      period.known || planned.length ? sum(entries) : '—';
     root.innerHTML = `
       <div class="kicker">${t('kicker')}</div>
       <h1 class="h1">${t('title')}</h1>
       <p class="lead">${t('lead')}</p>
       <div class="grid stats">
-        <div class="card stat"><label>${t('total')}</label><strong id="exTotal">${currency(total)}</strong><small>${month}</small></div>
-        <div class="card stat"><label>${t('count')}</label><strong id="exCount">${monthlyRows.length}</strong><small>${t('list')}</small></div>
+        <div class="card stat"><label>${t('total')}</label><strong id="exTotal">${display(totals.actualExpenses)}</strong><small>${month}</small></div>
+        <div class="card stat"><label>${t('additional')}</label><strong id="exExtra">${display(totals.additionalExpenses)}</strong></div>
+        <div class="card stat"><label>${t('count')}</label><strong id="exCount">${totals.count ?? '—'}</strong><small>${t('list')}</small></div>
       </div>
       <div class="card expense-entry">
         <h2>${edit ? t('update') : t('title')}</h2>
@@ -244,9 +246,9 @@ export function createExpenses(root, api) {
       </div>
       <div class="card expense-entry">
         <h2>${t('payments')} · ${month}</h2>
-        <div class="line"><span>${t('scheduled')}</span><b id="exScheduled">${sum(planned)}</b></div>
-        <div class="line"><span>${t('paid')}</span><b id="exPaid">${sum(paidRows)}</b></div>
-        <div class="line"><span>${t('remaining')}</span><b id="exRemaining">${sum(planned.filter((row) => !paid.has(row.id)))}</b></div>
+        <div class="line"><span>${t('scheduled')}</span><b id="exScheduled">${plannedAmount(planned)}</b></div>
+        <div class="line"><span>${t('paid')}</span><b id="exPaid">${display(totals.confirmedRecurring)}</b></div>
+        <div class="line"><span>${t('remaining')}</span><b id="exRemaining">${plannedAmount(planned.filter((row) => !paid.has(row.id)))}</b></div>
         ${
           planned.some((row) => !paid.has(row.id)) && month <= today.slice(0, 7)
             ? `<div class="field">

@@ -26,13 +26,7 @@ export function nextMonth(month) {
     : month.slice(0, 4) + '-' + String(number + 1).padStart(2, '0');
 }
 
-export function snapshot(
-  profile,
-  month,
-  recurring,
-  categories,
-  carriedFrom = null,
-) {
+export function snapshot(profile, month, recurring, categories) {
   const salary = calculatePayroll(profile);
   const payroll = Object.fromEntries(
     payrollKeys.map((key) => [
@@ -63,24 +57,55 @@ export function snapshot(
     budget,
     recurring,
     categories: [...savedNames.values()],
-    carriedFrom,
+    carriedFrom: null,
+  };
+}
+
+// Expense totals are in rappen. A persisted operation also establishes known facts.
+export function expenseTotals(rows, known = false) {
+  let additionalExpenses = 0;
+  let confirmedRecurring = 0;
+  let count = 0;
+  for (const row of rows) {
+    if (row.type === 'recurring-payment')
+      confirmedRecurring += cents(row.amount);
+    else if (row.type === 'regular' || row.type === 'one-time')
+      additionalExpenses += cents(row.amount);
+    else continue;
+    count++;
+  }
+  if (!known && count === 0) {
+    return {
+      additionalExpenses: null,
+      confirmedRecurring: null,
+      actualExpenses: null,
+      count: null,
+    };
+  }
+  return {
+    additionalExpenses,
+    confirmedRecurring,
+    actualExpenses: additionalExpenses + confirmedRecurring,
+    count,
   };
 }
 
 export function monthTotals(base, operations, history) {
   const expenses = operations.filter((row) => row.type !== 'recurring');
-  const planned =
-    base?.budget === null || !base
-      ? null
-      : base.budget.reduce((sum, row) => sum + row.amount, 0) +
-        base.recurring.reduce((sum, row) => sum + cents(row.amount), 0);
-  const actualExpenses = expenses.length
-    ? expenses.reduce((sum, row) => sum + cents(row.amount), 0)
+  const schedule =
+    base?.recurring ?? operations.filter((row) => row.type === 'recurring');
+  const plannedRecurring =
+    base || schedule.length
+      ? schedule.reduce((sum, row) => sum + cents(row.amount), 0)
+      : null;
+  const planned = base?.budget
+    ? base.budget.reduce((sum, row) => sum + row.amount, 0) + plannedRecurring
     : null;
   const net = base?.payroll.net ?? null;
   return {
     planned,
-    actualExpenses,
+    plannedRecurring,
+    ...expenseTotals(expenses, Boolean(base)),
     plannedSavings:
       planned === null || net === null ? null : Math.max(0, net - planned),
     actualSavings: history ? cents(history.actual) : null,

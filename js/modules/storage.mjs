@@ -1,5 +1,11 @@
 import { cents, validDate } from './finance.mjs';
-import { monthTotals, nextMonth, snapshot, zurichDate } from './months.mjs';
+import {
+  expenseTotals,
+  monthTotals,
+  nextMonth,
+  snapshot,
+  zurichDate,
+} from './months.mjs';
 import { BACKUP_VERSION, LEGACY_KEY, migrateLegacy } from './state.mjs';
 
 const DB = 'swiss-budget-expenses';
@@ -142,29 +148,29 @@ function advanceMonth(record, table, receive, now, after) {
   for (const profile of profiles) {
     collect(
       {
-        existing: table(MONTHS).getAllKeys(
+        existing: table(MONTHS).getAll(
           IDBKeyRange.bound(
             [profile.id, previous],
             [profile.id, months.at(-1)],
           ),
         ),
-        recurring: recurringThrough(table, profile.id, months.at(-1)),
+        recurring: recurringThrough(table, profile.id, previous),
         categories: table(CATEGORIES).index('profileId').getAll(profile.id),
       },
       receive,
       ({ existing, recurring, categories }) => {
-        const saved = new Set(existing.map((key) => key[1]));
+        const saved = new Map(existing.map((entry) => [entry.month, entry]));
+        let prior = null;
         for (const month of months) {
-          if (!saved.has(month))
-            table(MONTHS).add(
-              snapshot(
-                profile,
-                month,
-                recurring.filter((row) => row.date.slice(0, 7) <= month),
-                categories,
-                month === previous ? null : previous,
-              ),
-            );
+          const existingMonth = saved.get(month);
+          if (existingMonth) {
+            prior = existingMonth;
+            continue;
+          }
+          prior = prior
+            ? { ...prior, month, carriedFrom: prior.month }
+            : snapshot(profile, month, recurring, categories);
+          table(MONTHS).add(prior);
         }
         if (--remaining === 0) after(true);
       },
@@ -318,18 +324,27 @@ export async function openStore() {
       return now > observedMonth ? mutate([], () => {}, now) : queue;
     },
     async readPeriod(profileId, month, end = month) {
-      const { rows, journal, recurring, categories, historical } = await read(
-        [EXPENSES, CATEGORIES, MONTHS],
-        (table) => ({
-          rows: monthRows(table, profileId, month),
-          ...(end !== month
-            ? { journal: monthRows(table, profileId, month, end) }
-            : {}),
-          recurring: recurringThrough(table, profileId, month),
-          categories: table(CATEGORIES).index('profileId').getAll(profileId),
-          historical: table(MONTHS).get([profileId, month]),
-        }),
-      );
+      const {
+        rows,
+        journal,
+        recurring,
+        categories,
+        historical,
+        journalSnapshot,
+      } = await read([EXPENSES, CATEGORIES, MONTHS], (table) => ({
+        rows: monthRows(table, profileId, month),
+        ...(end !== month
+          ? {
+              journal: monthRows(table, profileId, month, end),
+              journalSnapshot: table(MONTHS).getKey(
+                IDBKeyRange.bound([profileId, month], [profileId, end]),
+              ),
+            }
+          : {}),
+        recurring: recurringThrough(table, profileId, month),
+        categories: table(CATEGORIES).index('profileId').getAll(profileId),
+        historical: table(MONTHS).get([profileId, month]),
+      }));
       const groups = new Map();
       for (const row of recurring) {
         groups.set(
@@ -350,13 +365,11 @@ export async function openStore() {
           categoryId,
           amount,
         })),
-        extra: rows.reduce(
-          (sum, row) =>
-            row.type === 'regular' || row.type === 'one-time'
-              ? sum + cents(row.amount)
-              : sum,
-          0,
-        ),
+        known: Boolean(historical) || month === observedMonth,
+        journalKnown:
+          Boolean(historical || journalSnapshot) ||
+          (month <= observedMonth && observedMonth <= end),
+        extra: expenseTotals(rows, true).additionalExpenses,
       };
     },
     saveExpense(item, editing) {
