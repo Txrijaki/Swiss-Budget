@@ -289,11 +289,28 @@
             <h1 class="h1" data-i18n="dashboardTitle">
               Dein Budget auf einen Blick
             </h1>
-            <p class="lead" data-i18n="dashboardLead">
-              Bruttolohn eingeben – die Planung passt die Ausgaben an dein
-              Lebensmodell an.
-            </p>
-            <div class="card" style="margin-bottom: 14px">
+            <div class="card dash-controls">
+              <div class="field">
+                <label for="dashMonth"></label
+                ><input type="month" id="dashMonth" />
+              </div>
+              <div class="field">
+                <label for="dashMode"></label
+                ><select id="dashMode">
+                  <option value="actual">Aktuell</option>
+                  <option value="budget">Budget</option>
+                  <option value="total">Gesamt</option>
+                </select>
+              </div>
+              <details id="dashSettings">
+                <summary></summary>
+                <div id="dashOrder"></div>
+              </details>
+              <div class="hint" id="dashSource"></div>
+              <div class="notice" id="dashExplain"></div>
+              <div class="hint" id="actualExpenseSummary" role="status"></div>
+            </div>
+            <div class="card" id="dashSalary" style="margin-bottom: 14px">
               <div class="salarybox">
                 <div class="field">
                   <label for="salaryMode" data-i18n="salaryMode"
@@ -342,48 +359,50 @@
                 verteilt, damit Rücklagen realistisch geplant werden.
               </div>
             </div>
-            <div class="grid stats">
-              <div class="card stat">
-                <label data-i18n="netLabel">Geschätztes Netto</label
-                ><strong id="net">—</strong
-                ><small data-i18n="netHint">nach modellierten Abzügen</small>
+            <div id="dashBlocks" class="grid">
+              <div class="grid stats" data-block="overview">
+                <div class="card stat">
+                  <label data-i18n="netLegend"></label
+                  ><strong id="net">—</strong>
+                </div>
+                <div class="card stat">
+                  <label data-i18n="expenseLegend"></label
+                  ><strong id="spend">—</strong>
+                </div>
+                <div class="card stat">
+                  <label data-i18n="savingLegend"></label
+                  ><strong id="left">—</strong>
+                </div>
+                <div class="card stat">
+                  <label data-i18n="rateLabel"></label
+                  ><strong id="rate">—</strong>
+                </div>
               </div>
-              <div class="card stat">
-                <label data-i18n="expenseLabel">Geplante Ausgaben</label
-                ><strong id="spend">—</strong
-                ><small data-i18n="includingReserves">inkl. Rücklagen</small>
+              <div class="card" data-block="metrics"></div>
+              <div class="card" data-block="goal"></div>
+              <div class="card" data-block="structure"></div>
+              <div class="card" data-block="top"></div>
+              <div class="card" data-block="transactions"></div>
+              <div class="card" data-block="payments"></div>
+              <div class="card" data-block="compare"></div>
+              <div class="card" data-block="variance"></div>
+              <div class="card" data-block="deductions">
+                <h2 data-i18n="deductionBreakdown">
+                  Automatische Fixabzüge vom Lohn
+                </h2>
+                <div id="dashboardDeductions"></div>
               </div>
-              <div class="card stat">
-                <label data-i18n="leftLabel">Übrig / Sparpotenzial</label
-                ><strong id="left">—</strong
-                ><small data-i18n="afterCosts"
-                  >nach allen geplanten Kosten</small
-                >
-              </div>
-              <div class="card stat">
-                <label data-i18n="rateLabel">Sparquote</label
-                ><strong id="rate">—</strong
-                ><small data-i18n="ofNet">vom geschätzten Netto</small>
-              </div>
-            </div>
-            <div class="card" style="margin-bottom: 14px">
-              <h2 data-i18n="deductionBreakdown">
-                Automatische Fixabzüge vom Lohn
-              </h2>
-              <div id="dashboardDeductions"></div>
-            </div>
-            <div class="grid two">
-              <div class="card">
+
+              <div class="card" data-block="distribution">
                 <h2 data-i18n="distribution">Verteilung deines Nettolohns</h2>
                 <div id="distribution"></div>
               </div>
-              <div class="card">
+              <div class="card" data-block="recommendation">
                 <h2 data-i18n="recommendation">Budgetempfehlung</h2>
                 <div id="recommendation"></div>
               </div>
-            </div>
-            <div class="grid two" style="margin-top: 14px">
-              <div class="card">
+
+              <div class="card" data-block="models">
                 <h2 data-i18n="modelCompare">Lebensqualität anpassen</h2>
                 <div class="models" id="dashModels">
                   <button class="model" data-model="comfort">
@@ -408,12 +427,11 @@
                 </div>
                 <div class="notice" id="modelText"></div>
               </div>
-              <div class="card">
+              <div class="card" data-block="cashflow">
                 <h2 data-i18n="cashflow">Monatlicher Cashflow</h2>
                 <div class="chart" id="chart"></div>
               </div>
             </div>
-            <p class="hint" id="actualExpenseSummary" role="status"></p>
             <div class="teststatus" id="calcStatus"></div>
           </section>
           <section class="view" id="view-budget">

@@ -199,6 +199,14 @@ function normalizedProfile(input, profileId, lang, strict) {
         }),
       );
   }
+  if (isObject(input.dashboard)) {
+    const list = (value) =>
+      Array.isArray(value) ? [...new Set(value.filter(id))] : [];
+    profile.dashboard = {
+      order: list(input.dashboard.order),
+      hidden: list(input.dashboard.hidden),
+    };
+  }
   return profile;
 }
 
@@ -441,6 +449,11 @@ export function decodeBackup(backup) {
             (!entry.standardSerafe ||
               (Array.isArray(entry.budget) &&
                 entry.budget.some((row) => row?.id === 'serafe'))))) &&
+        (entry.goal === undefined ||
+          (isObject(entry.goal) &&
+            typeof entry.goal.name === 'string' &&
+            finiteMoney(entry.goal.saved) &&
+            finiteMoney(entry.goal.target))) &&
         isObject(entry.payroll) &&
         payrollKeys.every(
           (key) =>
@@ -449,7 +462,10 @@ export function decodeBackup(backup) {
         (entry.budget === null ||
           uniqueRows(
             entry.budget,
-            (row) => typeof row.name === 'string' && moneyInCents(row.amount),
+            (row) =>
+              (row.categoryId === undefined || id(row.categoryId)) &&
+              typeof row.name === 'string' &&
+              moneyInCents(row.amount),
           )) &&
         uniqueRows(
           entry.recurring,

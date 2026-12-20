@@ -47,8 +47,12 @@ test('budget plus a local-month expense survives reload', async ({ page }) => {
   await expect(page.locator('[data-ex-del]')).toHaveCount(1);
   await navigate(page, 'Dashboard');
   const spending = async () => Math.round(Number((await page.locator('#spend').innerText()).replace(/[^\d.]/g, '')) * 100) / 100;
+  await expect.poll(spending).toBe(50);
+  await page.locator('#dashMode').selectOption('total');
   await expect.poll(spending).toBe(total);
   await page.reload();
+  await expect.poll(spending).toBe(50);
+  await page.locator('#dashMode').selectOption('total');
   await expect.poll(spending).toBe(total);
   await navigate(page, 'Budget');
   await expect(food).toHaveValue('200');

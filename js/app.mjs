@@ -1,4 +1,6 @@
-import { zurichDate } from './modules/months.mjs';
+import { createDashboard } from './modules/dashboard-view.mjs';
+import { dashboard, previousMonth } from './modules/dashboard.mjs';
+import { snapshot, zurichDate } from './modules/months.mjs';
 import {
   BASE,
   MODELS,
@@ -315,29 +317,96 @@ function renderDeductions(target, profile, c) {
       .join('') + `<p class="hint">${tr('deductionsHint')}</p>`;
 }
 
-function paintDashboard(profile, summary, categories, status) {
+let journalTarget;
+const dash = createDashboard({
+  cash,
+  tr,
+  persist,
+  refresh: () => render(),
+  open(target) {
+    journalTarget = target;
+    show('expenses');
+  },
+  async pay(profileId, month, id, date, revoke) {
+    try {
+      await write((db) =>
+        revoke
+          ? db.undoPayment(profileId, revoke)
+          : db.confirmPayment(profileId, month, id, date),
+      );
+      periods.clear();
+      if (activeProfile().id === profileId) {
+        notify(WORDS[state.lang].paymentSaved);
+        await render();
+      }
+    } catch (error) {
+      writeError(error);
+    }
+  },
+});
+
+async function renderDashboard(profile, isCurrent) {
+  const today = zurichDate().slice(0, 7);
+  const { month, mode } = dash.prepare(profile, state.lang, today);
+  paintDashboard(profile, null, null, 'expenseLoading');
+  try {
+    if (!store || blocked) throw new ConflictError();
+    const current = month === today;
+    const [data, prior] = await Promise.all([
+      current
+        ? readPeriod(profile.id, month)
+        : store.readMonth(profile.id, month),
+      store.readMonth(profile.id, previousMonth(month)),
+    ]);
+    if (!isCurrent()) return;
+    if (today !== zurichDate().slice(0, 7)) return render();
+    const base = current
+      ? snapshot(profile, month, data.schedule, data.categories)
+      : data.base;
+    const report = dashboard(
+      base,
+      current ? data.rows : [...data.operations, ...data.knownRecurring],
+      mode,
+    );
+    const previous = dashboard(
+      prior.base,
+      [...prior.operations, ...prior.knownRecurring],
+      mode,
+    );
+    const largest = dash.paint(report, previous, month);
+    if (current)
+      renderDeductions('dashboardDeductions', profile, payroll(profile));
+    paintDashboard(profile, report, largest, null, current);
+  } catch (error) {
+    if (!isCurrent()) return;
+    readError(error);
+    paintDashboard(profile, null, null, 'expenseUnavailable');
+  }
+}
+
+function paintDashboard(profile, summary, largest, status, current) {
   const modelText = tr(
     'model' + profile.model[0].toUpperCase() + profile.model.slice(1),
   );
   $('modelText').textContent = modelText;
   const el = $('actualExpenseSummary');
-  el.textContent = status
-    ? tr(status)
-    : tr('budgetPlus') + ' · ' + cash(summary.spending);
+  el.textContent = status ? tr(status) : '';
   el.classList.toggle('notice', status === 'expenseUnavailable');
   el.classList.toggle('warn', status === 'expenseUnavailable');
-  if (!summary) {
-    for (const id of ['spend', 'left', 'rate']) $(id).textContent = '—';
+  $('net').textContent = summary?.net == null ? '—' : cash(summary.net);
+  $('spend').textContent =
+    summary?.spending == null ? '—' : cash(summary.spending);
+  if (summary?.balance == null) {
+    for (const id of ['left', 'rate']) $(id).textContent = '—';
     $('left').className = '';
     for (const id of ['distribution', 'chart', 'recommendation'])
       $(id).replaceChildren();
     return;
   }
-  const { net, spending, balance, rate, rows } = summary;
-  $('spend').textContent = cash(spending);
+  const { net, spending, balance, rate } = summary;
   $('left').textContent = cash(balance);
   $('left').className = balance >= 0 ? 'good' : 'bad';
-  $('rate').textContent = rate.toFixed(1) + '%';
+  $('rate').textContent = rate === null ? '—' : rate.toFixed(1) + '%';
   const dist = [
     [tr('netLegend'), net],
     [tr('expenseLegend'), spending],
@@ -357,24 +426,10 @@ function paintDashboard(profile, summary, categories, status) {
         `<div class="col"><i style="height:${(value / chartMax) * 100}%"></i><small>${name}</small></div>`,
     )
     .join('');
-  const planned = rows.reduce(
-    (max, row) => (!max || row.amount > max.amount ? row : max),
-    null,
-  );
-  const recurring = summary.recurring.reduce(
-    (max, row) => (!max || row.amount > max.amount ? row : max),
-    null,
-  );
-  const largest =
-    recurring && (!planned || recurring.amount > planned.amount)
-      ? (categoryList(profile, categories, state.lang).get(
-          recurring.categoryId,
-        ) ?? WORDS[state.lang].uncat)
-      : planned && budgetName(planned, profile, state.lang);
   $('recommendation').innerHTML = `
     <div class="notice ${balance < 0 ? 'warn' : ''}">${tr(balance < 0 ? 'deficit' : 'surplus')} · <b>${cash(Math.abs(balance))}</b></div>
     <p class="muted">${tr('largest')} · <b>${largest ? esc(largest) : '—'}</b></p>
-    <p class="muted">${tr('savePotential')} <b>${cash(Math.max(0, balance))}</b>.</p><p class="hint">${modelText}</p>`;
+    <p class="muted">${tr('savePotential')} <b>${cash(Math.max(0, balance))}</b>.</p><p class="hint">${current ? modelText : ''}</p>`;
 }
 
 function paintBudget(profile, rows) {
@@ -382,13 +437,26 @@ function paintBudget(profile, rows) {
     .map(
       (row) => `
     <tr><td><input aria-label="${tr('category')}" data-rowname="${esc(row.id)}" value="${esc(budgetName(row, profile, state.lang))}"></td>
-    <td><input aria-label="${tr('manualBudget')}" type="number" inputmode="decimal" min="0" step=".01" data-rowamount="${esc(row.id)}" value="${row.amount / 100}"></td>
+    <td><input aria-label="${tr('manualBudget')}" type="number" inputmode="decimal" min="0" step=".01" data-rowamount="${esc(row.id)}" value="${row.amount / 100}"><small class="good"></small></td>
     <td><button class="btn" type="button" data-remove="${esc(row.id)}" aria-label="${tr('delete')}">×</button></td></tr>`,
     )
     .join('');
 }
 
-function paintBudgetTotals(profile, summary, categories, status) {
+function paintBudgetTotals(profile, summary, data, status) {
+  const categories = data?.categories;
+  const paid = new Map(
+    (data?.rows ?? [])
+      .filter((row) => row.type === 'recurring-payment')
+      .map((row) => [row.scheduleId, row]),
+  );
+  for (const input of $('budgetRows').querySelectorAll('[data-rowamount]')) {
+    const payment = paid.get('budget:' + input.dataset.rowamount);
+    const label = input.nextElementSibling;
+    label.textContent = payment
+      ? WORDS[state.lang].paid + ' · ' + cash(cents(payment.amount))
+      : '';
+  }
   $('budgetTotal').textContent = summary ? cash(summary.budget) : '—';
   const groups = $('budgetRecurring');
   groups.replaceChildren();
@@ -538,7 +606,9 @@ async function render({ rebuildBudget = true } = {}) {
     return renderMonthView();
   }
   if (page === 'expenses') {
-    if (expenseView) return expenseView.render(profile, state.lang);
+    const target = journalTarget;
+    journalTarget = null;
+    if (expenseView) return expenseView.render(profile, state.lang, target);
     try {
       const { createExpenses } = await import('./modules/expenses.mjs');
       if (isCurrent()) {
@@ -565,7 +635,7 @@ async function render({ rebuildBudget = true } = {}) {
             if (profileId === state.activeProfileId) return render();
           },
         });
-        await expenseView.render(profile, state.lang);
+        await expenseView.render(profile, state.lang, target);
       }
     } catch (error) {
       readError(error);
@@ -574,19 +644,13 @@ async function render({ rebuildBudget = true } = {}) {
     return;
   }
 
+  if (page === 'dashboard') return renderDashboard(profile, isCurrent);
   const salary = payroll(profile);
-  if (page === 'dashboard') {
-    $('net').textContent = cash(cents(salary.net));
-    renderDeductions('dashboardDeductions', profile, salary);
-  }
   if (page === 'budget' && rebuildBudget)
     paintBudget(profile, budgetRows(profile, Number(month.slice(0, 4))));
   const paint = (data, status) => {
     const summary = data ? summarizeMonth(profile, month, data, salary) : null;
-    if (page === 'dashboard')
-      paintDashboard(profile, summary, data?.categories, status);
-    if (page === 'budget')
-      paintBudgetTotals(profile, summary, data?.categories, status);
+    if (page === 'budget') paintBudgetTotals(profile, summary, data, status);
     if (page === 'goals') paintGoal(profile, summary, status);
   };
   const cached = periods.get(periodKey(profile.id, month))?.data;
@@ -890,7 +954,9 @@ function bind() {
     persist('goalAdded');
     render();
   };
-  $('historyMonth').onchange = () => {
+  // Desktop WebKit uses a text fallback. A second render on blur would close the editor.
+  const historyField = $('historyMonth');
+  historyField[historyField.type === 'text' ? 'oninput' : 'onchange'] = () => {
     syncHistoryInput();
     renderMonthView();
   };

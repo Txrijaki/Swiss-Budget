@@ -333,6 +333,8 @@ test('Module 1 filters, archive and recurring confirmation are usable offline on
   await expect(page.locator('#exTotal')).toHaveText(chf(0, 2));
   await tapNav(page, 'Dashboard');
   await expect(page.locator('#spend')).not.toHaveText('—');
+  await page.locator('#dashMode').selectOption('total');
+  await expect(page.locator('#spend')).not.toHaveText('—');
   const before = await page.locator('#spend').innerText();
 
   await context.setOffline(true);
@@ -343,6 +345,9 @@ test('Module 1 filters, archive and recurring confirmation are usable offline on
   await expect(page.locator('#exExtra')).toHaveText(chf(0, 2));
   await expect(page.locator('#exTotal')).toHaveText(chf(17.9, 2));
   await tapNav(page, 'Dashboard');
+  await page.locator('#dashMode').selectOption('actual');
+  await expect(page.locator('#spend')).toHaveText(chf(17.9));
+  await page.locator('#dashMode').selectOption('total');
   await expect(page.locator('#spend')).toHaveText(before);
   await tapNav(page, 'Ausgaben');
   await page.locator('#exSearch').fill('Mobil');

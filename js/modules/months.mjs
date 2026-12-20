@@ -31,6 +31,36 @@ export function nextMonth(month) {
     : month.slice(0, 4) + '-' + String(number + 1).padStart(2, '0');
 }
 
+const links = new Map(
+  Object.entries({
+    rent: 'housing',
+    health: 'health',
+    phone: 'communication',
+    serafe: 'taxes',
+    liability: 'insurance',
+    household: 'insurance',
+    subscriptions: 'subscriptions',
+    transport: 'transport',
+    food: 'food',
+    coffee: 'restaurants',
+    hygiene: 'personal-care',
+    clothes: 'clothing',
+    leisure: 'leisure',
+    restaurants: 'restaurants',
+    medical: 'health',
+    unexpected: 'other',
+  }),
+);
+
+export function budgetCategory(row) {
+  if (row.categoryId || row.expenseCategoryId)
+    return row.categoryId ?? row.expenseCategoryId;
+  if (links.has(row.id)) return 'sys-' + links.get(row.id);
+  return row.id.startsWith('custom-exp-')
+    ? row.id.slice(11)
+    : 'budget-' + row.id;
+}
+
 export function snapshot(profile, month, recurring, categories) {
   const salary = calculatePayroll(profile);
   const payroll = Object.fromEntries(
@@ -41,6 +71,7 @@ export function snapshot(profile, month, recurring, categories) {
   );
   const budget = budgetRows(profile, Number(month.slice(0, 4))).map((row) => ({
     id: row.id,
+    categoryId: budgetCategory(row),
     name: row.name,
     amount: row.amount,
   }));
@@ -59,6 +90,7 @@ export function snapshot(profile, month, recurring, categories) {
     profileId: profile.id,
     month,
     payroll,
+    goal: { ...profile.goal },
     budget,
     recurring,
     categories: [...savedNames.values()],

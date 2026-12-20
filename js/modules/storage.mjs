@@ -1,5 +1,6 @@
 import { cents, validDate } from './finance.mjs';
 import {
+  budgetCategory,
   carrySnapshot,
   expenseTotals,
   monthTotals,
@@ -439,7 +440,28 @@ export async function openStore() {
               });
             };
             receive(table(MONTHS).get([profileId, month]), (history) => {
-              if (history)
+              if (scheduleId.startsWith('budget:')) {
+                const profile = record.state.profiles.find(
+                  (p) => p.id === profileId,
+                );
+                const base =
+                  history ??
+                  (month === record.observedMonth
+                    ? snapshot(profile, month, [], [])
+                    : null);
+                const row = base?.budget?.find(
+                  (item) => 'budget:' + item.id === scheduleId,
+                );
+                if (!row || row.amount <= 0) throw new ConflictError();
+                save({
+                  profileId,
+                  type: 'recurring',
+                  date,
+                  name: row.name,
+                  amount: row.amount / 100,
+                  categoryId: budgetCategory(row),
+                });
+              } else if (history)
                 save(history.recurring.find((row) => row.id === scheduleId));
               else
                 receive(expenses.get(scheduleId), (schedule) => {

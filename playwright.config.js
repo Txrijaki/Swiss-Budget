@@ -16,6 +16,11 @@ module.exports = defineConfig({
       use: chromium,
     },
     {
+      name: 'desktop-webkit',
+      testIgnore: '**/*.mobile.spec.js',
+      use: { browserName: 'webkit' },
+    },
+    {
       name: 'android-pixel-7',
       testMatch: '**/*.mobile.spec.js',
       use: { ...devices['Pixel 7'], ...chromium },

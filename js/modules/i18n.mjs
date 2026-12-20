@@ -488,6 +488,7 @@ export function money(amount, lang, precision = 0, minimum = precision) {
   return formatters
     .get(key)
     .format(amount)
+    .replaceAll('’', "'")
     .replace(/^CHF\s+/, 'CHF ')
     .replace(/\s+CHF$/, ' CHF');
 }

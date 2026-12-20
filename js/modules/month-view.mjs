@@ -22,7 +22,7 @@ const WORDS = {
     planned: 'Budget gesamt',
     actualExpenses: 'Tatsächliche Ausgaben gesamt',
     plannedRecurring: 'Geplante regelmässige Zahlungen',
-    confirmedRecurring: 'Bestätigte regelmässige Zahlungen',
+    confirmedRecurring: 'Bestätigte Zahlungen',
     additionalExpenses: 'Zusätzliche Ausgaben',
     plannedSavings: 'Geplante Ersparnisse',
     actualSavings: 'Tatsächliche Ersparnisse',
@@ -53,7 +53,7 @@ const WORDS = {
     planned: 'Бюджет всего',
     actualExpenses: 'Фактические расходы всего',
     plannedRecurring: 'Плановые регулярные платежи',
-    confirmedRecurring: 'Подтверждённые регулярные платежи',
+    confirmedRecurring: 'Подтверждённые платежи',
     additionalExpenses: 'Дополнительные расходы',
     plannedSavings: 'Плановые накопления',
     actualSavings: 'Фактические накопления',
@@ -172,7 +172,14 @@ export function createMonthView(root, api) {
             : entered;
         const amount = row.querySelector('[name="line-amount"]').value;
         return name && amount !== ''
-          ? [{ id: row.dataset.budgetId, name, amount: cents(amount) }]
+          ? [
+              {
+                ...original,
+                id: row.dataset.budgetId,
+                name,
+                amount: cents(amount),
+              },
+            ]
           : [];
       },
     );
@@ -199,6 +206,7 @@ export function createMonthView(root, api) {
     const base = {
       profileId: profile.id,
       month,
+      goal: data.base?.goal,
       carriedFrom: data.base?.carriedFrom ?? null,
       standardSerafe: Boolean(
         data.base?.standardSerafe &&
