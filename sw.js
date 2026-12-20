@@ -1,47 +1,62 @@
-const CACHE_NAME = 'sbo-pwa-v7';
+const CACHE_NAME = 'sbo-pwa-v8';
 const APP_SHELL = [
   './',
   './index.html',
-  './js/modules/expenses.js',
+  './app.css',
+  './js/app.mjs',
+  './js/modules/expense-labels.mjs',
+  './js/modules/expenses.mjs',
+  './js/modules/finance.mjs',
+  './js/modules/i18n.mjs',
+  './js/modules/state.mjs',
+  './js/modules/storage.mjs',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
-  './icon-maskable-512.png'
+  './icon-maskable-512.png',
 ];
+const urls = new Set(
+  APP_SHELL.map((path) => new URL(path, self.registration.scope).href),
+);
 
-self.addEventListener('install', event => {
+self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting())
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
+      await cache.addAll(
+        APP_SHELL.map((path) => new Request(path, { cache: 'reload' })),
+      );
+      await self.skipWaiting();
+    })(),
   );
 });
 
-self.addEventListener('activate', event => {
+self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key.startsWith('sbo-pwa-') && key !== CACHE_NAME).map(key => caches.delete(key))))
-      .then(() => self.clients.claim())
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(
+        keys
+          .filter((key) => key.startsWith('sbo-pwa-') && key !== CACHE_NAME)
+          .map((key) => caches.delete(key)),
+      );
+      await self.clients.claim();
+    })(),
   );
 });
 
-self.addEventListener('fetch', event => {
-  const req = event.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
-
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  const appHome = url.href.split('?')[0];
+  const key =
+    request.mode === 'navigate' && urls.has(appHome) ? appHome : url.href;
+  if (!urls.has(key)) return;
   event.respondWith(
-    caches.match(req).then(cached => {
-      if (cached) return cached;
-      return fetch(req).then(response => {
-        if (response && response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(req, copy));
-        }
-        return response;
-      }).catch(() => {
-        if (req.mode === 'navigate') return caches.match('./index.html');
-        throw new Error('Offline and resource not cached');
-      });
-    })
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
+      return (await cache.match(key)) ?? fetch(request);
+    })(),
   );
 });

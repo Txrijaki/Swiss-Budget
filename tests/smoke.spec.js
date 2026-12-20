@@ -35,7 +35,7 @@ test('budget plus a local-month expense survives reload', async ({ page }) => {
   await expect(food).toHaveValue('200');
   const planned = await page.locator('#budgetTotal').innerText();
   expect(planned).not.toBe(previous);
-  const total = Number(planned.replace(/\D/g, '')) + 50;
+  const total = Math.round(Number(planned.replace(/[^\d.]/g, '')) * 100 + 5000) / 100;
   expect(total).toBeGreaterThan(50);
 
   await navigate(page, 'Ausgaben');
@@ -45,7 +45,7 @@ test('budget plus a local-month expense survives reload', async ({ page }) => {
   await page.locator('#expenseForm button[type=submit]').click();
   await expect(page.locator('[data-ex-del]')).toHaveCount(1);
   await navigate(page, 'Dashboard');
-  const spending = async () => Number((await page.locator('#spend').innerText()).replace(/\D/g, ''));
+  const spending = async () => Math.round(Number((await page.locator('#spend').innerText()).replace(/[^\d.]/g, '')) * 100) / 100;
   await expect.poll(spending).toBe(total);
   await page.reload();
   await expect.poll(spending).toBe(total);

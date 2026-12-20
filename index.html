@@ -1,263 +1,843 @@
 <!doctype html>
 <html lang="de">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#174b3d">
-<meta name="description" content="Persönliche Budgetplanung für die Schweiz – offline nutzbar.">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Budget Optimizer">
-<link rel="manifest" href="./manifest.webmanifest">
-<link rel="apple-touch-icon" href="./icon-192.png">
-<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
-<title>Swiss Budget Optimizer</title>
-<style>
-:root{--bg:#f3f6f3;--panel:#fff;--ink:#17231e;--muted:#6d7b73;--line:#dfe7e1;--green:#174b3d;--soft:#e4efe8;--red:#b64b43;--amber:#946319;--shadow:0 8px 28px #173d2c0b}
-[data-theme="dark"]{--bg:#111a16;--panel:#1b2821;--ink:#edf4ef;--muted:#a5b3aa;--line:#304139;--green:#8bc6a8;--soft:#263e32;--red:#f18c83;--amber:#e6b55e;--shadow:0 8px 28px #0003}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}button,input,select{font:inherit}button{cursor:pointer}.wrap{max-width:1180px;margin:auto;padding:22px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:25px}.brand{display:flex;align-items:center;gap:11px}.logo{width:39px;height:39px;border-radius:12px;background:var(--green);color:white;display:grid;place-items:center;font-weight:850}.brand b{font-size:17px}.brand small{display:block;color:var(--muted);font-size:11px}.actions{display:flex;gap:7px}.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:9px 13px;border-radius:10px;font-weight:650}.btn.primary{background:var(--green);border-color:var(--green);color:white}.btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--green);outline-offset:2px}.btn:disabled{opacity:.5;cursor:not-allowed}.shell{display:grid;grid-template-columns:205px 1fr;gap:23px}.sidebar{align-self:start;position:sticky;top:18px}.nav{display:grid;gap:5px}.nav button{text-align:left;border:0;background:transparent;color:var(--muted);padding:11px 12px;border-radius:10px;font-weight:650}.nav button.active,.nav button:hover{background:var(--soft);color:var(--green)}.mobile{display:none}.content{min-width:0}.view{display:none}.view.active{display:block}.kicker{font-size:11px;letter-spacing:1.3px;font-weight:800;color:var(--green);text-transform:uppercase}.h1{font-size:clamp(27px,4vw,37px);line-height:1.13;letter-spacing:-1.2px;margin:5px 0 8px}.lead{color:var(--muted);margin:0 0 22px}.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow);min-width:0}.card h2{font-size:17px;letter-spacing:-.3px;margin:0 0 13px}.grid{display:grid;gap:14px}.stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:15px}.stat label{display:block;color:var(--muted);font-size:12px;font-weight:650}.stat strong{display:block;font-size:clamp(21px,2.7vw,29px);letter-spacing:-.8px;margin-top:5px}.stat small{color:var(--muted);font-size:11px}.two{grid-template-columns:1.1fr .9fr}.three{grid-template-columns:repeat(3,minmax(0,1fr))}.field{margin-bottom:13px}.field label{display:block;color:var(--muted);font-size:12px;font-weight:650;margin-bottom:5px}.field input,.field select{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:11px 12px}.hint{font-size:11px;color:var(--muted);margin-top:5px}.salarybox{display:flex;gap:10px;align-items:end}.salarybox .field{flex:1;margin:0}.moneyinput{position:relative}.moneyinput input{font-size:23px;font-weight:750;padding:13px 55px 13px 13px}.moneyinput span{position:absolute;right:13px;top:50%;transform:translateY(-50%);color:var(--muted);font-weight:700}.models{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.model{border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:15px;border-radius:12px;text-align:left}.model strong{display:block;margin-bottom:4px}.model small{color:var(--muted);display:block;line-height:1.4}.model.selected{border:2px solid var(--green);background:var(--soft);padding:14px}.bar{height:9px;background:var(--line);border-radius:30px;overflow:hidden}.bar span{height:100%;display:block;background:var(--green);border-radius:30px}.line{display:flex;justify-content:space-between;gap:10px;margin:10px 0;font-size:13px}.muted{color:var(--muted)}.notice{padding:12px 14px;border-radius:11px;background:var(--soft);color:var(--green);font-size:12px;margin:12px 0}.notice.warn{background:color-mix(in srgb,var(--amber) 12%,var(--panel));color:var(--amber)}.table{width:100%;border-collapse:collapse;font-size:13px}.table th,.table td{padding:10px 6px;border-bottom:1px solid var(--line);text-align:left}.table th{font-size:11px;color:var(--muted)}.table td:last-child,.table th:last-child{text-align:right}.table input{max-width:125px;width:100%;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);text-align:right}.pill{display:inline-block;padding:4px 8px;border-radius:99px;background:var(--soft);color:var(--green);font-size:11px;font-weight:750}.good{color:var(--green)}.bad{color:var(--red)}.chart{height:135px;display:flex;align-items:end;gap:12px;padding:12px 8px 0}.col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:6px}.col i{width:min(44px,75%);background:var(--green);border-radius:7px 7px 2px 2px;min-height:3px}.col small{font-size:10px;color:var(--muted)}.foot{font-size:11px;color:var(--muted);margin:20px 0}.hide{display:none!important}.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 15px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.show{opacity:1}.teststatus{font-size:11px;color:var(--muted);margin-top:12px}
-@media(max-width:850px){.wrap{padding:15px}.shell{grid-template-columns:1fr}.sidebar{display:none}.mobile{display:flex;gap:5px;overflow:auto;margin-bottom:17px}.mobile button{white-space:nowrap;border:1px solid var(--line);background:var(--panel);color:var(--muted);padding:8px 11px;border-radius:9px}.mobile button.active{background:var(--soft);color:var(--green)}.stats{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
-@media(max-width:540px){.wrap{padding:12px}.top{margin-bottom:17px}.brand small{max-width:155px}.actions .btn{font-size:12px;padding:8px}.card{padding:15px}.models{grid-template-columns:1fr}.salarybox{align-items:stretch;flex-direction:column}.three{grid-template-columns:1fr}.table{font-size:12px}}
-.history-chart{display:flex;align-items:flex-end;gap:10px;min-height:190px;padding:16px 4px 4px;overflow-x:auto;border-bottom:1px solid var(--line)}.history-bar{min-width:42px;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:170px;gap:6px}.history-bar-fill{width: min(34px,75%);background:var(--green);border-radius:7px 7px 2px 2px;min-height:2px}.history-bar small{font-size:11px;color:var(--muted);white-space:nowrap}.history-bar b{font-size:11px}.history-row{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}@media(max-width:520px){.history-chart{gap:7px}.history-bar{min-width:36px}} </style>
-</head>
-<body>
-<div class="wrap">
-<header class="top">
- <div class="brand"><div class="logo">SB</div><div><b>Swiss Budget Optimizer</b><small id="brandSub">Persönliche Budgetplanung · Schweiz</small></div></div>
- <div class="actions"><button class="btn" id="language">RU</button><button class="btn" id="theme" title="Theme">◐</button></div>
-</header>
-<div class="mobile" id="mobileNav"></div>
-<div class="shell">
-<aside class="sidebar"><nav class="nav" id="nav"></nav><div class="notice" id="localNote">Offline nutzbar. Deine Daten bleiben in diesem Browser.</div></aside>
-<main class="content">
-<section class="view active" id="view-onboarding">
- <div class="kicker" data-i18n="welcomeKicker">START</div><h1 class="h1" data-i18n="welcomeTitle">Wie möchtest du leben?</h1><p class="lead" data-i18n="welcomeLead">Wähle dein gewünschtes Lebensmodell. Region und bekannte Grundannahmen sind bereits vorbelegt und später anpassbar.</p>
- <div class="card" id="profileCreateCard" style="margin-bottom:14px"><h2 data-i18n="profileCreate">Persönliches Profil erstellen</h2><p class="hint" data-i18n="profileHint">Angaben für Steuern, Versicherungen und Rücklagen. Unbekannte Werte hier eintragen.</p><div class="grid three">
-<div class="field"><label data-i18n="profileName">Profilname</label><input id="profileName" value="Mein Profil"></div>
-<div class="field"><label data-i18n="age">Alter</label><input id="pAge" type="number" min="16" max="100" value="19"></div>
-<div class="field"><label data-i18n="permit">Aufenthaltsbewilligung</label><select id="pPermit"><option value="S">Ausweis S</option><option value="B">Ausweis B</option><option value="C">Ausweis C</option><option value="other">Andere</option></select></div>
-<div class="field"><label data-i18n="family">Familienstand</label><select id="pFamily"><option value="single">Alleinstehend</option><option value="married">Verheiratet</option></select></div>
-<div class="field"><label data-i18n="children">Kinder</label><input id="pChildren" type="number" min="0" value="0"></div>
-<div class="field"><label data-i18n="church">Kirchensteuer</label><select id="pChurch"><option value="no">Nein</option><option value="yes">Ja</option></select></div>
-<div class="field"><label data-i18n="canton">Kanton</label><select id="pCanton"><option value="BE">Bern</option></select></div>
-<div class="field"><label data-i18n="municipality">Gemeinde</label><input id="pMunicipality" value="Thun"></div>
-<div class="field"><label data-i18n="rent">Miete / Haushaltsbeitrag CHF/Monat</label><input id="pRent" type="number" min="0" value="420"></div>
-<div class="field"><label data-i18n="healthPremium">Krankenkasse netto CHF/Monat</label><input id="pHealth" type="number" min="0" value="130"></div>
-<div class="field"><label data-i18n="householdSize">Personen im Haushalt (Serafe)</label><input id="pHousehold" type="number" min="1" value="5"></div>
-<div class="field"><label data-i18n="serafeAnnual">Serafe Jahresgebühr CHF</label><input id="pSerafe" type="number" min="0" value="335"></div>
-<div class="field"><label data-i18n="workHours">Arbeitsstunden pro Woche</label><input id="pHours" type="number" min="0" max="80" value="42"></div>
-<div class="field"><label data-i18n="nbuRate">NBU-Abzug % laut Lohnabrechnung</label><input id="pNbu" type="number" min="0" max="10" step=".01" value="0"></div>
-<div class="field"><label data-i18n="bvgMonthly">BVG Arbeitnehmeranteil CHF/Monat</label><input id="pBvg" type="number" min="0" value="0"></div>
-<div class="field"><label data-i18n="taxTariff">Quellensteuer-Tarif</label><select id="pTariff"><option value="A0N">A0N · alleinstehend, keine Kinder, keine Kirchensteuer</option><option value="A0Y">A0Y · mit Kirchensteuer</option><option value="other">Anderer / unbekannt</option></select></div>
-<div class="field"><label data-i18n="taxRate">Quellensteuer-Satz % falls bekannt</label><input id="pTax" type="number" min="0" max="30" step=".01" value="4.5"></div>
-</div><div class="notice warn" data-i18n="profileNote">Quellensteuer hängt vom offiziellen Tarif und Monatsbrutto ab. NBU und BVG sind arbeitgeber-/kassenspezifisch.</div></div><div class="card"><h2 data-i18n="lifeTitle">Dein Lebensstil</h2>
-  <div class="models" id="onboardModels">
-   <button class="model" data-model="comfort"><strong data-i18n="comfort">Komfort</strong><small data-i18n="comfortDesc">Mehr Spielraum für Freizeit, Essen und spontane Ausgaben.</small></button>
-   <button class="model selected" data-model="balanced"><strong data-i18n="balanced">Ausgewogen</strong><small data-i18n="balancedDesc">Gute Lebensqualität mit regelmässigen Rücklagen.</small></button>
-   <button class="model" data-model="saver"><strong data-i18n="saver">Sparfokus</strong><small data-i18n="saverDesc">Bewusste Ausgaben und möglichst hohe Sparrate.</small></button>
-  </div>
-  <div class="notice" data-i18n="minimalNotice">Das ist die einzige notwendige Auswahl. Du kannst später alle Annahmen ändern.</div>
-  <button class="btn primary" id="continue" data-i18n="continue">Weiter zum Dashboard →</button>
- </div>
-</section>
-<section class="view" id="view-dashboard">
- <div class="kicker" data-i18n="overview">ÜBERSICHT</div><h1 class="h1" data-i18n="dashboardTitle">Dein Budget auf einen Blick</h1><p class="lead" data-i18n="dashboardLead">Bruttolohn eingeben – die Planung passt die Ausgaben an dein Lebensmodell an.</p>
- <div class="card" style="margin-bottom:14px">
-  <div class="salarybox"><div class="field"><label data-i18n="salaryMode">Lohnangabe</label><select id="salaryMode"><option value="gross" data-i18n="grossMode">Brutto eingeben</option><option value="net" data-i18n="netMode">Netto eingeben</option></select></div><div class="field"><label id="salaryInputLabel" data-i18n="grossLabel">Bruttolohn pro Monat</label><div class="moneyinput"><input id="gross" type="number" min="0" step="50" value="970"><span>CHF</span></div></div><div class="field" style="max-width:180px"><label data-i18n="paymentsLabel">Lohnzahlungen</label><select id="payments"><option value="12">12×</option><option value="13">13×</option></select></div><button class="btn primary" id="recalc" data-i18n="recalculate">Berechnen</button></div>
-  <div class="hint" data-i18n="grossHint">Bei 13 Monatslöhnen wird das Jahresbrutto auf 12 Monate verteilt, damit Rücklagen realistisch geplant werden.</div>
- </div>
- <div class="grid stats">
-  <div class="card stat"><label data-i18n="netLabel">Geschätztes Netto</label><strong id="net">—</strong><small data-i18n="netHint">nach modellierten Abzügen</small></div>
-  <div class="card stat"><label data-i18n="expenseLabel">Geplante Ausgaben</label><strong id="spend">—</strong><small data-i18n="includingReserves">inkl. Rücklagen</small></div>
-  <div class="card stat"><label data-i18n="leftLabel">Übrig / Sparpotenzial</label><strong id="left">—</strong><small data-i18n="afterCosts">nach allen geplanten Kosten</small></div>
-  <div class="card stat"><label data-i18n="rateLabel">Sparquote</label><strong id="rate">—</strong><small data-i18n="ofNet">vom geschätzten Netto</small></div>
- </div>
- <div class="card" style="margin-bottom:14px"><h2 data-i18n="deductionBreakdown">Automatische Fixabzüge vom Lohn</h2><div id="dashboardDeductions"></div></div>
- <div class="grid two">
-  <div class="card"><h2 data-i18n="distribution">Verteilung deines Nettolohns</h2><div id="distribution"></div></div>
-  <div class="card"><h2 data-i18n="recommendation">Budgetempfehlung</h2><div id="recommendation"></div></div>
- </div>
- <div class="grid two" style="margin-top:14px">
-  <div class="card"><h2 data-i18n="modelCompare">Lebensqualität anpassen</h2><div class="models" id="dashModels">
-   <button class="model" data-model="comfort"><strong data-i18n="comfort">Komfort</strong><small data-i18n="comfortDesc">Mehr Spielraum für Freizeit, Essen und spontane Ausgaben.</small></button>
-   <button class="model" data-model="balanced"><strong data-i18n="balanced">Ausgewogen</strong><small data-i18n="balancedDesc">Gute Lebensqualität mit regelmässigen Rücklagen.</small></button>
-   <button class="model" data-model="saver"><strong data-i18n="saver">Sparfokus</strong><small data-i18n="saverDesc">Bewusste Ausgaben und möglichst hohe Sparrate.</small></button>
-  </div><div class="notice" id="modelText"></div></div>
-  <div class="card"><h2 data-i18n="cashflow">Monatlicher Cashflow</h2><div class="chart" id="chart"></div><div class="line muted"><span data-i18n="netLegend">Netto</span><span data-i18n="expenseLegend">Ausgaben</span><span data-i18n="savingLegend">Übrig</span></div></div>
- </div>
- <p class="hint" id="actualExpenseSummary"></p><div class="teststatus" id="calcStatus"></div>
-</section>
-<section class="view" id="view-budget">
- <div class="kicker" data-i18n="budgetKicker">DETAILS</div><h1 class="h1" data-i18n="budgetTitle">Dein Budgetplan</h1><p class="lead" data-i18n="budgetLead">Die Beträge werden aus deinem Lebensmodell abgeleitet. Passe einzelne Positionen bei Bedarf an.</p>
- <div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><h2 data-i18n="monthlyExpenses">Monatliche Ausgaben & Reserven</h2><button class="btn" id="addCategory" data-i18n="addCategory">+ Kategorie</button></div><table class="table"><thead><tr><th data-i18n="category">Kategorie</th><th data-i18n="amount">CHF / Monat</th><th></th></tr></thead><tbody id="budgetRows"></tbody></table><div class="line"><b data-i18n="total">Total</b><b id="budgetTotal">—</b></div><p class="hint" data-i18n="annualTip">Jährliche Rechnungen durch 12 teilen und als monatliche Reserve eintragen.</p></div>
-</section>
-<section class="view" id="view-expenses"><div id="expenseApp"></div></section>
-<section class="view" id="view-history">
- <div class="kicker" data-i18n="historyKicker">MONATSABSCHLUSS</div><h1 class="h1" data-i18n="historyTitle">Sparhistorie</h1><p class="lead" data-i18n="historyLead">Trage am Monatsende ein, wie viel du tatsächlich zurücklegen konntest. Die Grafik zeigt deine realen Ersparnisse.</p>
- <div class="card" style="margin-bottom:14px"><h2 data-i18n="monthEntry">Monat erfassen</h2><div class="grid three">
- <div class="field"><label data-i18n="month">Monat</label><input id="historyMonth" type="month"></div>
- <div class="field"><label data-i18n="actualSaved">Tatsächlich gespart (CHF)</label><input id="actualSaved" type="number" min="0" step="1" placeholder="z. B. 250"></div>
- <div class="field"><label data-i18n="comment">Notiz (optional)</label><input id="historyNote" placeholder="—"></div></div><button class="btn primary" id="saveHistory" data-i18n="saveMonth">Monat speichern</button><p class="hint" data-i18n="historyHint">Der Betrag wird von dir eingetragen und nicht aus dem geplanten Sparpotenzial geschätzt.</p></div>
- <div class="card" style="margin-bottom:14px"><h2 data-i18n="savingsChart">Tatsächliche Ersparnisse pro Monat</h2><div id="historyChart" class="history-chart"></div><div class="line"><b data-i18n="totalSavedHistory">Gesamt gespart (erfasste Monate)</b><b id="historyTotal">—</b></div></div>
- <div class="card"><h2 data-i18n="historyTable">Monatsübersicht</h2><div id="historyRows"></div></div>
-</section>
-<section class="view" id="view-goals">
- <div class="kicker" data-i18n="goalsKicker">ZIELE</div><h1 class="h1" data-i18n="goalsTitle">Deine Rücklagen</h1><p class="lead" data-i18n="goalsLead">Plane einen Notgroschen oder ein anderes Sparziel.</p>
- <div class="grid two"><div class="card"><h2 data-i18n="goalSetup">Sparziel einrichten</h2><div class="field"><label data-i18n="goalName">Name</label><input id="goalName" value="Notgroschen"></div><div class="field"><label data-i18n="goalTarget">Zielbetrag (CHF)</label><input id="goalTarget" type="number" min="1" value="5000"></div><div class="field"><label data-i18n="alreadySaved">Bereits gespart (CHF)</label><input id="alreadySaved" type="number" min="0" value="300"></div><div class="field" style="margin-top:10px"><label data-i18n="addToGoal">Zusätzlich zum Sparziel hinzufügen (CHF)</label><input id="goalContribution" type="number" min="0" value="0"></div><button class="btn" id="addGoalContribution" data-i18n="addContribution">Fortschritt aktualisieren</button><button class="btn primary" id="saveGoal" data-i18n="saveGoal">Ziel speichern</button></div>
- <div class="card"><h2 data-i18n="progress">Fortschritt</h2><div class="line"><b id="goalLabel">Notgroschen</b><span class="pill" id="goalPercent">6%</span></div><div class="bar"><span id="goalBar" style="width:6%"></span></div><div class="line"><span class="muted" id="goalSoFar">300 CHF</span><b id="goalRemain">4’700 CHF</b></div><div class="notice" id="goalEta">—</div></div></div>
-</section>
-<section class="view" id="view-settings">
- <div class="kicker" data-i18n="settingsKicker">ANNAHMEN</div><h1 class="h1" data-i18n="settingsTitle">Region & Berechnung</h1><p class="lead" data-i18n="settingsLead">Wenige Angaben im Startformular – Details und Annahmen bleiben hier editierbar.</p>
- <div class="card" style="margin-bottom:14px"><h2 data-i18n="profiles">Profile verwalten</h2><div class="grid two"><div class="field"><label data-i18n="activeProfile">Aktives Profil</label><select id="profileSelect"></select></div><div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap"><button class="btn" id="newProfile" data-i18n="newProfile">+ Neues Profil</button><button class="btn" id="editProfile" data-i18n="editProfile">Profilangaben bearbeiten</button><button class="btn" id="deleteProfile" data-i18n="deleteProfile">Profil löschen</button></div></div></div>
-<div class="card" style="margin-bottom:14px"><h2 data-i18n="deductionBreakdown">Automatische Fixabzüge vom Lohn</h2><div id="deductionRows"></div><div class="notice warn" data-i18n="deductionNote">BUV zahlt normalerweise der Arbeitgeber; NBU wird üblicherweise dem Arbeitnehmer belastet.</div><p class="hint"><a href="https://www.sv.fin.be.ch/de/start/themen/steuern-berechnen/quellensteuer.html" target="_blank" rel="noopener">Offizieller Quellensteuer-Rechner Bern</a> · <a href="https://www.bsv.admin.ch/de/beitraege-im-ueberblick" target="_blank" rel="noopener">Sozialversicherungsbeiträge</a></p></div>
-<div class="card"><h2 data-i18n="personalAssumptions">Persönliche Annahmen</h2><div class="grid three">
-  <div class="field"><label data-i18n="age">Alter</label><input id="age" type="number" min="16" max="100" value="19"></div>
-  <div class="field"><label data-i18n="permit">Aufenthaltsbewilligung</label><select id="permit"><option value="S">S</option><option value="B">B</option><option value="C">C</option><option value="other">Andere</option></select></div>
-  <div class="field"><label data-i18n="family">Haushalt</label><select id="family"><option value="single">Alleinstehend, keine Kinder</option><option value="married">Verheiratet</option><option value="children">Mit Kindern</option></select></div>
-  <div class="field"><label data-i18n="church">Kirchensteuer</label><select id="church"><option value="no">Nein</option><option value="yes">Ja</option></select></div>
-  <div class="field"><label data-i18n="region">Steuerregion</label><select id="region"><option value="2">Bern · Region 2 (Thun)</option></select></div>
-  <div class="field"><label data-i18n="taxRate">Geschätzter Quellensteuer-Satz (%)</label><input id="taxRate" type="number" min="0" max="30" step=".1" value="4.5"></div>
-  <div class="field"><label data-i18n="socialRate">AHV/IV/EO/ALV-Modell (%)</label><input id="socialRate" type="number" min="0" max="20" step=".1" value="6.4"></div>
-  <div class="field"><label data-i18n="bvg">BVG Arbeitnehmeranteil (CHF/Monat)</label><input id="bvg" type="number" min="0" value="0"><div class="hint">0 = gesetzliche Sparminimum-Schätzung; Risikobeitrag separat laut Pensionskasse.</div></div><div class="field"><label data-i18n="nbuRate">NBU-Satz laut Lohnabrechnung (%)</label><input id="nbuRate" type="number" min="0" max="10" step=".01" value="0"><div class="hint">Ohne betriebsspezifischen Satz keine belastbare Berechnung.</div></div>
-  <div class="field"><label data-i18n="otherDeduct">Weitere Abzüge (CHF/Monat)</label><input id="otherDeduct" type="number" min="0" value="0"></div>
- </div><div class="notice warn" data-i18n="taxDisclaimer">Steuern und Abzüge sind Schätzwerte. Der effektive Quellensteuertarif, BVG und NBU hängen von deiner konkreten Situation und dem Arbeitgeber ab. Mit der Lohnabrechnung prüfen.</div><button class="btn primary" id="saveSettings" data-i18n="saveSettings">Annahmen speichern & neu berechnen</button></div>
- <div class="card" style="margin-top:14px"><h2 data-i18n="dataManagement">Datensicherung</h2><p class="muted" data-i18n="dataText">Exportiere deine Daten oder importiere eine Sicherung.</p><div class="actions"><button class="btn" id="export" data-i18n="export">JSON exportieren</button><button class="btn" id="import" data-i18n="import">JSON importieren</button><input class="hide" id="importFile" type="file" accept="application/json"><button class="btn" id="reset" data-i18n="reset">Zurücksetzen</button></div></div>
-</section>
-<div class="foot" data-i18n="disclaimer">Planungsmodell, keine verbindliche Steuer- oder Lohnabrechnung. Keine Steuer-, Rechts- oder Anlageberatung.</div>
-</main></div></div><div class="toast" id="toast"></div>
-<script src="./js/modules/expenses.js"></script>
-<script>
-'use strict';
-const $=id=>document.getElementById(id);
-const BASE=[
- {id:'rent',name:'Miete / Beitrag Haushalt',base:420,type:'fixed'},
- {id:'health',name:'Krankenkasse netto nach Prämienverbilligung',base:130,type:'fixed'},
- {id:'phone',name:'Telefon & Internet',base:15,type:'fixed'},
- {id:'serafe',name:'Serafe-Haushaltsabgabe (jährlich ÷ 12)',base:335/12,type:'fixed'},
- {id:'liability',name:'Haftpflicht',base:8,type:'fixed'},
- {id:'household',name:'Hausrat',base:0,type:'fixed'},
- {id:'subscriptions',name:'Abonnemente',base:50,type:'fixed'},
- {id:'transport',name:'ÖV',base:80,type:'fixed'},
- {id:'food',name:'Lebensmittel',base:250,type:'variable'},
- {id:'coffee',name:'Kaffee / Snacks',base:40,type:'variable'},
- {id:'hygiene',name:'Hygiene',base:30,type:'variable'},
- {id:'clothes',name:'Kleidung',base:40,type:'variable'},
- {id:'leisure',name:'Freizeit',base:70,type:'variable'},
- {id:'restaurants',name:'Restaurants',base:40,type:'variable'},
- {id:'medical',name:'Gesundheitsreserve',base:30,type:'reserve'},
- {id:'unexpected',name:'Unvorhergesehenes',base:40,type:'reserve'}
-];
-const MODELS={comfort:{factor:1.18,desc:'Mehr Spielraum für Freizeit, Essen und spontane Ausgaben.'},balanced:{factor:1,desc:'Gute Lebensqualität mit regelmässigen Rücklagen.'},saver:{factor:.78,desc:'Reduzierte variable Ausgaben, höhere Sparrate.'}};
-const I18N={
-de:{brandSub:'Persönliche Budgetplanung · Schweiz',welcomeKicker:'START',welcomeTitle:'Wie möchtest du leben?',welcomeLead:'Wähle dein gewünschtes Lebensmodell. Region und bekannte Grundannahmen sind bereits vorbelegt und später anpassbar.',lifeTitle:'Dein Lebensstil',comfort:'Komfort',comfortDesc:'Mehr Spielraum für Freizeit, Essen und spontane Ausgaben.',balanced:'Ausgewogen',balancedDesc:'Gute Lebensqualität mit regelmässigen Rücklagen.',saver:'Sparfokus',saverDesc:'Bewusste Ausgaben und möglichst hohe Sparrate.',minimalNotice:'Das ist die einzige notwendige Auswahl. Du kannst später alle Annahmen ändern.',continue:'Weiter zum Dashboard →',overview:'ÜBERSICHT',dashboardTitle:'Dein Budget auf einen Blick',dashboardLead:'Bruttolohn eingeben – die Planung passt die Ausgaben an dein Lebensmodell an.',grossLabel:'Bruttolohn pro Monat',paymentsLabel:'Lohnzahlungen',recalculate:'Berechnen',grossHint:'Bei 13 Monatslöhnen wird das Jahresbrutto auf 12 Monate verteilt, damit Rücklagen realistisch geplant werden.',netLabel:'Geschätztes Netto',netHint:'nach modellierten Abzügen',expenseLabel:'Geplante Ausgaben',includingReserves:'inkl. Rücklagen',leftLabel:'Übrig / Sparpotenzial',afterCosts:'nach allen geplanten Kosten',rateLabel:'Sparquote',ofNet:'vom geschätzten Netto',distribution:'Verteilung deines Nettolohns',recommendation:'Budgetempfehlung',modelCompare:'Lebensqualität anpassen',cashflow:'Monatlicher Cashflow',netLegend:'Netto',expenseLegend:'Ausgaben',savingLegend:'Übrig',budgetKicker:'DETAILS',budgetTitle:'Dein Budgetplan',budgetLead:'Die Beträge werden aus deinem Lebensmodell abgeleitet. Passe einzelne Positionen bei Bedarf an.',monthlyExpenses:'Monatliche Ausgaben & Reserven',addCategory:'+ Kategorie',category:'Kategorie',amount:'CHF / Monat',total:'Total',annualTip:'Jährliche Rechnungen durch 12 teilen und als monatliche Reserve eintragen.',goalsKicker:'ZIELE',goalsTitle:'Deine Rücklagen',goalsLead:'Plane einen Notgroschen oder ein anderes Sparziel.',goalSetup:'Sparziel einrichten',goalName:'Name',goalTarget:'Zielbetrag (CHF)',alreadySaved:'Bereits gespart (CHF)',saveGoal:'Ziel speichern',progress:'Fortschritt',settingsKicker:'ANNAHMEN',settingsTitle:'Region & Berechnung',settingsLead:'Wenige Angaben im Startformular – Details und Annahmen bleiben hier editierbar.',personalAssumptions:'Persönliche Annahmen',age:'Alter',permit:'Aufenthaltsbewilligung',family:'Haushalt',church:'Kirchensteuer',region:'Steuerregion',taxRate:'Geschätzter Quellensteuer-Satz (%)',socialRate:'AHV/IV/EO/ALV-Modell (%)',bvg:'BVG / Pensionskasse (CHF/Monat)',otherDeduct:'Weitere Abzüge (CHF/Monat)',taxDisclaimer:'Steuern und Abzüge sind Schätzwerte. Der effektive Quellensteuertarif, BVG und NBU hängen von deiner konkreten Situation und dem Arbeitgeber ab. Mit der Lohnabrechnung prüfen.',saveSettings:'Annahmen speichern & neu berechnen',dataManagement:'Datensicherung',dataText:'Exportiere deine Daten oder importiere eine Sicherung.',export:'JSON exportieren',import:'JSON importieren',reset:'Zurücksetzen',disclaimer:'Planungsmodell, keine verbindliche Steuer- oder Lohnabrechnung. Keine Steuer-, Rechts- oder Anlageberatung.',navStart:'Start',navDash:'Dashboard',navBudget:'Budget',navExpenses:'Ausgaben',navGoals:'Sparziele',navSettings:'Einstellungen',localNote:'Offline nutzbar. Deine Daten bleiben in diesem Browser.',modelComfort:'Komfort: mehr variable Ausgaben eingeplant.',modelBalanced:'Ausgewogen: aktueller Basisplan.',modelSaver:'Sparfokus: variable Kosten werden reduziert.',surplus:'Monatlicher Überschuss',deficit:'Monatliches Defizit',largest:'Grösste Kostenposition',savePotential:'Mit diesem Modell bleiben dir rechnerisch',noIncome:'Gib deinen Bruttolohn ein, um dein Budget zu berechnen.',testOk:'Modultests bestanden',testFail:'Modultests fehlgeschlagen',newCategory:'Neue Kategorie',goalEta:'Bei deiner aktuellen Sparrate erreichst du das Ziel voraussichtlich in',months:'Monaten.',goalNoRate:'Trage einen Sparbetrag über null ein, um die Dauer zu berechnen.',confirmReset:'Alle lokalen Daten wirklich zurücksetzen?',invalidFile:'Ungültige oder nicht unterstützte JSON-Datei.',saved:'Gespeichert.',imported:'Daten importiert.',profileCreate:"Persönliches Profil erstellen",profileHint:"Angaben für Steuern, Versicherungen und Rücklagen. Unbekannte Werte hier eintragen.",profileName:"Profilname",children:"Kinder",canton:"Kanton",municipality:"Gemeinde",rent:"Miete / Haushaltsbeitrag CHF/Monat",healthPremium:"Krankenkasse netto CHF/Monat",householdSize:"Personen im Haushalt (Serafe)",serafeAnnual:"Serafe Jahresgebühr CHF",workHours:"Arbeitsstunden pro Woche",nbuRate:"NBU-Abzug % laut Lohnabrechnung",bvgMonthly:"BVG Arbeitnehmeranteil CHF/Monat",taxTariff:"Quellensteuer-Tarif",profileNote:"Quellensteuer hängt vom offiziellen Tarif und Monatsbrutto ab. NBU und BVG sind arbeitgeber-/kassenspezifisch.",profiles:"Profile verwalten",activeProfile:"Aktives Profil",newProfile:"+ Neues Profil",editProfile:"Profilangaben bearbeiten",deleteProfile:"Profil löschen",deductionBreakdown:"Automatische Fixabzüge vom Lohn",deductionNote:"BUV zahlt normalerweise der Arbeitgeber; NBU wird üblicherweise dem Arbeitnehmer belastet.",salaryMode:"Lohnangabe",grossMode:"Brutto eingeben",netMode:"Netto eingeben",historyKicker:"MONATSABSCHLUSS",historyTitle:"Sparhistorie",historyLead:"Trage am Monatsende ein, wie viel du tatsächlich zurücklegen konntest. Die Grafik zeigt deine realen Ersparnisse.",monthEntry:"Monat erfassen",month:"Monat",actualSaved:"Tatsächlich gespart (CHF)",comment:"Notiz (optional)",saveMonth:"Monat speichern",historyHint:"Der Betrag wird von dir eingetragen und nicht aus dem geplanten Sparpotenzial geschätzt.",savingsChart:"Tatsächliche Ersparnisse pro Monat",totalSavedHistory:"Gesamt gespart (erfasste Monate)",historyTable:"Monatsübersicht",addToGoal:"Zusätzlich zum Sparziel hinzufügen (CHF)",addContribution:"Fortschritt aktualisieren",navHistory:"Historie",noHistory:"Noch keine Monatsdaten erfasst.",delete:"Löschen",goalAdded:"Zum Sparziel hinzugefügt."},
-ru:{brandSub:'Личное планирование бюджета · Швейцария',welcomeKicker:'СТАРТ',welcomeTitle:'Какой уровень жизни тебе нужен?',welcomeLead:'Выбери модель качества жизни. Регион и основные исходные данные уже заполнены и доступны для изменения позже.',lifeTitle:'Модель качества жизни',comfort:'Комфорт',comfortDesc:'Больше свободы на досуг, питание и спонтанные расходы.',balanced:'Баланс',balancedDesc:'Хорошее качество жизни и регулярные накопления.',saver:'Экономия',saverDesc:'Контроль переменных расходов и повышенная норма накоплений.',minimalNotice:'Это единственный обязательный выбор. Остальные параметры можно изменить позже.',continue:'Перейти к дэшборду →',overview:'ОБЗОР',dashboardTitle:'Твой бюджет',dashboardLead:'Введи брутто-зарплату — бюджет автоматически подстроится под выбранную модель жизни.',grossLabel:'Брутто-зарплата в месяц',paymentsLabel:'Выплат зарплаты',recalculate:'Рассчитать',grossHint:'При 13 выплатах годовая зарплата распределяется на 12 месяцев для реалистичного планирования.',netLabel:'Расчётное нетто',netHint:'после модельных отчислений',expenseLabel:'Плановые расходы',includingReserves:'включая резервы',leftLabel:'Остаток / потенциал накоплений',afterCosts:'после всех плановых расходов',rateLabel:'Норма накоплений',ofNet:'от расчётного нетто',distribution:'Распределение нетто-дохода',recommendation:'Рекомендация по бюджету',modelCompare:'Изменить качество жизни',cashflow:'Денежный поток за месяц',netLegend:'Нетто',expenseLegend:'Расходы',savingLegend:'Остаток',budgetKicker:'ДЕТАЛИ',budgetTitle:'План расходов',budgetLead:'Суммы автоматически формируются из выбранной модели. При необходимости измени отдельные позиции.',monthlyExpenses:'Месячные расходы и резервы',addCategory:'+ Категория',category:'Категория',amount:'CHF / месяц',total:'Итого',annualTip:'Годовые счета раздели на 12 и внеси как ежемесячный резерв.',goalsKicker:'ЦЕЛИ',goalsTitle:'Накопления',goalsLead:'Создай финансовую подушку или другую цель.',goalSetup:'Настроить цель',goalName:'Название',goalTarget:'Целевая сумма (CHF)',alreadySaved:'Уже накоплено (CHF)',saveGoal:'Сохранить цель',progress:'Прогресс',settingsKicker:'ПАРАМЕТРЫ',settingsTitle:'Регион и расчёт',settingsLead:'В стартовой анкете минимум вопросов. Детали и допущения можно менять здесь.',personalAssumptions:'Персональные параметры',age:'Возраст',permit:'Вид на жительство',family:'Семейное положение',church:'Церковный налог',region:'Налоговый регион',taxRate:'Оценочная ставка Quellensteuer (%)',socialRate:'Модель AHV/IV/EO/ALV (%)',bvg:'BVG / пенсионная касса (CHF/мес.)',otherDeduct:'Другие удержания (CHF/мес.)',taxDisclaimer:'Налоги и удержания оценочные. Реальная Quellensteuer, BVG и NBU зависят от конкретной ситуации и работодателя. Сверяй с зарплатным листом.',saveSettings:'Сохранить параметры и пересчитать',dataManagement:'Резервная копия данных',dataText:'Экспортируй данные или импортируй резервную копию.',export:'Экспорт JSON',import:'Импорт JSON',reset:'Сбросить',disclaimer:'Модель для планирования, не официальный расчёт зарплаты или налогов. Не является налоговой, юридической или инвестиционной консультацией.',navStart:'Старт',navDash:'Дэшборд',navBudget:'Бюджет',navExpenses:'Расходы',navGoals:'Накопления',navSettings:'Настройки',localNote:'Работает офлайн. Данные хранятся только в этом браузере.',modelComfort:'Комфорт: больше бюджета на переменные расходы.',modelBalanced:'Баланс: базовый план без изменений.',modelSaver:'Экономия: переменные расходы сокращены.',surplus:'Месячный остаток',deficit:'Месячный дефицит',largest:'Самая крупная статья расходов',savePotential:'При этой модели расчётный остаток составляет',noIncome:'Введи брутто-зарплату, чтобы рассчитать бюджет.',testOk:'Модульные тесты пройдены',testFail:'Есть ошибки модульных тестов',newCategory:'Новая категория',goalEta:'При текущем ежемесячном взносе цель будет достигнута примерно через',months:'мес.',goalNoRate:'Укажи ежемесячное накопление больше нуля.',confirmReset:'Действительно удалить все локальные данные?',invalidFile:'Неверный или неподдерживаемый JSON-файл.',saved:'Сохранено.',imported:'Данные импортированы.',profileCreate:"Создание личного профиля",profileHint:"Данные для налогов, страховок и резервов. Неизвестные значения заполняются здесь.",profileName:"Название профиля",children:"Дети",canton:"Кантон",municipality:"Муниципалитет",rent:"Аренда / вклад в домохозяйство CHF/мес.",healthPremium:"Медицинская страховка нетто CHF/мес.",householdSize:"Человек в домохозяйстве (Serafe)",serafeAnnual:"Годовой счёт Serafe CHF",workHours:"Рабочих часов в неделю",nbuRate:"Удержание NBU % по зарплатному листу",bvgMonthly:"Доля BVG работника CHF/мес.",taxTariff:"Тариф Quellensteuer",profileNote:"Quellensteuer зависит от официального тарифа и месячного брутто. NBU и BVG зависят от работодателя и пенсионной кассы.",profiles:"Управление профилями",activeProfile:"Активный профиль",newProfile:"+ Новый профиль",editProfile:"Изменить данные профиля",deleteProfile:"Удалить профиль",deductionBreakdown:"Автоматические обязательные удержания из зарплаты",deductionNote:"BUV обычно оплачивает работодатель. NBU обычно удерживается из зарплаты.",salaryMode:"Как вводить зарплату",grossMode:"Ввести брутто",netMode:"Ввести нетто",historyKicker:"ИТОГИ МЕСЯЦА",historyTitle:"История накоплений",historyLead:"В конце месяца укажи, сколько действительно удалось отложить. График показывает фактические накопления.",monthEntry:"Учёт месяца",month:"Месяц",actualSaved:"Фактически отложено (CHF)",comment:"Заметка (необязательно)",saveMonth:"Сохранить месяц",historyHint:"Сумму вводишь ты сам. Она не подменяется расчётным потенциалом накоплений.",savingsChart:"Фактические накопления по месяцам",totalSavedHistory:"Всего накоплено за учтённые месяцы",historyTable:"История по месяцам",addToGoal:"Добавить к цели накоплений (CHF)",addContribution:"Обновить прогресс",navHistory:"История",noHistory:"Пока нет сохранённых месяцев.",delete:"Удалить",goalAdded:"Сумма добавлена к цели."}
-};
-function initialState(){return {categoryNames:{},lang:'de',theme:'light',model:'balanced',gross:970,payments:12,age:19,permit:'S',family:'single',church:'no',region:'2',taxRate:4.5,socialRate:6.4,bvg:0,otherDeduct:0,nbuRate:0,profileName:'Mein Profil',municipality:'Thun',rent:420,health:130,householdSize:5,serafeAnnual:335,workHours:42,taxTariff:'A0N',children:0,canton:'BE',profiles:[],activeProfileId:'default',salaryMode:'gross',netInput:0,history:[],goal:{name:'Notgroschen',target:5000,saved:300},custom:[],amounts:{},onboarded:false};}
-let state=initialState();
-let current='onboarding',calcResult=null;
-function tr(k){return I18N[state.lang][k]??k}
-function money(n){return new Intl.NumberFormat(state.lang==='de'?'de-CH':'ru-RU',{style:'currency',currency:'CHF',maximumFractionDigits:0}).format(Number(n)||0)}
-function safeNum(v){return Math.max(0,Number(v)||0)}
-function persist(){try{localStorage.setItem('sbo_v2',JSON.stringify(state))}catch(e){notify('Storage unavailable')}}
-function notify(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1700)}
-window.SBNotify=notify;
-function modelNames(){return ['comfort','balanced','saver']}
-function baseRows(){return BASE.map(x=>({id:x.id,name:x.name,base:x.id==='rent'?state.rent:x.id==='health'?state.health:x.id==='serafe'?serafeMonthly():x.base,type:x.type}))}
-function serafeMonthly(){const annual=(new Date().getFullYear()>=2027&&Number(state.serafeAnnual)===335)?312:safeNum(state.serafeAnnual);return annual/12}
-function rowAmount(row){if(Object.prototype.hasOwnProperty.call(state.amounts,row.id))return safeNum(state.amounts[row.id]);let f=row.type==='fixed'?1:MODELS[state.model].factor;return Math.round(row.base*f*100)/100}
-function localizedName(id, fallback){if(state.lang!=='ru')return fallback;const names={rent:'Аренда / вклад в домохозяйство',health:'Медицинская страховка нетто',phone:'Телефон и интернет',serafe:'Доля Serafe',liability:'Страхование ответственности',household:'Страхование имущества',subscriptions:'Подписки',transport:'Общественный транспорт',food:'Продукты',coffee:'Кофе / перекусы',hygiene:'Гигиена',clothes:'Одежда',leisure:'Досуг',restaurants:'Рестораны',medical:'Резерв на здоровье',unexpected:'Непредвиденные расходы'};return names[id]||fallback}
-function rows(){return [...baseRows(),...state.custom.map(x=>({...x,type:'custom'}))]}
-function estimateBvg(monthlyGross){const age=safeNum(state.age);const annual=monthlyGross*12;if(age<25||annual<=22680)return 0;const coordinated=Math.min(64260,Math.max(3780,annual-26460));const credit=age<=34?7:age<=44?10:age<=54?15:18;return coordinated*credit/100/2/12}
-function deductionsFor(g){const social=g*6.4/100,tax=g*safeNum(state.taxRate)/100,nbu=safeNum(state.workHours)>=8?Math.min(g,148200/12)*safeNum(state.nbuRate)/100:0,bvg=safeNum(state.bvg)>0?safeNum(state.bvg):estimateBvg(g),other=safeNum(state.otherDeduct);return{ahvIveo:g*5.3/100,alv:g*1.1/100,social,tax,nbu,bvg,bvgEstimated:!(safeNum(state.bvg)>0),nbuKnown:safeNum(state.nbuRate)>0,other,deductions:social+tax+nbu+bvg+other}}
-function calculate(){let monthlyGross;if(state.salaryMode==='net'){const target=safeNum(state.netInput);let lo=0,hi=Math.max(1000,target*3+1000);for(let i=0;i<70;i++){const mid=(lo+hi)/2;const d=deductionsFor(mid);if(mid-d.deductions<target)lo=mid;else hi=mid}monthlyGross=(lo+hi)/2}else monthlyGross=safeNum(state.gross)*Number(state.payments||12)/12;const d=deductionsFor(monthlyGross),{ahvIveo,alv,social,tax,nbu,bvg,other,deductions}=d;const net=Math.max(0,monthlyGross-deductions);const list=rows().map(r=>({...r,name:state.categoryNames?.[r.id]??localizedName(r.id,r.name),amount:rowAmount(r)}));const expenses=list.reduce((a,r)=>a+r.amount,0);const free=net-expenses;return{monthlyGross,ahvIveo,alv,social,tax,nbu,bvg,other,deductions,net,expenses,free,rate:net>0?free/net*100:0,list}}
-function navItems(){return [['onboarding','navStart'],['dashboard','navDash'],['budget','navBudget'],['history','navHistory'],['expenses','navExpenses'],['goals','navGoals'],['settings','navSettings']]}
-function renderNav(){for(const id of ['nav','mobileNav']){const el=$(id);el.innerHTML='';navItems().forEach(([page,key])=>{const b=document.createElement('button');b.type='button';b.textContent=tr(key);b.className=page===current?'active':'';b.addEventListener('click',()=>show(page));el.append(b)})}}
-function show(page){if(current==='onboarding'&&page!=='onboarding'&&$('profileName'))saveActiveProfile();current=page;document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+page));renderNav();if(page==='dashboard'||page==='budget'||page==='goals')renderAll();persist()}
-function setModel(model){if(!MODELS[model])return;state.model=model;document.querySelectorAll('[data-model]').forEach(b=>b.classList.toggle('selected',b.dataset.model===model));persist();if(current!=='onboarding')renderAll()}
-function renderModelButtons(){document.querySelectorAll('[data-model]').forEach(b=>{b.classList.toggle('selected',b.dataset.model===state.model);b.onclick=()=>setModel(b.dataset.model)})}
-function renderDashboard(){
-  calcResult=calculate();
-  const c=calcResult;
-  const modelText=tr('model'+state.model[0].toUpperCase()+state.model.slice(1));
-  const largest=c.list.slice().sort((a,b)=>b.amount-a.amount)[0];
-  const paint=(extra=0)=>{
-    const total=c.expenses+extra,balance=c.net-total;
-    $('net').textContent=money(c.net);
-    $('spend').textContent=money(total);
-    $('left').textContent=money(balance);
-    $('left').className=balance>=0?'good':'bad';
-    $('rate').textContent=(c.net>0?balance/c.net*100:0).toFixed(1)+'%';
-    const label=state.lang==='ru'?'Плановый бюджет + отдельные расходы':'Budget + einzelne Ausgaben';
-    const el=$('actualExpenseSummary');
-    if(el)el.textContent=label+': '+money(total);
-    const dist=[[tr('netLegend'),c.net],[tr('expenseLegend'),total],[tr('savingLegend'),Math.max(0,balance)]];
-    $('distribution').innerHTML=dist.map(([n,v])=>'<div class="line"><span>'+n+'</span><b>'+money(v)+'</b></div><div class="bar"><span style="width:'+(c.net?Math.max(0,Math.min(100,v/c.net*100)):0)+'%"></span></div>').join('');
-    $('chart').innerHTML=dist.map(([n,v])=>'<div class="col"><i style="height:'+Math.max(3,Math.min(100,v/Math.max(c.net,1)*100))+'%"></i><small>'+n+'</small></div>').join('');
-    let rec=balance>=0?'<div class="notice">'+tr('surplus')+': <b>'+money(balance)+'</b></div>':'<div class="notice warn">'+tr('deficit')+': <b>'+money(-balance)+'</b></div>';
-    rec+='<p class="muted">'+tr('largest')+': <b>'+(largest?escapeAttr(largest.name):'—')+'</b></p><p class="muted">'+tr('savePotential')+': <b>'+money(Math.max(0,balance))+'</b>.</p><p class="hint">'+modelText+'</p>';
-    $('recommendation').innerHTML=rec;
-  };
-  $('modelText').textContent=modelText;
-  paint();
-  if(current==='dashboard' && window.ExpenseManager?.ready){
-    const dashboardMonth=ExpenseManager.localDate().slice(0,7);
-    window.ExpenseManager.getMonthlyExtraTotal(dashboardMonth).then(extra=>{if(current==='dashboard' && calcResult===c)paint(extra)}).catch(e=>console.warn('Monthly expenses dashboard:',e))}
-    renderModelButtons();
-  }
-function renderBudget(){const c=calculate();$('budgetRows').innerHTML=c.list.map(r=>`<tr><td><input aria-label="Name" data-rowname="${r.id}" value="${escapeAttr(r.name)}"></td><td><input aria-label="CHF" type="number" min="0" step="0.01" data-rowamount="${r.id}" value="${r.amount}"></td><td><button class="btn" type="button" data-remove="${r.id}" aria-label="Delete">×</button></td></tr>`).join('');$('budgetTotal').textContent=money(c.expenses);$('budgetRows').querySelectorAll('[data-rowname]').forEach(inp=>inp.addEventListener('change',()=>{const id=inp.dataset.rowname;
-  const custom=state.custom.find(x=>x.id===id);
-  const name=inp.value.trim();
-  if(custom){if(name)custom.name=name}
-  else if(name)(state.categoryNames??={})[id]=name;
-  else delete state.categoryNames?.[id];
-  persist();
-  renderAll();
-}));$('budgetRows').querySelectorAll('[data-rowamount]').forEach(inp=>inp.addEventListener('change',()=>{state.amounts[inp.dataset.rowamount]=safeNum(inp.value);persist();renderAll()}));$('budgetRows').querySelectorAll('[data-remove]').forEach(btn=>btn.addEventListener('click',()=>{let id=btn.dataset.remove;if(id.startsWith('custom-'))state.custom=state.custom.filter(x=>x.id!==id);else state.amounts[id]=0;persist();renderAll()}))}
-function renderGoal(){let g=state.goal,pct=g.target>0?Math.min(100,g.saved/g.target*100):0,remain=Math.max(0,g.target-g.saved);$('goalLabel').textContent=g.name;$('goalPercent').textContent=pct.toFixed(1)+'%';$('goalBar').style.width=pct+'%';$('goalSoFar').textContent=money(g.saved);$('goalRemain').textContent=money(remain);const monthly=Math.max(0,calculate().free);$('goalEta').textContent=monthly>0?`${tr('goalEta')} ${Math.ceil(remain/monthly)} ${tr('months')}`:tr('goalNoRate')}
-function renderAll(){renderDashboard();renderBudget();renderGoal();renderDeductionBreakdown();renderProfileSelector();renderHistory();if(window.ExpenseManager)window.ExpenseManager.render()}
-function escapeAttr(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function applyTranslations(){document.documentElement.lang=state.lang;document.querySelectorAll('[data-i18n]').forEach(el=>{let k=el.dataset.i18n;if(I18N[state.lang][k])el.textContent=tr(k)});$('brandSub').textContent=tr('brandSub');$('localNote').textContent=tr('localNote');$('language').textContent=state.lang==='de'?'RU':'DE';renderNav();renderModelButtons();if($('salaryInputLabel'))$('salaryInputLabel').textContent=tr(state.salaryMode==='net'?'netLabel':'grossLabel');if(current!=='onboarding')renderAll()}
-function bindSettings(){['age','permit','family','church','region','taxRate','socialRate','bvg','nbuRate','otherDeduct'].forEach(id=>{let el=$(id);el.value=state[id]??0;el.addEventListener('change',()=>{state[id]=id==='age'?Math.max(16,safeNum(el.value)):['taxRate','socialRate','bvg','nbuRate','otherDeduct'].includes(id)?safeNum(el.value):el.value;persist();renderAll()})})}
-function saveGoal(){state.goal={name:$('goalName').value.trim()||'Sparziel',target:Math.max(1,safeNum($('goalTarget').value)),saved:safeNum($('alreadySaved').value)};persist();renderGoal();notify(tr('saved'))}
-function addGoalContribution(){const n=safeNum($('goalContribution').value);if(!n)return;state.goal.saved+=n;$('alreadySaved').value=state.goal.saved;$('goalContribution').value=0;persist();renderGoal();notify(tr('goalAdded'))}
-function monthLabel(m){const [y,mo]=m.split('-');return new Date(Number(y),Number(mo)-1,1).toLocaleDateString(state.lang==='ru'?'ru-RU':'de-CH',{month:'short',year:'2-digit'})}
-function activeHistory(){return (state.history||[]).filter(x=>(x.profileId||'default')===state.activeProfileId).sort((a,b)=>a.month.localeCompare(b.month))}
-function saveHistory(){const month=$('historyMonth').value;if(!month){notify('Select month');return}const amount=safeNum($('actualSaved').value);const record={month,actual:amount,note:$('historyNote').value.trim(),profileId:state.activeProfileId};const all=state.history||[];const idx=all.findIndex(x=>x.month===month&&(x.profileId||'default')===state.activeProfileId);if(idx>=0)all[idx]=record;else all.push(record);state.history=all;persist();renderHistory();notify(tr('saved'))}
-function renderHistory(){if(!$('historyChart'))return;const arr=activeHistory(),recent=arr.slice(-12),max=Math.max(1,...recent.map(x=>x.actual));$('historyChart').innerHTML=recent.length?recent.map(x=>`<div class="history-bar" title="${escapeAttr(x.note||'')}"><b>${money(x.actual)}</b><div class="history-bar-fill" style="height:${Math.max(2,x.actual/max*125)}px"></div><small>${monthLabel(x.month)}</small></div>`).join(''):tr('noHistory');$('historyTotal').textContent=money(arr.reduce((s,x)=>s+x.actual,0));$('historyRows').innerHTML=arr.length?arr.slice().reverse().map(x=>`<div class="history-row"><span><b>${monthLabel(x.month)}</b><small class="muted">${escapeAttr(x.note||'')}</small></span><b>${money(x.actual)}</b><button class="btn" data-del-month="${x.month}">${tr('delete')}</button></div>`).join(''):tr('noHistory');$('historyRows').querySelectorAll('[data-del-month]').forEach(b=>b.addEventListener('click',()=>{state.history=state.history.filter(x=>!(x.month===b.dataset.delMonth&&(x.profileId||'default')===state.activeProfileId));persist();renderHistory()}))}
-
-async function exportJson(){persist();const backup={state,expenseData:window.ExpenseManager?await window.ExpenseManager.exportAll():null};const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='swiss-budget-optimizer.json';a.click();URL.revokeObjectURL(url)}
-function importJson(file){const reader=new FileReader();reader.onload=async()=>{try{const parsed=JSON.parse(reader.result);const data=parsed.state||parsed;if(!data||typeof data!=='object'||!['comfort','balanced','saver'].includes(data.model)||!Array.isArray(data.custom)||!data.goal)throw Error('schema');if(parsed.expenseData&&window.ExpenseManager)await window.ExpenseManager.importAll(parsed.expenseData);state={...state,...data};persist();location.reload()}catch(e){console.error('Import failed',e);notify(tr('invalidFile'))}};reader.readAsText(file)}
-function load(){try{const raw=localStorage.getItem('sbo_v2');if(raw){const d=JSON.parse(raw);if(d&&typeof d==='object')state={...state,...d,goal:{...state.goal,...d.goal},amounts:d.amounts||{},custom:Array.isArray(d.custom)?d.custom:[],history:Array.isArray(d.history)?d.history:[]}}}catch(e){}}
-function runModuleTests(){
-  const savedState=state;
-  const results=[];
-  try {
-    state=initialState();
-    const check=(name,fn)=>{try{if(!fn())throw Error(name);results.push({name,ok:true})}catch(e){results.push({name,ok:false,error:String(e)})}};check('gross to net',()=>{let old={...state};state.gross=3000;state.payments=12;state.socialRate=6.4;state.taxRate=4.5;state.bvg=0;state.otherDeduct=0;let c=calculate();state=old;return c.net>0&&c.net<3000});check('13 salary annual average',()=>{let old={...state};state.gross=1300;state.payments=13;let c=calculate();state=old;return Math.abs(c.monthlyGross-1408.333333)<.01});check('model affects variable costs',()=>{let old=state.model;state.model='comfort';let a=calculate().expenses;state.model='saver';let b=calculate().expenses;state.model=old;return a>b});check('negative surplus supported',()=>{let old=state.gross;state.gross=0;let c=calculate();state.gross=old;return c.free<0});check('translation keys',()=>Object.keys(I18N.de).length===Object.keys(I18N.ru).length&&Object.keys(I18N.de).every(k=>k in I18N.ru));check('navigation views exist',()=>navItems().every(([p])=>!!$('view-'+p)));check('budget rows generated',()=>rows().length>=BASE.length);return results;
-  } finally {
-    state=savedState;
-  }
-}
-
-function readProfileForm(){return{id:state.activeProfileId||'default',name:$('profileName').value.trim()||'Mein Profil',age:safeNum($('pAge').value)||19,permit:$('pPermit').value,family:$('pFamily').value,children:safeNum($('pChildren').value),church:$('pChurch').value,canton:$('pCanton').value,municipality:$('pMunicipality').value.trim()||'Thun',rent:safeNum($('pRent').value),health:safeNum($('pHealth').value),householdSize:Math.max(1,safeNum($('pHousehold').value)||1),serafeAnnual:safeNum($('pSerafe').value),workHours:safeNum($('pHours').value),nbuRate:safeNum($('pNbu').value),bvg:safeNum($('pBvg').value),taxTariff:$('pTariff').value,taxRate:safeNum($('pTax').value)}}
-function syncProfileInputs(){const m={profileName:state.profileName,pAge:state.age,pPermit:state.permit,pFamily:state.family,pChildren:state.children,pChurch:state.church,pCanton:state.canton,pMunicipality:state.municipality,pRent:state.rent,pHealth:state.health,pHousehold:state.householdSize,pSerafe:state.serafeAnnual,pHours:state.workHours,pNbu:state.nbuRate,pBvg:state.bvg,pTariff:state.taxTariff,pTax:state.taxRate};Object.entries(m).forEach(([k,v])=>{if($(k))$(k).value=v})}
-function applyProfile(p){Object.assign(state,p);state.profileName=p.name||'Mein Profil';state.socialRate=6.4;if(Number(state.serafeAnnual)===335&&new Date().getFullYear()>=2027)state.serafeAnnual=312;syncProfileInputs();persist()}
-function saveActiveProfile(){const p=readProfileForm(),i=state.profiles.findIndex(x=>x.id===p.id);if(i<0)state.profiles.push(p);else state.profiles[i]=p;state.activeProfileId=p.id;applyProfile(p);renderProfileSelector()}
-function renderProfileSelector(){const s=$('profileSelect');if(!s)return;s.innerHTML='';state.profiles.forEach(p=>{let o=document.createElement('option');o.value=p.id;o.textContent=p.name;s.append(o)});s.value=state.activeProfileId}
-function newProfile(){saveActiveProfile();const p={...readProfileForm(),id:'p-'+Date.now(),name:state.lang==='ru'?'Новый профиль':'Neues Profil'};state.profiles.push(p);state.activeProfileId=p.id;applyProfile(p);renderProfileSelector();notify(tr('saved'))}
-function switchProfile(id){saveActiveProfile();const p=state.profiles.find(x=>x.id===id);if(p){state.activeProfileId=id;applyProfile(p);renderProfileSelector();renderAll()}}
-function deleteActiveProfile(){if(state.profiles.length<2){notify('At least one profile required');return}state.profiles=state.profiles.filter(p=>p.id!==state.activeProfileId);const p=state.profiles[0];state.activeProfileId=p.id;applyProfile(p);renderProfileSelector();renderAll()}
-function renderDeductionBreakdown(){const c=calculate(),bvgLabel=c.bvgEstimated?'BVG · gesetzliche Sparminimum-Schätzung (Risikobeitrag nicht enthalten)':'BVG · individueller Arbeitnehmerabzug',nbuLabel=state.workHours<8?'NBU · keine Deckung unter 8 Std./Woche':c.nbuKnown?'NBU · persönlicher Satz '+state.nbuRate+'%':'NBU · Satz fehlt, daher nicht berechnet';const a=[['AHV / IV / EO · 5.30%',c.ahvIveo],['ALV · 1.10%',c.alv],['Quellensteuer · '+state.taxTariff,c.tax],[nbuLabel,c.nbu],[bvgLabel,c.bvg],['Weitere Abzüge',c.other]];const html=a.map(x=>'<div class="line"><span>'+x[0]+'</span><b>'+money(x[1])+'</b></div>').join('')+'<div class="line"><b>Total modellierte Abzüge</b><b>'+money(c.deductions)+'</b></div><div class="line"><b>Netto-Schätzung</b><b>'+money(c.net)+'</b></div><p class="hint">NBU und BVG-Risikoprämien sind vertragsabhängig. Ohne Lohnabrechnung werden sie nicht als exakte Werte ausgegeben.</p>';$('deductionRows').innerHTML=html;if($('dashboardDeductions'))$('dashboardDeductions').innerHTML=html}
-
-function init(){load();if(Number(state.serafeAnnual)===335&&new Date().getFullYear()>=2027)state.serafeAnnual=312;if(!Array.isArray(state.profiles)||!state.profiles.length){state.profiles=[{id:'default',name:state.profileName||'Mein Profil',age:state.age||19,permit:state.permit||'S',family:state.family||'single',children:state.children||0,church:state.church||'no',canton:state.canton||'BE',municipality:state.municipality||'Thun',rent:state.rent??420,health:state.health??130,householdSize:state.householdSize||5,serafeAnnual:state.serafeAnnual??335,workHours:state.workHours||42,nbuRate:state.nbuRate??0,bvg:state.bvg||0,taxTariff:state.taxTariff||'A0N',taxRate:state.taxRate??4.5}];state.activeProfileId='default'}const active=state.profiles.find(p=>p.id===state.activeProfileId)||state.profiles[0];state.activeProfileId=active.id;applyProfile(active);$('gross').value=state.salaryMode==='net'?(state.netInput||calculate().net):state.gross;$('salaryMode').value=state.salaryMode||'gross';$('salaryInputLabel').textContent=tr(state.salaryMode==='net'?'netLabel':'grossLabel');$('payments').value=String(state.payments);$('historyMonth').value=ExpenseManager.localDate().slice(0,7);$('goalName').value=state.goal.name;$('goalTarget').value=state.goal.target;$('alreadySaved').value=state.goal.saved;document.documentElement.dataset.theme=state.theme;bindSettings();$('continue').addEventListener('click',()=>{saveActiveProfile();state.onboarded=true;persist();show('dashboard')});
-$('profileSelect').addEventListener('change',e=>switchProfile(e.target.value));$('newProfile').addEventListener('click',newProfile);$('deleteProfile').addEventListener('click',deleteActiveProfile);$('editProfile').addEventListener('click',()=>show('onboarding'));$('recalc').addEventListener('click',()=>{if(state.salaryMode==='net')state.netInput=safeNum($('gross').value);else state.gross=safeNum($('gross').value);state.payments=Number($('payments').value)===13?13:12;persist();renderAll();notify(tr('saved'))});$('gross').addEventListener('change',()=>{if(state.salaryMode==='net')state.netInput=safeNum($('gross').value);else state.gross=safeNum($('gross').value);persist();renderAll()});$('salaryMode').addEventListener('change',()=>{const c=calculate();state.salaryMode=$('salaryMode').value;if(state.salaryMode==='net'){state.netInput=c.net;$('gross').value=Math.round(c.net)}else{state.gross=c.monthlyGross*12/state.payments;$('gross').value=Math.round(state.gross)}$('salaryInputLabel').textContent=tr(state.salaryMode==='net'?'netLabel':'grossLabel');persist();renderAll()});$('payments').addEventListener('change',()=>{state.payments=Number($('payments').value);persist();renderAll()});$('addCategory').addEventListener('click',()=>{const name=prompt(tr('newCategory'));if(name===null||!name.trim())return;const id='custom-'+Date.now();state.custom.push({id,name:name.trim(),base:0,type:'custom',expenseCategoryId:'budget-'+id});state.amounts[id]=0;persist();renderBudget();if(window.ExpenseManager)window.ExpenseManager.render()});$('saveGoal').addEventListener('click',saveGoal);$('addGoalContribution').addEventListener('click',addGoalContribution);$('saveHistory').addEventListener('click',saveHistory);$('historyMonth').addEventListener('change',()=>{const x=activeHistory().find(r=>r.month===$('historyMonth').value);$('actualSaved').value=x?x.actual:'';$('historyNote').value=x?x.note:''});$('saveSettings').addEventListener('click',()=>{persist();renderAll();notify(tr('saved'))});$('theme').addEventListener('click',()=>{state.theme=state.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=state.theme;persist()});$('language').addEventListener('click',()=>{state.lang=state.lang==='de'?'ru':'de';persist();applyTranslations()});$('export').addEventListener('click',exportJson);$('import').addEventListener('click',()=>$('importFile').click());$('importFile').addEventListener('change',e=>{if(e.target.files[0])importJson(e.target.files[0])});$('reset').addEventListener('click',()=>{if(confirm(tr('confirmReset'))){localStorage.removeItem('sbo_v2');location.reload()}});renderNav();renderModelButtons();renderProfileSelector();syncProfileInputs();applyTranslations();$('salaryInputLabel').textContent=tr(state.salaryMode==='net'?'netLabel':'grossLabel');$('salaryMode').value=state.salaryMode||'gross';if(state.onboarded)show('dashboard');const tests=runModuleTests();const failed=tests.filter(x=>!x.ok);$('calcStatus').textContent=(failed.length?'✕ '+tr('testFail'):'✓ '+tr('testOk'))+' · '+tests.length+' checks';$('calcStatus').title=tests.map(x=>(x.ok?'PASS ':'FAIL ')+x.name).join('\n');if(failed.length)console.error('Module tests',failed);renderAll();if(window.ExpenseManager)window.ExpenseManager.init({getProfileId:()=>state.activeProfileId,getLanguage:()=>state.lang,getBudgetCategories:()=>state.custom||[],onCategoryCreated:async c=>{if(!(state.custom||[]).some(x=>x.expenseCategoryId===c.id)){const id='custom-exp-'+c.id;state.custom.push({id,name:c.name,base:0,type:'custom',expenseCategoryId:c.id});state.amounts[id]=0;persist();renderBudget()}},onRecurringExpense:async e=>{const map={'sys-food':'food','sys-transport':'transport','sys-restaurants':'restaurants','sys-subscriptions':'subscriptions'};const baseId=map[e.categoryId];if(baseId){state.amounts[baseId]=e.amount}else{let row=(state.custom||[]).find(x=>x.expenseCategoryId===e.categoryId);if(!row){const id='custom-rec-'+e.categoryId;row={id,name:e.categoryName,base:e.amount,type:'custom',expenseCategoryId:e.categoryId};state.custom.push(row)}state.amounts[row.id]=e.amount}persist();renderAll()}}).then(()=>{if(current==='dashboard')renderDashboard()})}
-init();
-</script>
-<script>
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(err => console.warn('PWA service worker:', err));
-  });
-}
-</script>
-</body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#174b3d" />
+    <meta
+      name="description"
+      content="Persönliche Budgetplanung für die Schweiz – offline nutzbar."
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Budget Optimizer" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+    <title>Swiss Budget Optimizer</title>
+    <link rel="stylesheet" href="./app.css" />
+    <link rel="modulepreload" href="./js/modules/finance.mjs" />
+    <link rel="modulepreload" href="./js/modules/i18n.mjs" />
+    <link rel="modulepreload" href="./js/modules/state.mjs" />
+    <link rel="modulepreload" href="./js/modules/storage.mjs" />
+    <link rel="modulepreload" href="./js/modules/expense-labels.mjs" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <div class="brand">
+          <div class="logo">SB</div>
+          <div>
+            <b>Swiss Budget Optimizer</b
+            ><small id="brandSub">Persönliche Budgetplanung · Schweiz</small>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn" id="language">RU</button
+          ><button class="btn" id="theme">◐</button>
+        </div>
+      </header>
+      <div class="mobile" id="mobileNav"></div>
+      <div class="shell">
+        <aside class="sidebar">
+          <nav class="nav" id="nav"></nav>
+          <div class="notice" id="localNote">
+            Offline nutzbar. Deine Daten bleiben in diesem Browser.
+          </div>
+        </aside>
+        <main class="content">
+          <section class="view active" id="view-onboarding">
+            <div class="kicker" data-i18n="welcomeKicker">START</div>
+            <h1 class="h1" data-i18n="welcomeTitle">Wie möchtest du leben?</h1>
+            <p class="lead" data-i18n="welcomeLead">
+              Wähle dein gewünschtes Lebensmodell. Region und bekannte
+              Grundannahmen sind bereits vorbelegt und später anpassbar.
+            </p>
+            <div
+              class="card"
+              id="profileCreateCard"
+              style="margin-bottom: 14px"
+            >
+              <h2 data-i18n="profileCreate">Persönliches Profil erstellen</h2>
+              <p class="hint" data-i18n="profileHint">
+                Angaben für Steuern, Versicherungen und Rücklagen. Unbekannte
+                Werte hier eintragen.
+              </p>
+              <div class="grid three">
+                <div class="field">
+                  <label for="profileName" data-i18n="profileName"
+                    >Profilname</label
+                  ><input
+                    id="profileName"
+                    maxlength="120"
+                    value="Mein Profil"
+                  />
+                </div>
+                <div class="field">
+                  <label for="pAge" data-i18n="age">Alter</label
+                  ><input
+                    id="pAge"
+                    type="number"
+                    inputmode="numeric"
+                    min="16"
+                    max="100"
+                    value="19"
+                  />
+                </div>
+                <div class="field">
+                  <label for="pPermit" data-i18n="permit"
+                    >Aufenthaltsbewilligung</label
+                  ><select id="pPermit">
+                    <option value="S">Ausweis S</option>
+                    <option value="B">Ausweis B</option>
+                    <option value="C">Ausweis C</option>
+                    <option value="other" data-i18n="permitOther">
+                      Andere
+                    </option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="pFamily" data-i18n="family">Familienstand</label
+                  ><select id="pFamily">
+                    <option value="single" data-i18n="single">
+                      Alleinstehend
+                    </option>
+                    <option value="married" data-i18n="married">
+                      Verheiratet
+                    </option>
+                    <option value="children" data-i18n="withChildren">
+                      Mit Kindern
+                    </option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="pChildren" data-i18n="children">Kinder</label
+                  ><input
+                    id="pChildren"
+                    type="number"
+                    inputmode="numeric"
+                    min="0"
+                    value="0"
+                  />
+                </div>
+                <div class="field">
+                  <label for="pChurch" data-i18n="church">Kirchensteuer</label
+                  ><select id="pChurch">
+                    <option value="no" data-i18n="no">Nein</option>
+                    <option value="yes" data-i18n="yes">Ja</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="pCanton" data-i18n="canton">Kanton</label
+                  ><select id="pCanton">
+                    <option value="BE" data-i18n="bern">Bern</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="pMunicipality" data-i18n="municipality"
+                    >Gemeinde</label
+                  ><input id="pMunicipality" value="Thun" />
+                </div>
+                <div class="field">
+                  <label for="pRent" data-i18n="rent"
+                    >Miete / Haushaltsbeitrag CHF/Monat</label
+                  ><input
+                    id="pRent"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    value="420"
+                  />
+                </div>
+                <div class="field">
+                  <label for="pHealth" data-i18n="healthPremium"
+                    >Krankenkasse netto CHF/Monat</label
+                  ><input
+                    id="pHealth"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    value="130"
+                  />
+                </div>
+                <div class="field">
+                  <label for="pHousehold" data-i18n="householdSize"
+                    >Personen im Haushalt (Serafe)</label
+                  ><input
+                    id="pHousehold"
+                    type="number"
+                    inputmode="numeric"
+                    min="1"
+                    value="5"
+                  />
+                </div>
+                <div class="field">
+                  <label for="pSerafe" data-i18n="serafeAnnual"
+                    >Serafe Jahresgebühr CHF</label
+                  ><input
+                    id="pSerafe"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    value="335"
+                  />
+                </div>
+                <div class="field">
+                  <label for="pHours" data-i18n="workHours"
+                    >Arbeitsstunden pro Woche</label
+                  ><input
+                    id="pHours"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    max="80"
+                    value="42"
+                  />
+                </div>
+                <div class="field">
+                  <label for="pNbu" data-i18n="nbuRate"
+                    >NBU-Abzug % laut Lohnabrechnung</label
+                  ><input
+                    id="pNbu"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    max="10"
+                    step=".01"
+                    value="0"
+                  />
+                </div>
+                <div class="field">
+                  <label for="pBvg" data-i18n="bvgMonthly"
+                    >BVG Arbeitnehmeranteil CHF/Monat</label
+                  ><input
+                    id="pBvg"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    value="0"
+                  />
+                </div>
+                <div class="field">
+                  <label for="pTariff" data-i18n="taxTariff"
+                    >Quellensteuer-Tarif</label
+                  ><select id="pTariff">
+                    <option value="A0N" data-i18n="tariffA0N">
+                      A0N · alleinstehend, keine Kinder, keine Kirchensteuer
+                    </option>
+                    <option value="A0Y" data-i18n="tariffA0Y">
+                      A0Y · mit Kirchensteuer
+                    </option>
+                    <option value="other" data-i18n="tariffOther">
+                      Anderer / unbekannt
+                    </option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="pTax" data-i18n="taxRate"
+                    >Quellensteuer-Satz % falls bekannt</label
+                  ><input
+                    id="pTax"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    max="30"
+                    step=".01"
+                    value="4.5"
+                  />
+                </div>
+              </div>
+              <div class="notice warn" data-i18n="profileNote">
+                Quellensteuer hängt vom offiziellen Tarif und Monatsbrutto ab.
+                NBU und BVG sind arbeitgeber-/kassenspezifisch.
+              </div>
+            </div>
+            <div class="card">
+              <h2 data-i18n="lifeTitle">Dein Lebensstil</h2>
+              <div class="models" id="onboardModels">
+                <button class="model" data-model="comfort">
+                  <strong data-i18n="comfort">Komfort</strong
+                  ><small data-i18n="comfortDesc"
+                    >Mehr Spielraum für Freizeit, Essen und spontane
+                    Ausgaben.</small
+                  >
+                </button>
+                <button class="model selected" data-model="balanced">
+                  <strong data-i18n="balanced">Ausgewogen</strong
+                  ><small data-i18n="balancedDesc"
+                    >Gute Lebensqualität mit regelmässigen Rücklagen.</small
+                  >
+                </button>
+                <button class="model" data-model="saver">
+                  <strong data-i18n="saver">Sparfokus</strong
+                  ><small data-i18n="saverDesc"
+                    >Bewusste Ausgaben und möglichst hohe Sparrate.</small
+                  >
+                </button>
+              </div>
+              <div class="notice" data-i18n="minimalNotice">
+                Das ist die einzige notwendige Auswahl. Du kannst später alle
+                Annahmen ändern.
+              </div>
+              <button class="btn primary" id="continue" data-i18n="continue">
+                Weiter zum Dashboard →
+              </button>
+            </div>
+          </section>
+          <section class="view" id="view-dashboard">
+            <div class="kicker" data-i18n="overview">ÜBERSICHT</div>
+            <h1 class="h1" data-i18n="dashboardTitle">
+              Dein Budget auf einen Blick
+            </h1>
+            <p class="lead" data-i18n="dashboardLead">
+              Bruttolohn eingeben – die Planung passt die Ausgaben an dein
+              Lebensmodell an.
+            </p>
+            <div class="card" style="margin-bottom: 14px">
+              <div class="salarybox">
+                <div class="field">
+                  <label for="salaryMode" data-i18n="salaryMode"
+                    >Lohnangabe</label
+                  ><select id="salaryMode">
+                    <option value="gross" data-i18n="grossMode">
+                      Brutto eingeben
+                    </option>
+                    <option value="net" data-i18n="netMode">
+                      Netto eingeben
+                    </option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label
+                    for="gross"
+                    id="salaryInputLabel"
+                    data-i18n="grossLabel"
+                    >Bruttolohn pro Monat</label
+                  >
+                  <div class="moneyinput">
+                    <input
+                      id="gross"
+                      type="number"
+                      min="0"
+                      step=".01"
+                      inputmode="decimal"
+                      value="970"
+                    /><span>CHF</span>
+                  </div>
+                </div>
+                <div class="field" style="max-width: 180px">
+                  <label for="payments" data-i18n="paymentsLabel"
+                    >Lohnzahlungen</label
+                  ><select id="payments">
+                    <option value="12">12×</option>
+                    <option value="13">13×</option>
+                  </select>
+                </div>
+                <button class="btn primary" id="recalc" data-i18n="recalculate">
+                  Berechnen
+                </button>
+              </div>
+              <div class="hint" data-i18n="grossHint">
+                Bei 13 Monatslöhnen wird das Jahresbrutto auf 12 Monate
+                verteilt, damit Rücklagen realistisch geplant werden.
+              </div>
+            </div>
+            <div class="grid stats">
+              <div class="card stat">
+                <label data-i18n="netLabel">Geschätztes Netto</label
+                ><strong id="net">—</strong
+                ><small data-i18n="netHint">nach modellierten Abzügen</small>
+              </div>
+              <div class="card stat">
+                <label data-i18n="expenseLabel">Geplante Ausgaben</label
+                ><strong id="spend">—</strong
+                ><small data-i18n="includingReserves">inkl. Rücklagen</small>
+              </div>
+              <div class="card stat">
+                <label data-i18n="leftLabel">Übrig / Sparpotenzial</label
+                ><strong id="left">—</strong
+                ><small data-i18n="afterCosts"
+                  >nach allen geplanten Kosten</small
+                >
+              </div>
+              <div class="card stat">
+                <label data-i18n="rateLabel">Sparquote</label
+                ><strong id="rate">—</strong
+                ><small data-i18n="ofNet">vom geschätzten Netto</small>
+              </div>
+            </div>
+            <div class="card" style="margin-bottom: 14px">
+              <h2 data-i18n="deductionBreakdown">
+                Automatische Fixabzüge vom Lohn
+              </h2>
+              <div id="dashboardDeductions"></div>
+            </div>
+            <div class="grid two">
+              <div class="card">
+                <h2 data-i18n="distribution">Verteilung deines Nettolohns</h2>
+                <div id="distribution"></div>
+              </div>
+              <div class="card">
+                <h2 data-i18n="recommendation">Budgetempfehlung</h2>
+                <div id="recommendation"></div>
+              </div>
+            </div>
+            <div class="grid two" style="margin-top: 14px">
+              <div class="card">
+                <h2 data-i18n="modelCompare">Lebensqualität anpassen</h2>
+                <div class="models" id="dashModels">
+                  <button class="model" data-model="comfort">
+                    <strong data-i18n="comfort">Komfort</strong
+                    ><small data-i18n="comfortDesc"
+                      >Mehr Spielraum für Freizeit, Essen und spontane
+                      Ausgaben.</small
+                    >
+                  </button>
+                  <button class="model" data-model="balanced">
+                    <strong data-i18n="balanced">Ausgewogen</strong
+                    ><small data-i18n="balancedDesc"
+                      >Gute Lebensqualität mit regelmässigen Rücklagen.</small
+                    >
+                  </button>
+                  <button class="model" data-model="saver">
+                    <strong data-i18n="saver">Sparfokus</strong
+                    ><small data-i18n="saverDesc"
+                      >Bewusste Ausgaben und möglichst hohe Sparrate.</small
+                    >
+                  </button>
+                </div>
+                <div class="notice" id="modelText"></div>
+              </div>
+              <div class="card">
+                <h2 data-i18n="cashflow">Monatlicher Cashflow</h2>
+                <div class="chart" id="chart"></div>
+              </div>
+            </div>
+            <p class="hint" id="actualExpenseSummary" role="status"></p>
+            <div class="teststatus" id="calcStatus"></div>
+          </section>
+          <section class="view" id="view-budget">
+            <div class="kicker" data-i18n="budgetKicker">DETAILS</div>
+            <h1 class="h1" data-i18n="budgetTitle">Dein Budgetplan</h1>
+            <p class="lead" data-i18n="budgetLead">
+              Die Beträge werden aus deinem Lebensmodell abgeleitet. Passe
+              einzelne Positionen bei Bedarf an.
+            </p>
+            <div class="card">
+              <div
+                style="
+                  display: flex;
+                  justify-content: space-between;
+                  gap: 10px;
+                  align-items: center;
+                  flex-wrap: wrap;
+                "
+              >
+                <h2 data-i18n="monthlyExpenses">
+                  Monatliche Ausgaben & Reserven
+                </h2>
+                <button class="btn" id="addCategory" data-i18n="addCategory">
+                  + Kategorie
+                </button>
+              </div>
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th data-i18n="category">Kategorie</th>
+                    <th data-i18n="amount">CHF / Monat</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="budgetRows"></tbody>
+              </table>
+              <div class="line">
+                <b data-i18n="total">Total</b><b id="budgetTotal">—</b>
+              </div>
+              <div id="budgetRecurring" aria-live="polite"></div>
+              <p class="hint" data-i18n="annualTip">
+                Jährliche Rechnungen durch 12 teilen und als monatliche Reserve
+                eintragen.
+              </p>
+            </div>
+          </section>
+          <section class="view" id="view-expenses">
+            <div id="expenseApp" aria-busy="true"></div>
+          </section>
+          <section class="view" id="view-history">
+            <div class="kicker" data-i18n="historyKicker">MONATSABSCHLUSS</div>
+            <h1 class="h1" data-i18n="historyTitle">Sparhistorie</h1>
+            <p class="lead" data-i18n="historyLead">
+              Trage am Monatsende ein, wie viel du tatsächlich zurücklegen
+              konntest. Die Grafik zeigt deine realen Ersparnisse.
+            </p>
+            <div class="card" style="margin-bottom: 14px">
+              <h2 data-i18n="monthEntry">Monat erfassen</h2>
+              <div class="grid three">
+                <div class="field">
+                  <label for="historyMonth" data-i18n="month">Monat</label
+                  ><input
+                    id="historyMonth"
+                    type="month"
+                    placeholder="YYYY-MM"
+                    maxlength="7"
+                  />
+                </div>
+                <div class="field">
+                  <label for="actualSaved" data-i18n="actualSaved"
+                    >Tatsächlich gespart (CHF)</label
+                  ><input
+                    id="actualSaved"
+                    type="number"
+                    min="0"
+                    step=".01"
+                    inputmode="decimal"
+                    placeholder="250"
+                  />
+                </div>
+                <div class="field">
+                  <label for="historyNote" data-i18n="comment"
+                    >Notiz (optional)</label
+                  ><input id="historyNote" maxlength="240" placeholder="—" />
+                </div>
+              </div>
+              <button
+                class="btn primary"
+                id="saveHistory"
+                data-i18n="saveMonth"
+              >
+                Monat speichern
+              </button>
+              <p class="hint" data-i18n="historyHint">
+                Der Betrag wird von dir eingetragen und nicht aus dem geplanten
+                Sparpotenzial geschätzt.
+              </p>
+            </div>
+            <div class="card" style="margin-bottom: 14px">
+              <h2 id="historyChartTitle" data-i18n="savingsChart">
+                Tatsächliche Ersparnisse pro Monat
+              </h2>
+              <div
+                id="historyChart"
+                class="history-chart"
+                tabindex="0"
+                role="region"
+                aria-labelledby="historyChartTitle"
+              ></div>
+              <div class="line">
+                <b data-i18n="totalSavedHistory"
+                  >Gesamt gespart (erfasste Monate)</b
+                ><b id="historyTotal">—</b>
+              </div>
+            </div>
+            <div class="card">
+              <h2 data-i18n="historyTable">Monatsübersicht</h2>
+              <div id="historyRows"></div>
+            </div>
+          </section>
+          <section class="view" id="view-goals">
+            <div class="kicker" data-i18n="goalsKicker">ZIELE</div>
+            <h1 class="h1" data-i18n="goalsTitle">Deine Rücklagen</h1>
+            <p class="lead" data-i18n="goalsLead">
+              Plane einen Notgroschen oder ein anderes Sparziel.
+            </p>
+            <div class="grid two">
+              <div class="card">
+                <h2 data-i18n="goalSetup">Sparziel einrichten</h2>
+                <div class="field">
+                  <label for="goalName" data-i18n="goalName">Name</label
+                  ><input id="goalName" maxlength="120" value="Notgroschen" />
+                </div>
+                <div class="field">
+                  <label for="goalTarget" data-i18n="goalTarget"
+                    >Zielbetrag (CHF)</label
+                  ><input
+                    id="goalTarget"
+                    type="number"
+                    inputmode="decimal"
+                    min="1"
+                    value="5000"
+                  />
+                </div>
+                <div class="field">
+                  <label for="alreadySaved" data-i18n="alreadySaved"
+                    >Bereits gespart (CHF)</label
+                  ><input
+                    id="alreadySaved"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    value="300"
+                  />
+                </div>
+                <div class="field" style="margin-top: 10px">
+                  <label for="goalContribution" data-i18n="addToGoal"
+                    >Zusätzlich zum Sparziel hinzufügen (CHF)</label
+                  ><input
+                    id="goalContribution"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    value="0"
+                  />
+                </div>
+                <button
+                  class="btn"
+                  id="addGoalContribution"
+                  data-i18n="addContribution"
+                >
+                  Fortschritt aktualisieren</button
+                ><button class="btn primary" id="saveGoal" data-i18n="saveGoal">
+                  Ziel speichern
+                </button>
+              </div>
+              <div class="card">
+                <h2 data-i18n="progress">Fortschritt</h2>
+                <div class="line">
+                  <b id="goalLabel">Notgroschen</b
+                  ><span class="pill" id="goalPercent">6%</span>
+                </div>
+                <div class="bar">
+                  <span id="goalBar" style="width: 6%"></span>
+                </div>
+                <div class="line">
+                  <span class="muted" id="goalSoFar">300 CHF</span
+                  ><b id="goalRemain">4’700 CHF</b>
+                </div>
+                <div class="notice" id="goalEta">—</div>
+              </div>
+            </div>
+          </section>
+          <section class="view" id="view-settings">
+            <div class="kicker" data-i18n="settingsKicker">ANNAHMEN</div>
+            <h1 class="h1" data-i18n="settingsTitle">Region & Berechnung</h1>
+            <p class="lead" data-i18n="settingsLead">
+              Wenige Angaben im Startformular – Details und Annahmen bleiben
+              hier editierbar.
+            </p>
+            <div class="card" style="margin-bottom: 14px">
+              <h2 data-i18n="profiles">Profile verwalten</h2>
+              <div class="grid two">
+                <div class="field">
+                  <label for="profileSelect" data-i18n="activeProfile"
+                    >Aktives Profil</label
+                  ><select id="profileSelect"></select>
+                </div>
+                <div
+                  style="
+                    display: flex;
+                    gap: 8px;
+                    align-items: end;
+                    flex-wrap: wrap;
+                  "
+                >
+                  <button class="btn" id="newProfile" data-i18n="newProfile">
+                    + Neues Profil</button
+                  ><button class="btn" id="editProfile" data-i18n="editProfile">
+                    Profilangaben bearbeiten</button
+                  ><button
+                    class="btn"
+                    id="deleteProfile"
+                    data-i18n="deleteProfile"
+                  >
+                    Profil löschen
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="card" style="margin-bottom: 14px">
+              <h2 data-i18n="deductionBreakdown">
+                Automatische Fixabzüge vom Lohn
+              </h2>
+              <div id="deductionRows"></div>
+              <div class="notice warn" data-i18n="deductionNote">
+                BUV zahlt normalerweise der Arbeitgeber; NBU wird üblicherweise
+                dem Arbeitnehmer belastet.
+              </div>
+              <p class="hint">
+                <a
+                  href="https://www.sv.fin.be.ch/de/start/themen/steuern-berechnen/quellensteuer.html"
+                  target="_blank"
+                  rel="noopener"
+                  data-i18n="taxLink"
+                  >Offizieller Quellensteuer-Rechner Bern</a
+                >
+                ·
+                <a
+                  href="https://www.bsv.admin.ch/de/beitraege-im-ueberblick"
+                  target="_blank"
+                  rel="noopener"
+                  data-i18n="socialLink"
+                  >Sozialversicherungsbeiträge</a
+                >
+              </p>
+            </div>
+            <div class="card">
+              <h2 data-i18n="personalAssumptions">Persönliche Annahmen</h2>
+              <div class="grid three">
+                <div class="field">
+                  <label for="age" data-i18n="age">Alter</label
+                  ><input
+                    id="age"
+                    type="number"
+                    inputmode="numeric"
+                    min="16"
+                    max="100"
+                    value="19"
+                  />
+                </div>
+                <div class="field">
+                  <label for="permit" data-i18n="permit"
+                    >Aufenthaltsbewilligung</label
+                  ><select id="permit">
+                    <option value="S">S</option>
+                    <option value="B">B</option>
+                    <option value="C">C</option>
+                    <option value="other" data-i18n="permitOther">
+                      Andere
+                    </option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="family" data-i18n="family">Haushalt</label
+                  ><select id="family">
+                    <option value="single" data-i18n="singleNoChildren">
+                      Alleinstehend, keine Kinder
+                    </option>
+                    <option value="married" data-i18n="married">
+                      Verheiratet
+                    </option>
+                    <option value="children" data-i18n="withChildren">
+                      Mit Kindern
+                    </option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="church" data-i18n="church">Kirchensteuer</label
+                  ><select id="church">
+                    <option value="no" data-i18n="no">Nein</option>
+                    <option value="yes" data-i18n="yes">Ja</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="region" data-i18n="region">Steuerregion</label
+                  ><select id="region">
+                    <option value="2" data-i18n="bernRegion">
+                      Bern · Region 2 (Thun)
+                    </option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="taxRate" data-i18n="taxRate"
+                    >Geschätzter Quellensteuer-Satz (%)</label
+                  ><input
+                    id="taxRate"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    max="30"
+                    step=".1"
+                    value="4.5"
+                  />
+                </div>
+                <div class="field">
+                  <label for="socialRate" data-i18n="socialRate"
+                    >AHV/IV/EO/ALV-Modell (%)</label
+                  ><input
+                    id="socialRate"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    max="20"
+                    step=".1"
+                    value="6.4"
+                  />
+                </div>
+                <div class="field">
+                  <label for="bvg" data-i18n="bvg"
+                    >BVG Arbeitnehmeranteil (CHF/Monat)</label
+                  ><input
+                    id="bvg"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    value="0"
+                  />
+                  <div class="hint" data-i18n="bvgHint">
+                    0 = gesetzliche Sparminimum-Schätzung; Risikobeitrag separat
+                    laut Pensionskasse.
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="nbuRate" data-i18n="nbuRate"
+                    >NBU-Satz laut Lohnabrechnung (%)</label
+                  ><input
+                    id="nbuRate"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    max="10"
+                    step=".01"
+                    value="0"
+                  />
+                  <div class="hint" data-i18n="nbuHint">
+                    Ohne betriebsspezifischen Satz keine belastbare Berechnung.
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="otherDeduct" data-i18n="otherDeduct"
+                    >Weitere Abzüge (CHF/Monat)</label
+                  ><input
+                    id="otherDeduct"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    value="0"
+                  />
+                </div>
+              </div>
+              <div class="notice warn" data-i18n="taxDisclaimer">
+                Steuern und Abzüge sind Schätzwerte. Der effektive
+                Quellensteuertarif, BVG und NBU hängen von deiner konkreten
+                Situation und dem Arbeitgeber ab. Mit der Lohnabrechnung prüfen.
+              </div>
+              <button
+                class="btn primary"
+                id="saveSettings"
+                data-i18n="saveSettings"
+              >
+                Annahmen speichern & neu berechnen
+              </button>
+            </div>
+            <div class="card" style="margin-top: 14px">
+              <h2 data-i18n="dataManagement">Datensicherung</h2>
+              <p class="muted" data-i18n="dataText">
+                Exportiere deine Daten oder importiere eine Sicherung.
+              </p>
+              <div class="actions">
+                <button class="btn" id="export" data-i18n="export">
+                  JSON exportieren</button
+                ><button class="btn" id="import" data-i18n="import">
+                  JSON importieren</button
+                ><input
+                  class="hide"
+                  id="importFile"
+                  type="file"
+                  accept="application/json"
+                /><button class="btn" id="reset" data-i18n="reset">
+                  Zurücksetzen
+                </button>
+              </div>
+            </div>
+          </section>
+          <div class="foot" data-i18n="disclaimer">
+            Planungsmodell, keine verbindliche Steuer- oder Lohnabrechnung.
+            Keine Steuer-, Rechts- oder Anlageberatung.
+          </div>
+        </main>
+      </div>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+    <div class="storage-message hide" id="storageMessage" role="alert"></div>
+    <script type="module" src="./js/app.mjs"></script>
+  </body>
+</html>
