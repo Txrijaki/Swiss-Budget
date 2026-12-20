@@ -41,6 +41,7 @@ export function createExpenses(root, api) {
     categories;
   let month,
     filters,
+    focus,
     endMonth,
     editing,
     draft,
@@ -69,8 +70,11 @@ export function createExpenses(root, api) {
     const visible = (period.journal ?? period.rows)
       .filter(
         (row) =>
+          (!focus?.operation || focus.operation === row.id) &&
           (filters.exFilter === 'all' || row.categoryId === filters.exFilter) &&
-          (!filters.exFilterType || row.type === filters.exFilterType) &&
+          (filters.exFilterType === 'actual'
+            ? row.type !== 'recurring'
+            : !filters.exFilterType || row.type === filters.exFilterType) &&
           (filters.exMin === '' || cents(row.amount) >= cents(filters.exMin)) &&
           (filters.exMax === '' || cents(row.amount) <= cents(filters.exMax)) &&
           (!query ||
@@ -95,6 +99,7 @@ export function createExpenses(root, api) {
     const actual = expenseTotals(visible, known).actualExpenses;
     const plans = visible.filter((row) => row.type === 'recurring');
     return `
+        ${focus?.operation ? '<div class="hint">' + t('count') + ' · ' + visible.length + ' · ' + t('clear') + ' ↑</div>' : ''}
         <p id="exFiltered" role="status">${t('filtered')} <b id="exFilteredCount">${visible.length}</b>
           · ${t('total')} <b id="exFilteredTotal">${actual === null ? '—' : currency(actual / 100)}</b>${
             plans.length
@@ -300,7 +305,7 @@ export function createExpenses(root, api) {
           <div class="field"><label for="exMax">${t('max')}</label>
             <input id="exMax" type="number" min="0" step=".01" inputmode="decimal" value="${esc(filters.exMax)}"></div>
           <div class="field"><label for="exFilterType">${t('type')}</label><select id="exFilterType">
-            ${options(new Map([['', t('allTypes')], ...Object.entries(TYPES).map(([id, key]) => [id, t(key)]), ['recurring-payment', t('paid')]]), filters.exFilterType)}
+            ${options(new Map([['', t('allTypes')], ['actual', t('count')], ...Object.entries(TYPES).map(([id, key]) => [id, t(key)]), ['recurring-payment', t('paid')]]), filters.exFilterType)}
           </select></div>
           <div class="field"><label for="exSort">${t('sort')}</label><select id="exSort">
             ${options(new Map(['newest', 'oldest', 'high', 'low'].map((key) => [key, t(key)])), filters.exSort)}
@@ -311,12 +316,18 @@ export function createExpenses(root, api) {
       </div>`;
   }
 
-  async function render(nextProfile, nextLang) {
+  async function render(nextProfile, nextLang, target) {
     const sameProfile = profile?.id === nextProfile.id;
-    if (!sameProfile) {
+    if (!sameProfile || target) {
+      focus = target;
       month = localDate().slice(0, 7);
       filters = defaults();
       endMonth = '';
+      if (target) {
+        month = target.month;
+        filters.exFilter = target.category;
+        if (target.actual || target.operation) filters.exFilterType = 'actual';
+      }
       categoryOpen = false;
       resetForm();
       root.replaceChildren();
@@ -331,8 +342,14 @@ export function createExpenses(root, api) {
       if (sameProfile && byId('expenseForm')) draft = capture();
       period = data;
       categories = categoryList(profile, data.categories, lang);
+      if (focus && !categories.has(focus.category))
+        categories.set(focus.category, focus.name);
+      for (const row of data.journal ?? data.rows)
+        if (!categories.has(row.categoryId))
+          categories.set(row.categoryId, row.name || row.categoryId);
       if (!categories.has(filters.exFilter)) filters.exFilter = 'all';
       paint();
+      if (target) byId('exJournal').scrollIntoView({ block: 'center' });
     } catch (error) {
       if (token !== generation) return;
       const notice = document.createElement('div');
@@ -394,6 +411,7 @@ export function createExpenses(root, api) {
         );
         if (profile.id !== profileId) return;
         if (!isEdit || input.exDate.slice(0, 7) !== month) {
+          focus = null;
           month = input.exDate.slice(0, 7);
           filters = defaults();
           endMonth = '';
@@ -424,6 +442,7 @@ export function createExpenses(root, api) {
         api.notify(api.translate('invalidMonth'));
         return;
       }
+      focus = null;
       month = start;
       endMonth = end;
       if (editing) {
@@ -432,13 +451,21 @@ export function createExpenses(root, api) {
       }
       render(profile, lang);
     } else if (Object.hasOwn(filters, target.id)) {
+      focus = null;
       filters[target.id] = target.value;
       byId('exResults').innerHTML = journalResults();
     }
   });
 
   root.addEventListener('input', ({ target }) => {
+    if (
+      ['exMonth', 'exEndMonth'].includes(target.id) &&
+      target.type === 'text' &&
+      validMonth(target.value)
+    )
+      target.dispatchEvent(new Event('change', { bubbles: true }));
     if (target.id !== 'exSearch' || !filters) return;
+    focus = null;
     filters.exSearch = target.value;
     byId('exResults').innerHTML = journalResults();
   });
@@ -486,6 +513,7 @@ export function createExpenses(root, api) {
       );
     }
     if (button.id === 'exClear') {
+      focus = null;
       filters = defaults();
       endMonth = '';
       month = localDate().slice(0, 7);

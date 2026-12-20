@@ -118,7 +118,7 @@ test('archived categories retain IDs and history, allow legacy edits and can be 
   expect((await savedState(page)).expenses[0].categoryId).toBe(id);
 });
 
-test('manual recurring confirmation is unique, leaves Dashboard unchanged and survives schedule deletion', async ({
+test('manual recurring confirmation is unique, leaves Gesamt unchanged and survives schedule deletion', async ({
   page,
 }) => {
   await start(page);
@@ -137,6 +137,8 @@ test('manual recurring confirmation is unique, leaves Dashboard unchanged and su
   await expect(page.locator('#exExtra')).toHaveText(chf(12.35, 2));
   await expect(page.locator('#exTotal')).toHaveText(chf(12.35, 2));
   await nav(page, 'Dashboard');
+  await page.locator('#dashMode').selectOption('total');
+  await expect(page.locator('#spend')).not.toHaveText('—');
   const dashboard = await page.locator('#spend').innerText();
   await nav(page, 'Ausgaben');
   await page.locator('[data-confirm-payment]').evaluate((button) => {
@@ -158,6 +160,9 @@ test('manual recurring confirmation is unique, leaves Dashboard unchanged and su
     date: '2026-07-01',
   });
   await nav(page, 'Dashboard');
+  await page.locator('#dashMode').selectOption('actual');
+  await expect(page.locator('#spend')).toHaveText(chf(62.25));
+  await page.locator('#dashMode').selectOption('total');
   await expect(page.locator('#spend')).toHaveText(dashboard);
   await nav(page, 'Ausgaben');
   const plan = page

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sbo-pwa-v11';
+const CACHE_NAME = 'sbo-pwa-v12';
 const APP_SHELL = [
   './',
   './index.html',
@@ -11,6 +11,8 @@ const APP_SHELL = [
   './js/modules/state.mjs',
   './js/modules/storage.mjs',
   './js/modules/months.mjs',
+  './js/modules/dashboard.mjs',
+  './js/modules/dashboard-view.mjs',
   './js/modules/month-view.mjs',
   './manifest.webmanifest',
   './icon-192.png',

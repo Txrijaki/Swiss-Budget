@@ -48,6 +48,8 @@ test('monthly spending adds actual extras and combines recurring expenses withou
   await expect(page.locator('#exTotal')).toHaveText(chf(27.3, 2));
 
   await nav(page, 'Dashboard');
+  await expect(page.locator('#spend')).toHaveText(chf(27.3));
+  await page.locator('#dashMode').selectOption('total');
   await expect(page.locator('#spend')).toHaveText(chf(base + 50 + 27.3));
   await expect(page.locator('#left')).toHaveText(chf(864.27 - (base + 77.3)));
   await expect(page.locator('#recommendation .notice b')).toHaveText(
@@ -467,9 +469,11 @@ test('a late Dashboard read cannot replace the newly selected profile or cross a
   await nav(page, 'Einstellungen');
   await page.locator('#profileSelect').selectOption(second);
   await nav(page, 'Dashboard');
-  await expect(page.locator('#spend')).toHaveText(chf(1270.92));
+  await expect(page.locator('#spend')).toHaveText(chf(0));
+  await expect(page.locator('#dashBudget')).toHaveText(chf(1270.92));
   await page.evaluate(() => window.releasePeriod());
-  await expect(page.locator('#spend')).toHaveText(chf(1270.92));
+  await expect(page.locator('#spend')).toHaveText(chf(0));
+  await expect(page.locator('#dashBudget')).toHaveText(chf(1270.92));
 
   await page.clock.setFixedTime(FIXED_TIME);
   await nav(page, 'Einstellungen');
@@ -481,5 +485,7 @@ test('a late Dashboard read cannot replace the newly selected profile or cross a
   await page.waitForFunction(() => typeof window.releasePeriod === 'function');
   await page.clock.setFixedTime(new Date('2026-07-31T22:15:00Z'));
   await page.evaluate(() => window.releasePeriod());
+  await expect(page.locator('#spend')).toHaveText(chf(30));
+  await page.locator('#dashMode').selectOption('total');
   await expect(page.locator('#spend')).toHaveText(chf(1300.92));
 });
