@@ -159,7 +159,7 @@ test('unknown reserve is explicit, manual reserve is counted once, backup and of
   context,
 }) => {
   await start(page);
-  await nav(page, 'Einstellungen');
+  await nav(page, 'Payroll');
   const form = page.locator('#payrollForm');
   await form.locator('[name=enable]').check();
   await form.locator('[name=birthYear]').fill('1990');
@@ -179,7 +179,7 @@ test('unknown reserve is explicit, manual reserve is counted once, backup and of
   await expect(page.locator('#net')).toHaveText(chf(1772));
   await expect(page.locator('#dashBudget')).toHaveText('—');
 
-  await nav(page, 'Einstellungen');
+  await nav(page, 'Payroll');
   await form.locator('[name=ordinary]').fill('2400');
   await form.locator('[name=credit]').fill('600');
   await form.getByRole('button', { name: 'Lohnprofil speichern' }).click();

@@ -1,4 +1,5 @@
 import { createDashboard } from './modules/dashboard-view.mjs';
+import { holdConfirmation, renderSavings } from './modules/arctic-view.mjs';
 import { dashboard, previousMonth } from './modules/dashboard.mjs';
 import { CANTONS, RESERVE_ID } from './modules/payroll.mjs';
 import {
@@ -35,12 +36,14 @@ import {
 import { ConflictError, openStore, readLegacy } from './modules/storage.mjs';
 
 const $ = (id) => document.getElementById(id);
+$('dashBlocks').after($('dashSalary'));
 const NAV = [
   ['onboarding', 'navStart'],
   ['dashboard', 'navDash'],
   ['budget', 'navBudget'],
   ['history', 'navHistory'],
   ['expenses', 'navExpenses'],
+  ['payroll', 'navPayroll'],
   ['goals', 'navGoals'],
   ['settings', 'navSettings'],
 ];
@@ -220,49 +223,71 @@ function renderProfileSelector() {
     ...state.profiles.map((profile) => new Option(profile.name, profile.id)),
   );
   select.value = state.activeProfileId;
+  $('topProfile').replaceChildren(...Array.from(select.options, (option) => option.cloneNode(true)));
+  $('topProfile').value = select.value;
   $('deleteProfile').disabled = state.profiles.length < 2;
 }
 
 function renderNav(rebuild = false) {
-  for (const id of ['nav', 'mobileNav']) {
-    const nav = $(id);
-    if (rebuild || !nav.children.length) {
-      nav.replaceChildren(
-        ...NAV.map(([page, key]) => {
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.dataset.view = page;
-          button.textContent = tr(key);
-          button.addEventListener('click', () => show(page));
-          return button;
-        }),
-      );
-    }
-    for (const button of nav.children) {
+  const main = ['dashboard', 'budget', 'expenses'];
+  const icons = ['◇', '⌂', '▤', '◷', '≡', '▣', '◎', '⚙'];
+  const makeButton = ([page, key], mobile = false) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.view = page;
+    const label = key === 'navPayroll' ? 'Payroll' : tr(key);
+    const text = mobile && page === 'dashboard' ? 'Home' : label;
+    button.setAttribute('aria-label', text);
+    const icon = document.createElement('span');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.className = 'nav-icon';
+    icon.textContent = icons[NAV.findIndex(([id]) => id === page)];
+    const caption = document.createElement('span');
+    caption.className = 'nav-caption';
+    caption.textContent = text;
+    button.append(icon, caption);
+    button.onclick = () => {
+      $('mobileMore').open = false;
+      show(page, true);
+    };
+    return button;
+  };
+  if (rebuild || !$('nav').children.length) {
+    $('nav').replaceChildren(...NAV.map((item) => makeButton(item)));
+    const more = document.createElement('details');
+    more.id = 'mobileMore';
+    const summary = document.createElement('summary');
+    summary.textContent = state.lang === 'ru' ? 'Ещё' : 'Mehr';
+    const menu = document.createElement('div');
+    menu.className = 'mobile-menu';
+    menu.append(...NAV.filter(([page]) => !main.includes(page)).map((item) => makeButton(item, true)));
+    more.append(summary, menu);
+    $('mobileNav').replaceChildren(...main.map((page) => makeButton(NAV.find(([id]) => page === id), true)), more);
+  }
+  for (const nav of [$('nav'), $('mobileNav')]) {
+    for (const button of nav.querySelectorAll('[data-view]')) {
       const active = button.dataset.view === current;
       button.classList.toggle('active', active);
       if (active) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     }
   }
-  revealMobileNav();
+  $('mobileNav').dataset.tab = String(main.includes(current) ? main.indexOf(current) : 3);
+  $('quickExpense').hidden = !state.onboarded || current === 'onboarding';
 }
 
-function revealMobileNav() {
-  const nav = $('mobileNav');
-  const active = nav.querySelector('.active');
-  if (!active || !nav.clientWidth) return;
-  const target = active.getBoundingClientRect();
-  const viewport = nav.getBoundingClientRect();
-  if (target.right > viewport.right)
-    nav.scrollLeft += target.right - viewport.right;
-  if (target.left < viewport.left)
-    nav.scrollLeft -= viewport.left - target.left;
-}
-
-function show(page) {
+function show(page, remember = false) {
   if (changingData) return;
   const changed = current !== page;
+  if (changed && remember) history.pushState({ page }, '', '#' + page);
+  if (changed && current === 'dashboard' && page === 'history' && validMonth($('dashMonth').value)) {
+    $('historyMonth').value = $('dashMonth').value;
+    syncHistoryInput();
+  }
+  if (changed && current === 'dashboard' && page === 'expenses' && !journalTarget &&
+      validMonth($('dashMonth').value) && $('dashMonth').value < $('dashMonth').max) {
+    journalTarget = { month: $('dashMonth').value, category: 'all' };
+  }
   if (current === 'expenses' && changed) expenseView?.suspend();
   current = page;
   for (const view of document.querySelectorAll('.view'))
@@ -270,6 +295,41 @@ function show(page) {
   renderNav();
   if (changed) window.scrollTo(0, 0);
   return render();
+}
+
+const darkPreference = matchMedia('(prefers-color-scheme: dark)');
+const readUi = (key) => {
+  try { return localStorage.getItem('sbo-' + key); } catch { return null; }
+};
+function saveUi(key, value) {
+  try { localStorage.setItem('sbo-' + key, value); } catch { /* session remains usable */ }
+}
+let appearance = readUi('appearance');
+let glass = readUi('glass') || 'auto';
+function applyAppearance() {
+  const choice = appearance || state.theme;
+  document.documentElement.dataset.theme = choice === 'system'
+    ? (darkPreference.matches ? 'dark' : 'light') : choice;
+  document.documentElement.dataset.glass = glass;
+  $('appearance').value = choice;
+  $('glassQuality').value = glass;
+}
+
+function translateAppearance() {
+  const ru = state.lang === 'ru';
+  $('appearanceTitle').textContent = ru ? 'Персонализация' : 'Personalisierung';
+  $('appearanceLabel').textContent = ru ? 'Оформление' : 'Erscheinungsbild';
+  $('glassLabel').textContent = ru ? 'Эффекты стекла' : 'Glass-Qualität';
+  $('dangerTitle').textContent = ru ? 'Удаление данных' : 'Daten löschen';
+  $('budgetEntryTitle').textContent = tr('newCategory');
+  $('budgetEntryCancel').textContent = ru ? 'Отмена' : 'Abbrechen';
+  $('budgetEntrySave').textContent = ru ? 'Добавить' : 'Hinzufügen';
+  $('topProfile').setAttribute('aria-label', tr('activeProfile'));
+  $('sidebarToggle').setAttribute('aria-label', ru ? 'Свернуть или развернуть навигацию' : 'Navigation ein- oder ausklappen');
+  $('quickExpense').setAttribute('aria-label', ru ? 'Добавить расход' : 'Ausgabe hinzufügen');
+  $('appearance').replaceChildren(...(ru ? ['Светлая', 'Тёмная', 'Системная'] : ['Hell', 'Dunkel', 'System']).map((name, i) => new Option(name, ['light', 'dark', 'system'][i])));
+  $('glassQuality').replaceChildren(...(ru ? ['Автоматически', 'Полные', 'Упрощённые'] : ['Automatisch', 'Full Glass', 'Lite Glass']).map((name, i) => new Option(name, ['auto', 'full', 'lite'][i])));
+  applyAppearance();
 }
 
 function renderModelButtons() {
@@ -293,6 +353,7 @@ function translate() {
   syncSalaryLabel();
   storageMessage(statusKey);
   renderNav(true);
+  translateAppearance();
   renderTestStatus();
 }
 
@@ -337,6 +398,22 @@ const renderPayrollSettings = createPayrollView(
 );
 
 let journalTarget;
+async function changePayment(profileId, month, id, date, revoke) {
+  try {
+    await write((db) =>
+      revoke
+        ? db.undoPayment(profileId, revoke)
+        : db.confirmPayment(profileId, month, id, date),
+    );
+    periods.clear();
+    if (activeProfile().id === profileId) {
+      notify(WORDS[state.lang].paymentSaved);
+      await render();
+    }
+  } catch (error) {
+    writeError(error);
+  }
+}
 const dash = createDashboard({
   cash,
   tr,
@@ -344,29 +421,15 @@ const dash = createDashboard({
   refresh: () => render(),
   open(target) {
     journalTarget = target;
-    show('expenses');
+    show('expenses', true);
   },
-  async pay(profileId, month, id, date, revoke) {
-    try {
-      await write((db) =>
-        revoke
-          ? db.undoPayment(profileId, revoke)
-          : db.confirmPayment(profileId, month, id, date),
-      );
-      periods.clear();
-      if (activeProfile().id === profileId) {
-        notify(WORDS[state.lang].paymentSaved);
-        await render();
-      }
-    } catch (error) {
-      writeError(error);
-    }
-  },
+  pay: changePayment,
 });
 
 async function renderDashboard(profile, isCurrent) {
   const today = zurichDate().slice(0, 7);
   const { month, mode } = dash.prepare(profile, state.lang, today);
+  renderSavings($('dashboardSavings'), activeHistory(), month, state.lang, (value) => money(value, 2), tr('noHistory'));
   paintDashboard(profile, null, null, 'expenseLoading');
   try {
     if (!store || blocked) throw new ConflictError();
@@ -470,7 +533,7 @@ function paintBudget(profile, rows) {
     .join('');
 }
 
-function paintBudgetTotals(profile, summary, data, status) {
+function paintBudgetTotals(profile, summary, data, status, month) {
   const categories = data?.categories;
   const paid = new Map(
     (data?.rows ?? [])
@@ -495,6 +558,9 @@ function paintBudgetTotals(profile, summary, data, status) {
     groups.append(note);
   } else {
     const names = categoryList(profile, categories, state.lang);
+    const report = dashboard(snapshot(profile, month, data.schedule, categories), data.rows, 'actual');
+    const w = WORDS[state.lang];
+    const amount = (value) => value === null ? '—' : cash(value);
     groups.innerHTML =
       (summary.reserve?.amount === null
         ? `<p class="notice warn">${payrollText(state.lang, 'incomplete')}</p>`
@@ -505,7 +571,23 @@ function paintBudgetTotals(profile, summary, data, status) {
           (row) =>
             `<div class="line"><span>${esc(names.get(row.categoryId) ?? WORDS[state.lang].uncat)}</span><b>${money(row.amount / 100, 2)}</b></div>`,
         )
-        .join('');
+        .join('') +
+      `<div class="budget-overview">
+         <div class="line"><span>${w.total}</span><b>${amount(report.actualExpenses)}</b></div>
+         <div class="line"><span>${w.remaining}</span><b>${amount(report.remaining)}</b></div>
+       </div>` +
+      `<details><summary>${state.lang === 'ru' ? 'Категории и оплаты' : 'Kategorien und Zahlungen'}</summary>
+        <div class="budget-categories">${[...report.categories.values()].map((item) =>
+          `<div class="notice"><b>${esc(names.get(item.id) ?? w.uncat)}</b>
+            <div class="line"><span>Budget</span><b>${amount(item.plan)}</b></div>
+            <div class="line"><span>${w.total}</span><b>${amount(item.actual)}</b></div>
+            <div class="line"><span>${w.remaining}</span><b>${amount(item.remaining)}</b></div>
+            ${item.plan > 0 && item.actual !== null ? `<progress aria-label="${esc(names.get(item.id) ?? w.uncat)}" max="${item.plan}" value="${Math.min(item.plan, item.actual)}"></progress>` : ''}
+          </div>`).join('')}</div>
+        ${report.lines.map((row) => `<div class="line"><span>${esc(row.name || row.paid?.name || names.get(row.categoryId) || w.uncat)}</span>
+          <button class="btn" type="button" ${row.paid ? `data-budget-revoke="${esc(row.paid.id)}"` : `data-budget-pay="${esc(row.id)}"`}>
+            ${row.paid ? w.undo : w.confirmPayment} · ${amount(row.paid?.amount ?? row.amount)}
+          </button></div>`).join('')}</details>`;
   }
 }
 
@@ -548,6 +630,7 @@ function syncHistoryInput() {
 
 function renderHistory() {
   const rows = activeHistory();
+  renderSavings($('historySavings'), rows, rows.at(-1)?.month || monthNow(), state.lang, (value) => money(value, 2), tr('noHistory'));
   const recent = rows.slice(-12);
   const max = Math.max(1, ...recent.map((row) => row.actual));
   const date = new Intl.DateTimeFormat(state.lang, {
@@ -632,9 +715,12 @@ async function render({ rebuildBudget = true } = {}) {
     current === page &&
     profile.id === state.activeProfileId;
   if (page === 'onboarding') return;
+  if (page === 'payroll') {
+    renderPayrollSettings(profile, state.lang, zurichDate().slice(0, 7));
+    return;
+  }
   if (page === 'settings') {
     $('legacyDeductions').hidden = !!profile.payroll?.enabled;
-    renderPayrollSettings(profile, state.lang, zurichDate().slice(0, 7));
     renderDeductions('deductionRows', profile, payroll(profile));
     return;
   }
@@ -692,7 +778,7 @@ async function render({ rebuildBudget = true } = {}) {
     );
   const paint = (data, status) => {
     const summary = data ? summarizeMonth(profile, month, data, salary) : null;
-    if (page === 'budget') paintBudgetTotals(profile, summary, data, status);
+    if (page === 'budget') paintBudgetTotals(profile, summary, data, status, month);
     if (page === 'goals') paintGoal(profile, summary, status);
   };
   const cached = periods.get(periodKey(profile.id, month))?.data;
@@ -906,6 +992,7 @@ async function importJson(file) {
 }
 
 function bind() {
+  $('jumpSalary').onclick = () => $('dashSalary').scrollIntoView({ block: 'center' });
   for (const [id, field] of Object.entries(PROFILE_FIELDS)) {
     $(id).addEventListener('change', ({ target }) =>
       editProfileField(target, field),
@@ -964,9 +1051,24 @@ function bind() {
   };
   $('budgetRows').addEventListener('change', budgetChange);
   $('budgetRows').addEventListener('click', deleteBudgetRow);
+  $('budgetRecurring').onclick = async (event) => {
+    const button = event.target.closest('[data-budget-pay], [data-budget-revoke]');
+    if (!button || changingData || blocked) return;
+    const { budgetPay, budgetRevoke } = button.dataset;
+    if (budgetRevoke && !confirm(WORDS[state.lang].confirmUndo)) return;
+    button.disabled = true;
+    const date = zurichDate();
+    await changePayment(state.activeProfileId, date.slice(0, 7), budgetPay, date, budgetRevoke);
+    button.disabled = false;
+  };
   $('addCategory').onclick = () => {
+    if (!blocked && !changingData) $('budgetEntry').showModal();
+  };
+  $('budgetEntryCancel').onclick = () => $('budgetEntry').close();
+  $('budgetEntryForm').onsubmit = (event) => {
+    event.preventDefault();
     if (blocked || changingData) return;
-    const name = prompt(tr('newCategory'))?.trim();
+    const name = $('budgetEntryName').value.trim();
     if (!name) return;
     const id = 'custom-' + crypto.randomUUID();
     activeProfile().custom.push({
@@ -976,6 +1078,8 @@ function bind() {
       type: 'custom',
       expenseCategoryId: 'budget-' + id,
     });
+    event.currentTarget.reset();
+    $('budgetEntry').close();
     persist();
     render();
   };
@@ -1040,6 +1144,19 @@ function bind() {
     renderMonthView();
   };
   $('profileSelect').onchange = ({ target }) => switchProfile(target.value);
+  $('topProfile').onchange = $('profileSelect').onchange;
+  $('sidebarToggle').onclick = (event) => {
+    const collapsed = document.querySelector('.shell').classList.toggle('sidebar-collapsed');
+    event.currentTarget.setAttribute('aria-expanded', String(!collapsed));
+  };
+  window.addEventListener('popstate', (event) => {
+    const page = event.state?.page;
+    show(NAV.some(([id]) => id === page) ? page : state.onboarded ? 'dashboard' : 'onboarding');
+  });
+  $('quickExpense').onclick = async () => {
+    await show('expenses', true);
+    if (current === 'expenses') expenseView?.openEntry($('quickExpense'));
+  };
   $('newProfile').onclick = () => {
     if (blocked || changingData) return;
     const profile = newProfile('p-' + crypto.randomUUID(), state.lang);
@@ -1048,15 +1165,16 @@ function bind() {
     switchProfile(profile.id, 'saved');
   };
   $('editProfile').onclick = () => show('onboarding');
-  $('deleteProfile').onclick = () => {
+  $('deleteProfile').onclick = async () => {
+    const id = state.activeProfileId;
     if (
       state.profiles.length < 2 ||
       blocked ||
       changingData ||
-      !confirm(tr('confirmProfile'))
+      !await holdConfirmation(tr('confirmProfile'), state.lang) ||
+      id !== state.activeProfileId || blocked || changingData
     )
       return;
-    const id = state.activeProfileId;
     const profiles = state.profiles.filter((profile) => profile.id !== id);
     const next = {
       ...state,
@@ -1094,10 +1212,24 @@ function bind() {
   };
   $('theme').onclick = () => {
     if (changingData) return;
-    state.theme = state.theme === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = state.theme;
+    state.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    appearance = state.theme;
+    saveUi('appearance', appearance);
+    applyAppearance();
     persist();
   };
+  $('appearance').onchange = ({ target }) => {
+    appearance = target.value;
+    saveUi('appearance', appearance);
+    if (appearance !== 'system') { state.theme = appearance; persist(); }
+    applyAppearance();
+  };
+  $('glassQuality').onchange = ({ target }) => {
+    glass = target.value;
+    saveUi('glass', glass);
+    applyAppearance();
+  };
+  darkPreference.addEventListener('change', applyAppearance);
   $('export').onclick = exportJson;
   $('import').onclick = () => $('importFile').click();
   $('importFile').onchange = ({ target }) => {
@@ -1105,8 +1237,8 @@ function bind() {
     target.value = '';
     if (file) importJson(file);
   };
-  $('reset').onclick = () => {
-    if (blocked || changingData || !store || !confirm(tr('confirmReset')))
+  $('reset').onclick = async () => {
+    if (blocked || changingData || !store || !await holdConfirmation(tr('confirmReset'), state.lang) || blocked || changingData)
       return;
     replaceData(
       (db) => db.replace(newState(), { expenses: [], categories: [] }),

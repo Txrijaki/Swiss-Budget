@@ -181,8 +181,8 @@ test('settings survive reload and profiles isolate salary, plan, goal, expenses,
 
   await nav(page, 'Einstellungen');
   await page.locator('#profileSelect').selectOption(profileB);
-  page.once('dialog', (dialog) => dialog.accept());
   await page.locator('#deleteProfile').click();
+  await page.locator('dialog [data-confirm]').click();
   await expect(page.locator('#profileSelect option')).toHaveCount(1);
   const data = await savedState(page);
   expect(data.expenses.map((row) => row.profileId)).toEqual(['default']);
@@ -329,8 +329,8 @@ test('v1 migration keeps profile data, versioned export round-trips, replacement
   await nav(page, 'Расходы');
   await createExpense(page, { value: 10, count: 1 });
   await nav(page, 'Настройки');
-  page.once('dialog', (dialog) => dialog.accept());
   await page.locator('#reset').click();
+  await page.locator('dialog [data-confirm]').click();
   await expect(page.locator('#view-onboarding')).toBeVisible();
   expect(await savedState(page)).toMatchObject({
     state: {

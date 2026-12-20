@@ -25,6 +25,7 @@ const labels = {
   source: ['Übernommen aus', 'Перенесено из'],
   overview: ['Übersicht', 'Обзор'],
   metrics: ['Monatsübersicht', 'Показатели месяца'],
+  savingsHistory: ['Sparverlauf', 'История накоплений'],
   goal: ['Sparziel', 'Цель накоплений'],
   structure: ['Ausgaben nach Kategorie', 'Структура расходов'],
   top: ['Grösste Kategorien', 'Крупнейшие категории'],
@@ -46,6 +47,7 @@ const labels = {
   empty: ['Keine Ausgaben', 'Нет расходов'],
   savings: ['Geplante Ersparnis', 'Плановые накопления'],
   gross: ['Brutto', 'Брутто'],
+  net: ['Netto', 'Нетто'],
   up: ['Nach oben', 'Выше'],
   down: ['Nach unten', 'Ниже'],
   reset: [
@@ -53,6 +55,7 @@ const labels = {
     'Вернуть стандартный порядок и видимость',
   ],
   used: ['Verbraucht', 'Исполнение'],
+  expenseDetail: ['Ausgaben', 'Расходы'],
 };
 const $ = (id) => document.getElementById(id);
 const block = (id) => document.querySelector('[data-block="' + id + '"]');
@@ -64,13 +67,16 @@ const progress = (value, max) =>
   max > 0
     ? `<progress max="${max}" value="${Math.min(value, max)}"></progress>`
     : '';
-const color = (i) => `hsl(${(158 + i * 137.508) % 360} 48% 44%)`;
+const color = (id) => {
+  const hash = Array.from(id).reduce((value, char) => (Math.imul(value, 31) + char.codePointAt(0)) >>> 0, 0);
+  return `hsl(${hash % 360} 48% 46%)`;
+};
 export function createDashboard({ cash, tr, refresh, persist, pay, open }) {
   let selected, profile, lang;
   const t = (key) => labels[key][Number(lang === 'ru')];
   const money = (n) => (n == null ? '—' : cash(n));
   const change = (item) =>
-    item.delta == null ? '—' : money(item.delta) + ' · ' + pct(item.percent);
+    item.delta == null ? '—' : (item.delta > 0 ? '↑ ' : item.delta < 0 ? '↓ ' : '') + money(item.delta) + ' · ' + pct(item.percent);
   const layout = () => {
     const settings = profile.dashboard ?? {};
     const order = [
@@ -86,10 +92,39 @@ export function createDashboard({ cash, tr, refresh, persist, pay, open }) {
           const el = block(id);
           el.hidden = hidden.has(id) || (id === 'models' && !!selected);
           $('dashBlocks').append(el);
-          return `<div class="line"><label><input type="checkbox" data-toggle="${id}" ${hidden.has(id) ? '' : 'checked'}> ${t(id)}</label>
+          return `<div class="line dash-order-item" data-order-item="${id}"><span class="dash-order-handle" aria-hidden="true">⠿</span><label><input type="checkbox" role="switch" data-toggle="${id}" ${hidden.has(id) ? '' : 'checked'}> ${t(id)}</label>
      ${[-1, 1].map((step) => `<button class="btn" data-move="${step}" data-key="${id}" aria-label="${t(step < 0 ? 'up' : 'down')} · ${t(id)}" ${order[i + step] ? '' : 'disabled'}>${step < 0 ? '↑' : '↓'}</button>`).join('')}</div>`;
         })
         .join('') + `<button class="btn" id="dashReset">${t('reset')}</button>`;
+    let dragging;
+    const list = $('dashOrder');
+    list.onpointerdown = (event) => {
+      const handle = event.target.closest('.dash-order-handle');
+      if (!handle || !event.isPrimary || event.button !== 0) return;
+      dragging = handle.parentElement.dataset.orderItem;
+      handle.setPointerCapture(event.pointerId);
+    };
+    const dropTarget = (event) => document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-order-item]');
+    const clearDrop = () => list.querySelector('[data-drop]')?.removeAttribute('data-drop');
+    list.onpointermove = (event) => {
+      if (!dragging) return;
+      clearDrop();
+      dropTarget(event)?.setAttribute('data-drop', '');
+    };
+    list.onpointercancel = list.onlostpointercapture = () => { dragging = null; clearDrop(); };
+    list.onpointerup = (event) => {
+      const source = dragging;
+      dragging = null;
+      clearDrop();
+      const target = dropTarget(event)?.dataset.orderItem;
+      if (!source || !target || source === target) return;
+      const destination = order.indexOf(target);
+      order.splice(order.indexOf(source), 1);
+      order.splice(destination, 0, source);
+      profile.dashboard = { order, hidden: [...hidden] };
+      persist();
+      layout();
+    };
     $('dashOrder').onclick = ({ target }) => {
       const { toggle, move, key } = target.dataset;
       if (toggle) target.checked ? hidden.delete(toggle) : hidden.add(toggle);
@@ -139,9 +174,30 @@ export function createDashboard({ cash, tr, refresh, persist, pay, open }) {
     $('dashMonth').value = month;
     $('dashMonth').labels[0].textContent = t('month');
     $('dashMode').labels[0].textContent = t('mode');
+    const segments = $('dashSegments');
+    segments.setAttribute('aria-label', t('mode'));
+    if (!segments.children.length) {
+      for (const option of $('dashMode').options) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.mode = option.value;
+        button.onclick = () => {
+          $('dashMode').value = option.value;
+          refresh();
+        };
+        segments.append(button);
+      }
+    }
+    const names = language === 'ru' ? ['Факт', 'Бюджет', 'Итого'] : ['Aktuell', 'Budget', 'Gesamt'];
+    [...segments.children].forEach((button, index) => {
+      button.textContent = names[index];
+      button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+      if (button.dataset.mode === mode) segments.style.setProperty('--segment', index);
+    });
     $('dashSettings').querySelector('summary').textContent = t('settings');
     $('dashExplain').textContent = t(mode);
     $('dashSalary').hidden = !!selected || !!next.payroll?.enabled;
+    $('jumpSalary').hidden = $('dashSalary').hidden;
     $('dashSource').textContent = selected ? month : t('current');
     layout();
     for (const id of [
@@ -204,7 +260,12 @@ export function createDashboard({ cash, tr, refresh, persist, pay, open }) {
     set(
       'metrics',
       line(t('gross'), money(p?.gross)) +
+        line(t('net'), money(p?.net)) +
         line(t('deductions'), money(deductions)) +
+        (base?.payrollDetails
+          ? line(payrollText(lang, 'reserve'), money(base.payrollDetails.reserve.amount))
+          : '') +
+        `<h3>${t('expenseDetail')}</h3>` +
         line(
           'Budget',
           `<span id="dashBudget">${money(report.planned)}</span>`,
@@ -213,6 +274,7 @@ export function createDashboard({ cash, tr, refresh, persist, pay, open }) {
         line(w.additional, money(report.additionalExpenses)) +
         line(w.total, money(report.actualExpenses)) +
         line(w.remaining, money(report.remaining)) +
+        (report.actualExpenses === null ? '' : progress(report.actualExpenses, report.planned)) +
         (base?.payrollDetails?.reserve.amount === null
           ? `<p class="notice warn">${payrollText(lang, 'incomplete')}</p>`
           : ''),
@@ -224,21 +286,22 @@ export function createDashboard({ cash, tr, refresh, persist, pay, open }) {
       (g
         ? line(esc(g.name), money(saved) + ' / ' + money(target)) +
           progress(saved, target) +
-          pct(goalPercent)
+          line(t('used'), pct(goalPercent)) +
+          line(w.remaining, money(Math.max(0, target - saved)))
         : '—') + line(t('savings'), money(report.plannedSavings)),
     );
     const empty = spending === null ? '—' : t('empty');
-    const categoryLink = (item, i) =>
+    const categoryLink = (item) =>
       link(
         item.id,
-        `<i class="dash-key" style="background:${color(i)}"></i>${name(item.id)}`,
+        `<i class="dash-key" style="background:${color(item.id)}"></i>${name(item.id)}`,
         money(item.amount) + ' · ' + pct((100 * item.amount) / spending),
       );
     let offset = 0;
     const arcs = ranked
-      .map((item, i) => {
+      .map((item) => {
         const length = (item.amount * 100) / spending;
-        const arc = `<circle data-category="${esc(item.id)}" cx="21" cy="21" r="${50 / Math.PI}" stroke="${color(i)}" stroke-dasharray="${length} ${100 - length}" stroke-dashoffset="${-offset}" transform="rotate(-90 21 21)"><title>${name(item.id)} · ${money(item.amount)}</title></circle>`;
+        const arc = `<circle data-category="${esc(item.id)}" cx="21" cy="21" r="${50 / Math.PI}" stroke="${color(item.id)}" stroke-dasharray="${length} ${100 - length}" stroke-dashoffset="${-offset}" transform="rotate(-90 21 21)"><title>${name(item.id)} · ${money(item.amount)} · ${pct(length)}</title></circle>`;
         offset += length;
         return arc;
       })

@@ -8,9 +8,10 @@ test('mobile payroll uses year-specific manual values offline', async ({
   await start(page);
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await context.setOffline(true);
+  await page.locator('#mobileMore summary').tap();
   await page
     .locator('#mobileNav')
-    .getByRole('button', { name: 'Einstellungen' })
+    .getByRole('button', { name: 'Payroll' })
     .tap();
   const form = page.locator('#payrollForm');
   await form.locator('[name=enable]').check();
