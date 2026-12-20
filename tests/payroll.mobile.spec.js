@@ -17,7 +17,7 @@ test('mobile payroll uses year-specific manual values offline', async ({
   await form.locator('[name=year]').selectOption('2027');
   await form.locator('[name=canton]').selectOption('GE');
   await form.locator('[name=amount]').fill('3500');
-  await expect(page.locator('#payrollPreview')).toContainText('ch-2027.1');
+  await expect(page.locator('#payrollPreview')).toContainText('ch-2027.2');
   for (const [key, value] of [
     ['ahvIveo', '185.50'],
     ['alv', '38.50'],

@@ -2,6 +2,63 @@ const { test, expect } = require('@playwright/test');
 const { readFile } = require('node:fs/promises');
 const { start, nav, chf, savedState } = require('./helpers');
 
+test('payroll estimates youth BVG and preserves fixed deductions in the 13th month', async () => {
+  const { defaultPayrollYear, defaultSource, payrollForMonth } =
+    await import('../js/modules/payroll.mjs');
+  const settings = defaultPayrollYear({});
+  settings.birthYear = 2002;
+  settings.taxMode = 'withholding';
+  const source = { ...defaultSource(), amount: 300000, extraMonth: 12,
+    withholding: 10000, extraTax: 25000, nbu: 3000, other: 2000 };
+  settings.sources = [source];
+  const profile = { payroll: { enabled: true, years: { 2026: settings } } };
+  const month = (number) => payrollForMonth(profile, `2026-${number}`);
+  expect(month('11').amounts.bvg).toEqual({ amount: 0, status: 'estimate' });
+  expect(month('11').net).toBe(265800);
+  source.bvg = 4000;
+  source.ahvIveo = 16000;
+  source.alv = 3300;
+  expect(month('12').net).toBe(546700);
+  source.extraTax = null;
+  expect(month('12').net).toBeNull();
+  source.extraTax = 0;
+  expect(month('12').amounts.tax.amount).toBe(0);
+  source.extraMonth = 0;
+  expect(month('12').amounts.tax.amount).toBe(10000);
+});
+
+test('payroll applies the reference month and separate allowances, including retired self-employment', async () => {
+  const { defaultPayrollYear, defaultSource, payrollForMonth } =
+    await import('../js/modules/payroll.mjs');
+  for (const year of [2026, 2027]) {
+    const settings = defaultPayrollYear({});
+    settings.birthYear = year - 66;
+    settings.sources = [{ ...defaultSource(), type: 'self', amount: 224000 }];
+    const profile = { payroll: { enabled: true, years: { [year]: settings } } };
+    const month = (number) => payrollForMonth(profile, `${year}-${number}`);
+    const annual = Array.from({ length: 12 }, (_, i) =>
+      month(String(i + 1).padStart(2, '0')).amounts.ahvIveo.amount);
+    const expected = 54140;
+    expect(annual).not.toContain(null);
+    expect(annual.reduce((a, b) => a + b)).toBe(expected);
+  }
+  const settings = defaultPayrollYear({});
+  settings.birthYear = 1962;
+  settings.referenceMonth = '2026-07'; // January 1962 + 64 years and six months.
+  settings.sources = [
+    { ...defaultSource(), amount: 200000, extraMonth: 12 },
+    { ...defaultSource(), amount: 100000, retirementAllowance: false },
+  ];
+  const profile = { payroll: { enabled: true, years: { 2026: settings } } };
+  const month = (number) => payrollForMonth(profile, `2026-${number}`);
+  expect(month('07').amounts.alv.amount).toBe(3300);
+  expect(month('08').amounts.alv.amount).toBe(0);
+  const annualAhv = Array.from({ length: 12 }, (_, i) =>
+    month(String(i + 1).padStart(2, '0')).amounts.ahvIveo.amount);
+  // Monthly rounding yields one rappen more than applying 5.3% annually.
+  expect(annualAhv.reduce((a, b) => a + b)).toBe(164301);
+});
+
 test('payroll separates employers, pensions, thresholds and the 13th payment', async () => {
   const { defaultPayrollYear, defaultSource, payrollForMonth } =
     await import('../js/modules/payroll.mjs');
@@ -34,7 +91,7 @@ test('payroll separates employers, pensions, thresholds and the 13th payment', a
     ],
   };
   expect(payrollForMonth(profile, '2027-07')).toMatchObject({
-    version: 'ch-2027.1',
+    version: 'ch-2027.2',
     amounts: { bvg: { amount: 0 }, ahvIveo: { amount: 14631 } },
   });
 
@@ -150,7 +207,7 @@ test('unknown reserve is explicit, manual reserve is counted once, backup and of
   const backup = JSON.parse(buffer);
   expect(
     backup.months.find((row) => row.month === '2026-07').payrollDetails.version,
-  ).toBe('ch-2026.1');
+  ).toBe('ch-2026.2');
   page.once('dialog', (dialog) => dialog.accept());
   await page.locator('#importFile').setInputFiles({
     name: 'payroll.json',

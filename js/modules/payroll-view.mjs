@@ -21,8 +21,12 @@ const words = {
   canton: ['Kanton', 'Кантон'],
   birthYear: ['Geburtsjahr', 'Год рождения'],
   referenceMonth: [
-    'Referenzalter erreicht im Monat (bei Erwerbstätigkeit ab 62 angeben)',
-    'Месяц достижения референсного возраста (для работающих с 62 лет)',
+    'Monat des Referenzalters (im Übergangsjahr angeben)',
+    'Месяц достижения референсного возраста (укажите в переходном году)',
+  ],
+  referenceHint: [
+    'Referenzalter: 65 Jahre. Für Frauen: Jahrgang 1961 64 Jahre + 3 Monate, 1962 + 6 Monate, 1963 + 9 Monate.',
+    'Референсный возраст — 65 лет. Для женщин 1961 г. р. — 64 года и 3 месяца, 1962 г. р. — 64 года и 6 месяцев, 1963 г. р. — 64 года и 9 месяцев.',
   ],
   taxMode: ['Besteuerung', 'Налогообложение'],
   ordinary: ['Ordentliche Jahressteuer (CHF)', 'Обычный налог за год (CHF)'],
@@ -81,7 +85,15 @@ const words = {
   estimate: ['Geschätzt', 'Оценка'],
   unavailable: ['Unbekannt', 'Неизвестно'],
   stale: ['Übernommen', 'Из предыдущего снимка'],
-  override: ['Monatsbetrag (CHF)', 'Сумма за месяц (CHF)'],
+  override: ['Fester Monatsbetrag (CHF)', 'Фиксированная сумма за месяц (CHF)'],
+  deductionsHint: [
+    'Manuelle AHV/IV/EO-, ALV-, BVG-, NBU- und weitere Abzüge gelten einmal je Monat, auch bei 13. Lohn. Quellensteuer im Auszahlungsmonat separat als Gesamtbetrag eingeben.',
+    'Ручные суммы AHV/IV/EO, ALV, BVG, NBU и прочих удержаний применяются один раз в месяц, включая месяц 13-й зарплаты. Quellensteuer за этот месяц вводится отдельно полной суммой.',
+  ],
+  bvgRiskHint: [
+    'Die BVG-Schätzung enthält nur Altersgutschriften. Risikoprämien der Pensionskasse bei Bedarf als Teil des manuellen BVG-Gesamtbetrags erfassen.',
+    'Оценка BVG включает только пенсионные накопления. Рисковую премию пенсионной кассы при необходимости включите в ручную общую сумму BVG.',
+  ],
   ahvIveo: ['AHV / IV / EO', 'AHV / IV / EO'],
   alv: ['ALV', 'ALV'],
   bvg: ['BVG', 'BVG'],
@@ -129,6 +141,7 @@ export function payrollSummary(report, lang, carried = false) {
     DEDUCTIONS.map((key) =>
       line(t(key), report.amounts[key].amount, t(report.amounts[key].status)),
     ).join('') +
+    (report.amounts.bvg.status === 'estimate' ? `<p class="hint">${t('bvgRiskHint')}</p>` : '') +
     line(t('reserve'), report.reserve.amount, t(report.reserve.status)) +
     (report.reserve.amount === null
       ? `<p class="notice warn">${t('incomplete')}</p>`
@@ -192,7 +205,9 @@ export function createPayrollView(root, save) {
           ${number('credit', chf(current.credit))}
         </div>
         <p class="hint">${t('note')}</p>
+        <p class="hint">${t('referenceHint')}</p>
         <h3>${t('sources')}</h3>
+        <p class="hint">${t('deductionsHint')}</p>
         ${current.sources
           .map(
             (source, index) => `<fieldset class="payroll-source">

@@ -72,7 +72,7 @@ const selfScale2027 = [
 ]);
 const rules = {
   2026: {
-    version: 'ch-2026.1',
+    version: 'ch-2026.2',
     ahv: 5.3,
     alv: 1.1,
     nbuEstimate: 1.06,
@@ -87,7 +87,7 @@ const rules = {
     selfScale: selfScale2026,
   },
   2027: {
-    version: 'ch-2027.1',
+    version: 'ch-2027.2',
     ahv: 5.3,
     alv: 1.1,
     nbuEstimate: 1.06,
@@ -186,14 +186,21 @@ function annualSelf(base, tariff, retired, minimumCovered) {
   );
   return bracket
     ? rate(base, bracket[1])
-    : minimumCovered
+    : minimumCovered || retired
       ? rate(base, tariff.selfScale[0][1])
-      : retired
-        ? Math.min(
-            rate(base, tariff.selfScale[0][1]),
-            annualCents(tariff.selfMinimum),
-          )
-        : annualCents(tariff.selfMinimum);
+      : annualCents(tariff.selfMinimum);
+}
+
+function monthsAfterReferenceAge(settings, year) {
+  if (settings.referenceMonth) {
+    const [referenceYear, referenceMonth] = settings.referenceMonth.split('-').map(Number);
+    return Math.max(0, Math.min(12, (year - referenceYear) * 12 + 12 - referenceMonth));
+  }
+  if (settings.birthYear === null) return null;
+  const age = year - settings.birthYear;
+  if (age >= 66) return 12;
+  const earliestAge = settings.birthYear <= 1963 ? 64 : 65;
+  return age < earliestAge ? 0 : null;
 }
 
 function sourceMonths(settings, source, year, gross) {
@@ -201,11 +208,10 @@ function sourceMonths(settings, source, year, gross) {
   const age = settings.birthYear === null ? null : year - settings.birthYear;
   const pension = source.type === 'pension';
   const self = source.type === 'self';
+  const retiredMonths = monthsAfterReferenceAge(settings, year);
   const months = Array.from({ length: 12 }, (_, index) => {
     const month = index + 1;
-    const retired =
-      settings.referenceMonth !== null &&
-      `${year}-${String(month).padStart(2, '0')}` > settings.referenceMonth;
+    const retired = retiredMonths !== null && month > 12 - retiredMonths;
     const extra = source.extraMonth === month;
     return { month, retired, extra, gross: gross * (extra ? 2 : 1) };
   });
@@ -234,8 +240,12 @@ function sourceMonths(settings, source, year, gross) {
     : null;
   function monthAmounts(item) {
     const statutory = (key) => {
-      if (!tariff || age === null || (age >= 62 && !settings.referenceMonth))
-        return unknown();
+      if (!tariff) return unknown();
+      if (key === 'nbu') {
+        if (self || source.hours < 8) return known(0);
+        return known(rate(paymentBase, tariff.nbuEstimate), 'estimate');
+      }
+      if (age === null || retiredMonths === null) return unknown();
       if (key === 'ahvIveo') {
         if (age < 18 || small) return known(0);
         if (self)
@@ -261,13 +271,11 @@ function sourceMonths(settings, source, year, gross) {
           ? known(0)
           : known(rate(paymentBase, tariff.alv), 'estimate');
       }
-      if (key === 'nbu') {
-        if (self || source.hours < 8) return known(0);
-        return known(rate(paymentBase, tariff.nbuEstimate), 'estimate');
-      }
       if (self || item.retired || annualGross <= annualCents(tariff.entry))
         return known(0);
-      if (age < 25) return age < 18 ? known(0) : unknown();
+      // There are no mandatory savings credits yet. Actual risk premiums
+      // depend on the pension fund and can be entered as a manual override.
+      if (age < 25) return age < 18 ? known(0) : known(0, 'estimate');
       const coordinated = Math.min(
         annualCents(tariff.upper),
         Math.max(
@@ -326,18 +334,9 @@ function grossForNet(settings, source, year) {
   // a drop in net pay as gross pay increases.
   const tariff = rules[year];
   const payments = source.extraMonth ? 13 : 12;
-  const tariffMonths =
-    settings.referenceMonth && source.retirementAllowance
-      ? Math.max(
-          0,
-          Math.min(
-            12,
-            (year - Number(settings.referenceMonth.slice(0, 4))) * 12 +
-              12 -
-              Number(settings.referenceMonth.slice(5)),
-          ),
-        )
-      : 0;
+  const tariffMonths = source.retirementAllowance
+    ? (monthsAfterReferenceAge(settings, year) ?? 0)
+    : 0;
   const thresholds = tariff
     ? [
         ...[tariff.small, tariff.entry].map(
