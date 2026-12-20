@@ -433,6 +433,7 @@ export function createExpenses(root, api) {
         byId('exName').value = '';
         byId('exType').value = 'regular';
         byId('exDate').value = localDate();
+        root.querySelector('dialog[open]')?.close();
       },
       'saved',
     );
@@ -537,7 +538,8 @@ export function createExpenses(root, api) {
       draft = null;
       editing = button.dataset.exEdit ?? null;
       paint();
-      byId('exAmount').focus();
+      if (editing) openEntry(button);
+      else byId('exAmount').focus();
     }
     if (button.id === 'exSaveCat') {
       const name = byId('exNewCatName').value.trim();
@@ -585,8 +587,34 @@ export function createExpenses(root, api) {
     }
   });
 
+  function openEntry(trigger) {
+    const entry = root.querySelector('.expense-entry');
+    if (!entry || root.querySelector('dialog[open]')) return;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'arctic-dialog expense-sheet';
+    const title = entry.querySelector('h2');
+    title.id = 'expenseSheetTitle';
+    dialog.setAttribute('aria-labelledby', title.id);
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'btn sheet-close';
+    close.textContent = t('cancel');
+    close.onclick = () => dialog.close();
+    entry.before(dialog);
+    dialog.append(entry);
+    entry.prepend(close);
+    dialog.addEventListener('close', () => {
+      close.remove();
+      dialog.replaceWith(entry);
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+    }, { once: true });
+    dialog.showModal();
+    byId('exAmount').focus();
+  }
+
   return {
     render,
+    openEntry,
     suspend() {
       generation++;
       root.setAttribute('aria-busy', 'true');

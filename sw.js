@@ -1,8 +1,9 @@
-const CACHE_NAME = 'sbo-pwa-v15';
+const CACHE_NAME = 'sbo-pwa-v16';
 const APP_SHELL = [
   './',
   './index.html',
   './app.css',
+  './arctic.css',
   './js/app.mjs',
   './js/modules/expense-labels.mjs',
   './js/modules/expenses.mjs',
@@ -17,6 +18,7 @@ const APP_SHELL = [
   './js/modules/payroll.mjs',
   './js/modules/payroll-tax.mjs',
   './js/modules/payroll-view.mjs',
+  './js/modules/arctic-view.mjs',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
@@ -56,7 +58,7 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  const appHome = url.href.split('?')[0];
+  const appHome = url.origin + url.pathname;
   const key =
     request.mode === 'navigate' && urls.has(appHome) ? appHome : url.href;
   if (!urls.has(key)) return;

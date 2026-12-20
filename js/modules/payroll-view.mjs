@@ -94,6 +94,7 @@ const words = {
     'Die BVG-Schätzung enthält nur Altersgutschriften. Risikoprämien der Pensionskasse bei Bedarf als Teil des manuellen BVG-Gesamtbetrags erfassen.',
     'Оценка BVG включает только пенсионные накопления. Рисковую премию пенсионной кассы при необходимости включите в ручную общую сумму BVG.',
   ],
+  advanced: ['Abzüge und Versicherungsdetails', 'Удержания и параметры страхования'],
   ahvIveo: ['AHV / IV / EO', 'AHV / IV / EO'],
   alv: ['ALV', 'ALV'],
   bvg: ['BVG', 'BVG'],
@@ -217,6 +218,9 @@ export function createPayrollView(root, save) {
             ${select('mode', source.mode, labels(['gross', 'net']))}
             ${number('amount', chf(source.amount), { required: true })}
             ${number('extraMonth', source.extraMonth, { max: 12, step: 1, required: true })}
+          </div>
+          <details open><summary>${t('advanced')}</summary>
+          <div class="grid two">
             ${number('hours', source.hours, { max: 80, required: true })}
             ${number('withholding', chf(source.withholding))}
             ${number('extraTax', chf(source.extraTax))}
@@ -231,6 +235,7 @@ export function createPayrollView(root, save) {
           ${check('smallExempt', source.smallExempt)}
           ${check('retirementAllowance', source.retirementAllowance)}
           ${check('selfMinimumCovered', source.selfMinimumCovered)}
+          </details>
           ${current.sources.length > 1 ? `<button type="button" class="btn" data-remove-source="${index}">${t('remove')}</button>` : ''}
         </fieldset>`,
           )
