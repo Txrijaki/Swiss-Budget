@@ -1,5 +1,11 @@
 import { createDashboard } from './modules/dashboard-view.mjs';
 import { dashboard, previousMonth } from './modules/dashboard.mjs';
+import { CANTONS, RESERVE_ID } from './modules/payroll.mjs';
+import {
+  createPayrollView,
+  payrollSummary,
+  payrollText,
+} from './modules/payroll-view.mjs';
 import { snapshot, zurichDate } from './modules/months.mjs';
 import {
   BASE,
@@ -181,6 +187,9 @@ function payroll(profile) {
 
 function syncProfile() {
   const profile = activeProfile();
+  $('pCanton').replaceChildren(
+    ...CANTONS.map((canton) => new Option(canton, canton)),
+  );
   for (const [id, key] of Object.entries(PROFILE_FIELDS))
     $(id).value = profile[key];
   for (const id of SETTINGS_FIELDS) $(id).value = profile[id];
@@ -317,6 +326,16 @@ function renderDeductions(target, profile, c) {
       .join('') + `<p class="hint">${tr('deductionsHint')}</p>`;
 }
 
+const renderPayrollSettings = createPayrollView(
+  $('payrollSettings'),
+  (profile, settings) => {
+    if (blocked || changingData || activeProfile() !== profile) return;
+    profile.payroll = settings;
+    $('legacyDeductions').hidden = settings.enabled;
+    persist('saved');
+  },
+);
+
 let journalTarget;
 const dash = createDashboard({
   cash,
@@ -374,7 +393,13 @@ async function renderDashboard(profile, isCurrent) {
       mode,
     );
     const largest = dash.paint(report, previous, month);
-    if (current)
+    if (base?.payrollDetails)
+      $('dashboardDeductions').innerHTML = payrollSummary(
+        base.payrollDetails,
+        state.lang,
+        base.payrollCarried === true,
+      );
+    else if (current)
       renderDeductions('dashboardDeductions', profile, payroll(profile));
     paintDashboard(profile, report, largest, null, current);
   } catch (error) {
@@ -417,13 +442,13 @@ function paintDashboard(profile, summary, largest, status, current) {
     .map(
       ([name, value]) =>
         `<div class="line"><span>${name}</span><b>${cash(value)}</b></div>
-      <div class="bar"><span style="width:${(value / chartMax) * 100}%"></span></div>`,
+      <div class="bar"><span style="width:${(Math.max(0, value) / chartMax) * 100}%"></span></div>`,
     )
     .join('');
   $('chart').innerHTML = dist
     .map(
       ([name, value]) =>
-        `<div class="col"><i style="height:${(value / chartMax) * 100}%"></i><small>${name}</small></div>`,
+        `<div class="col"><i style="height:${(Math.max(0, value) / chartMax) * 100}%"></i><small>${name}</small></div>`,
     )
     .join('');
   $('recommendation').innerHTML = `
@@ -434,8 +459,10 @@ function paintDashboard(profile, summary, largest, status, current) {
 
 function paintBudget(profile, rows) {
   $('budgetRows').innerHTML = rows
-    .map(
-      (row) => `
+    .map((row) =>
+      row.id === RESERVE_ID
+        ? `<tr><td>${payrollText(state.lang, 'reserve')}</td><td>${cash(row.amount)}</td><td></td></tr>`
+        : `
     <tr><td><input aria-label="${tr('category')}" data-rowname="${esc(row.id)}" value="${esc(budgetName(row, profile, state.lang))}"></td>
     <td><input aria-label="${tr('manualBudget')}" type="number" inputmode="decimal" min="0" step=".01" data-rowamount="${esc(row.id)}" value="${row.amount / 100}"><small class="good"></small></td>
     <td><button class="btn" type="button" data-remove="${esc(row.id)}" aria-label="${tr('delete')}">×</button></td></tr>`,
@@ -457,7 +484,8 @@ function paintBudgetTotals(profile, summary, data, status) {
       ? WORDS[state.lang].paid + ' · ' + cash(cents(payment.amount))
       : '';
   }
-  $('budgetTotal').textContent = summary ? cash(summary.budget) : '—';
+  $('budgetTotal').textContent =
+    summary?.budget != null ? cash(summary.budget) : '—';
   const groups = $('budgetRecurring');
   groups.replaceChildren();
   if (status) {
@@ -465,10 +493,13 @@ function paintBudgetTotals(profile, summary, data, status) {
     note.className = status === 'expenseUnavailable' ? 'notice warn' : 'hint';
     note.textContent = tr(status);
     groups.append(note);
-  } else if (summary.recurring.length) {
+  } else {
     const names = categoryList(profile, categories, state.lang);
     groups.innerHTML =
-      `<h3>${tr('recurringBudget')}</h3>` +
+      (summary.reserve?.amount === null
+        ? `<p class="notice warn">${payrollText(state.lang, 'incomplete')}</p>`
+        : '') +
+      (summary.recurring.length ? `<h3>${tr('recurringBudget')}</h3>` : '') +
       summary.recurring
         .map(
           (row) =>
@@ -492,9 +523,11 @@ function paintGoal(profile, summary, status) {
     ? tr(status)
     : remaining === 0
       ? tr('goalComplete')
-      : summary.plannedBalance > 0
-        ? `${tr('goalEta')} ${Math.ceil(cents(remaining) / summary.plannedBalance)} ${tr('months')}`
-        : tr('goalNoRate');
+      : summary.reserve?.amount === null
+        ? payrollText(state.lang, 'incomplete')
+        : summary.plannedBalance > 0
+          ? `${tr('goalEta')} ${Math.ceil(cents(remaining) / summary.plannedBalance)} ${tr('months')}`
+          : tr('goalNoRate');
 }
 
 function activeHistory() {
@@ -590,14 +623,18 @@ async function render({ rebuildBudget = true } = {}) {
   }
   const page = current;
   const profile = activeProfile();
-  const month = monthNow();
-  displayedMonth = month;
+  const month = profile.payroll?.enabled
+    ? zurichDate().slice(0, 7)
+    : monthNow();
+  displayedMonth = monthNow();
   const isCurrent = () =>
     token === generation &&
     current === page &&
     profile.id === state.activeProfileId;
   if (page === 'onboarding') return;
   if (page === 'settings') {
+    $('legacyDeductions').hidden = !!profile.payroll?.enabled;
+    renderPayrollSettings(profile, state.lang, zurichDate().slice(0, 7));
     renderDeductions('deductionRows', profile, payroll(profile));
     return;
   }
@@ -645,9 +682,14 @@ async function render({ rebuildBudget = true } = {}) {
   }
 
   if (page === 'dashboard') return renderDashboard(profile, isCurrent);
-  const salary = payroll(profile);
+  const salary = profile.payroll?.enabled
+    ? calculatePayroll(profile, month)
+    : payroll(profile);
   if (page === 'budget' && rebuildBudget)
-    paintBudget(profile, budgetRows(profile, Number(month.slice(0, 4))));
+    paintBudget(
+      profile,
+      budgetRows(profile, Number(month.slice(0, 4)), Number(month.slice(5))),
+    );
   const paint = (data, status) => {
     const summary = data ? summarizeMonth(profile, month, data, salary) : null;
     if (page === 'budget') paintBudgetTotals(profile, summary, data, status);
@@ -663,7 +705,11 @@ async function render({ rebuildBudget = true } = {}) {
   try {
     const data = await readPeriod(profile.id, month);
     if (!isCurrent()) return;
-    if (monthNow() !== month) return render();
+    if (
+      (profile.payroll?.enabled ? zurichDate().slice(0, 7) : monthNow()) !==
+      month
+    )
+      return render();
     paint(data);
   } catch (error) {
     if (!isCurrent()) return;

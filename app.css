@@ -836,3 +836,13 @@ select:focus-visible {
     max-width: 180px;
   }
 }
+.payroll-source {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin: 12px 0;
+}
+.payroll-source > label {
+  display: block;
+  margin: 8px 0;
+}

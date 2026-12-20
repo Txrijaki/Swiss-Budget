@@ -170,7 +170,7 @@ function advanceMonth(record, table, receive, now, after) {
             continue;
           }
           prior = prior
-            ? carrySnapshot(prior, month)
+            ? carrySnapshot(prior, month, profile)
             : snapshot(profile, month, recurring, categories);
           table(MONTHS).add(prior);
         }
