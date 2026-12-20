@@ -81,9 +81,10 @@ const words = {
     'Обычный налог и Quellensteuer',
   ],
   manual: ['Manuell', 'Вручную'],
-  exact: ['Nach Tarif / nicht anwendbar', 'По тарифу или неприменимо'],
+  exact: ['Automatisch berechnet', 'Автоматический расчёт'],
+  exactZero: ['Nach Tarif null / nicht anwendbar', 'По тарифу ноль или неприменимо'],
   estimate: ['Geschätzt', 'Оценка'],
-  unavailable: ['Unbekannt', 'Неизвестно'],
+  unavailable: ['Nicht verfügbar', 'Недоступно'],
   stale: ['Übernommen', 'Из предыдущего снимка'],
   override: ['Fester Monatsbetrag (CHF)', 'Фиксированная сумма за месяц (CHF)'],
   deductionsHint: [
@@ -95,6 +96,8 @@ const words = {
     'Оценка BVG включает только пенсионные накопления. Рисковую премию пенсионной кассы при необходимости включите в ручную общую сумму BVG.',
   ],
   advanced: ['Abzüge und Versicherungsdetails', 'Удержания и параметры страхования'],
+  automatic: ['Automatische Sozialabzüge wiederherstellen', 'Вернуть автоматический расчёт взносов'],
+  sourcesInfo: ['Quellen und Verfügbarkeit', 'Источники и доступность'],
   ahvIveo: ['AHV / IV / EO', 'AHV / IV / EO'],
   alv: ['ALV', 'ALV'],
   bvg: ['BVG', 'BVG'],
@@ -139,9 +142,10 @@ export function payrollSummary(report, lang, carried = false) {
     ['gross', 'net', 'averageGross', 'averageNet']
       .map((key) => line(t(key), report[key]))
       .join('') +
-    DEDUCTIONS.map((key) =>
-      line(t(key), report.amounts[key].amount, t(report.amounts[key].status)),
-    ).join('') +
+    DEDUCTIONS.map((key) => {
+      const entry = report.amounts[key];
+      return line(t(key), entry.amount, t(entry.status === 'exact' && entry.amount === 0 ? 'exactZero' : entry.status));
+    }).join('') +
     (report.amounts.bvg.status === 'estimate' ? `<p class="hint">${t('bvgRiskHint')}</p>` : '') +
     line(t('reserve'), report.reserve.amount, t(report.reserve.status)) +
     (report.reserve.amount === null
@@ -219,7 +223,7 @@ export function createPayrollView(root, save) {
             ${number('amount', chf(source.amount), { required: true })}
             ${number('extraMonth', source.extraMonth, { max: 12, step: 1, required: true })}
           </div>
-          <details open><summary>${t('advanced')}</summary>
+          <details class="payroll-extra"><summary>${t('advanced')}</summary>
           <div class="grid two">
             ${number('hours', source.hours, { max: 80, required: true })}
             ${number('withholding', chf(source.withholding))}
@@ -235,6 +239,7 @@ export function createPayrollView(root, save) {
           ${check('smallExempt', source.smallExempt)}
           ${check('retirementAllowance', source.retirementAllowance)}
           ${check('selfMinimumCovered', source.selfMinimumCovered)}
+          <button type="button" class="btn" data-payroll-auto>${t('automatic')}</button>
           </details>
           ${current.sources.length > 1 ? `<button type="button" class="btn" data-remove-source="${index}">${t('remove')}</button>` : ''}
         </fieldset>`,
@@ -244,7 +249,14 @@ export function createPayrollView(root, save) {
         <button type="submit" class="btn primary">${t('save')}</button>
         <p id="payrollError" role="alert"></p>
       </form>
-      <div id="payrollPreview"></div>`;
+      <div id="payrollPreview"></div>
+      <details class="source-note"><summary>${t('sourcesInfo')}</summary>
+        <p><a href="https://www.ahv-iv.ch/p/2.01.d" target="_blank" rel="noopener">AHV / IV / EO · ALV</a> ·
+        <a href="https://www.bsv.admin.ch/de/beitraege-im-ueberblick" target="_blank" rel="noopener">BSV · BVG / NBU</a></p>
+        <p><a href="https://www.estv.admin.ch/de/quellensteuertarife-import-in-lohnbuchhaltungssysteme" target="_blank" rel="noopener">ESTV · Quellensteuer</a> ·
+        <a href="https://swisstaxcalculator.estv.admin.ch/" target="_blank" rel="noopener">ESTV · ${t('ordinaryMode')}</a> — ${t('unavailable')}</p>
+        <p>${t('note')}</p>
+      </details>`;
     preview();
   }
   function readForm() {
@@ -317,6 +329,13 @@ export function createPayrollView(root, save) {
     }
   });
   root.addEventListener('click', ({ target }) => {
+    if (target.hasAttribute('data-payroll-auto')) {
+      const scope = target.closest('.payroll-source');
+      for (const key of ['ahvIveo', 'alv', 'bvg', 'nbu'])
+        scope.querySelector(`[name="${key}"]`).value = '';
+      preview();
+      return;
+    }
     if (
       target.id !== 'payrollAddSource' &&
       target.dataset.removeSource === undefined
@@ -344,6 +363,7 @@ export function createPayrollView(root, save) {
     save(profile, { enabled, years: structuredClone(drafts) });
   });
   return (activeProfile, language, period) => {
+    if (profile === activeProfile && lang === language) return;
     if (profile !== activeProfile) {
       profile = activeProfile;
       year = YEARS.includes(Number(period.slice(0, 4)))
@@ -352,7 +372,7 @@ export function createPayrollView(root, save) {
       month = Number(period.slice(5));
       drafts = structuredClone(profile.payroll?.years ?? {});
       enabled = profile.payroll?.enabled ?? false;
-    }
+    } else drafts[year] = readForm();
     lang = language;
     paint();
   };

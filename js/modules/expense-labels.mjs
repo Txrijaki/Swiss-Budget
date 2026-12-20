@@ -16,6 +16,19 @@ export const CATEGORIES = [
   ['taxes', 'Steuern', 'Налоги'],
   ['other', 'Sonstiges', 'Прочее'],
 ];
+
+const categorySymbols = {
+  housing: '⌂', food: '◒', restaurants: '♨', transport: '⇄',
+  health: '✚', insurance: '◇', communication: '⌁', leisure: '✦',
+  sport: '⚑', clothing: '♢', education: '▥', subscriptions: '↻',
+  'personal-care': '✧', gifts: '✿', taxes: '§',
+};
+
+export function categorySymbol(id) {
+  const key = id?.replace(/^sys-/, '');
+  return Object.hasOwn(categorySymbols, key) ? categorySymbols[key] : '·';
+}
+
 export const WORDS = {
   de: {
     title: 'Ausgaben erfassen',

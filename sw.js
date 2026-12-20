@@ -1,9 +1,10 @@
-const CACHE_NAME = 'sbo-pwa-v16';
+const CACHE_NAME = 'sbo-pwa-v17';
 const APP_SHELL = [
   './',
   './index.html',
   './app.css',
   './arctic.css',
+  './premium.css',
   './js/app.mjs',
   './js/modules/expense-labels.mjs',
   './js/modules/expenses.mjs',

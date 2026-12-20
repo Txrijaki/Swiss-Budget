@@ -17,6 +17,7 @@
     <title>Swiss Budget Optimizer</title>
     <link rel="stylesheet" href="./app.css" />
     <link rel="stylesheet" href="./arctic.css" />
+    <link rel="stylesheet" href="./premium.css" />
     <link rel="modulepreload" href="./js/modules/finance.mjs" />
     <link rel="modulepreload" href="./js/modules/i18n.mjs" />
     <link rel="modulepreload" href="./js/modules/state.mjs" />
@@ -57,6 +58,8 @@
               Wähle dein gewünschtes Lebensmodell. Region und bekannte
               Grundannahmen sind bereits vorbelegt und später anpassbar.
             </p>
+            <ol id="setupSteps" class="setup-steps" aria-label="Profil"></ol>
+            <div id="setupProfile" class="setup-stage">
             <div
               class="card"
               id="profileCreateCard"
@@ -256,7 +259,10 @@
                 NBU und BVG sind arbeitgeber-/kassenspezifisch.
               </div>
             </div>
-            <div class="card">
+            </div>
+            <div id="setupIncome" class="setup-stage" hidden></div>
+            <div id="setupLifestyle" class="setup-stage" hidden>
+            <div class="card" id="lifestyleCard">
               <h2 data-i18n="lifeTitle">Dein Lebensstil</h2>
               <div class="models" id="onboardModels">
                 <button class="model" data-model="comfort">
@@ -283,21 +289,42 @@
                 Das ist die einzige notwendige Auswahl. Du kannst später alle
                 Annahmen ändern.
               </div>
-              <button class="btn primary" id="continue" data-i18n="continue">
-                Weiter zum Dashboard →
-              </button>
+            </div>
+            </div>
+            <div class="actions setup-actions">
+              <button class="btn" id="setupCancel" type="button" data-i18n="setupCancel" hidden></button>
+              <button class="btn" id="setupBack" type="button" data-i18n="setupBack" hidden></button>
+              <button class="btn primary" id="setupNext" type="button" data-i18n="setupNext"></button>
+              <button class="btn primary" id="continue" type="button" data-i18n="continue" hidden></button>
             </div>
           </section>
           <section class="view" id="view-dashboard">
             <div class="kicker" data-i18n="overview">ÜBERSICHT</div>
-            <h1 class="h1" data-i18n="dashboardTitle">
-              Dein Budget auf einen Blick
-            </h1>
-            <div class="card dash-controls">
+            <div class="home-heading">
+              <h1 class="h1" data-i18n="dashboardTitle">Home</h1>
               <div class="field">
                 <label for="dashMonth"></label
                 ><input type="month" id="dashMonth" />
               </div>
+            </div>
+            <section class="balance-card" aria-label="CHF">
+              <div class="balance-main" aria-live="polite">
+                <div><span data-i18n="availableNow"></span><strong id="homeActual">—</strong></div>
+                <div class="balance-forecast"><span data-i18n="monthEnd"></span><strong id="homeForecast">—</strong><small id="homeIncomplete" data-i18n="forecastIncomplete" hidden></small></div>
+              </div>
+              <div class="balance-footer">
+                <span id="dashSource"></span>
+                <span><span data-i18n="obligationsLeft"></span> <b id="homeRemaining">—</b></span>
+              </div>
+              <details class="balance-explain">
+                <summary data-i18n="calculationDetails"></summary>
+                <p data-i18n="balanceDifference"></p>
+              </details>
+              <div id="actualExpenseSummary" role="status"></div>
+            </section>
+            <details id="homeModes" class="card home-modes">
+              <summary data-i18n="analysisMode"></summary>
+              <div class="dash-controls">
               <div class="field">
                 <label for="dashMode"></label
                 ><select id="dashMode" tabindex="-1" aria-hidden="true">
@@ -311,11 +338,9 @@
                 <summary></summary>
                 <div id="dashOrder"></div>
               </details>
-              <div class="hint" id="dashSource"></div>
               <div class="notice" id="dashExplain"></div>
-              <div class="hint" id="actualExpenseSummary" role="status"></div>
-              <div class="actions"><button class="btn" type="button" id="jumpSalary" data-i18n="salaryMode">Lohnangabe</button></div>
-            </div>
+              </div>
+            </details>
             <div class="card" id="dashSalary" style="margin-bottom: 14px">
               <div class="salarybox">
                 <div class="field">
@@ -439,6 +464,10 @@
                 <div class="chart" id="chart"></div>
               </div>
             </div>
+            <details class="card home-more" id="homeDetails">
+              <summary data-i18n="financialDetails"></summary>
+              <div id="homeExtraBlocks" class="grid"></div>
+            </details>
             <div class="teststatus" id="calcStatus"></div>
           </section>
           <section class="view" id="view-budget">
@@ -448,7 +477,11 @@
               Die Beträge werden aus deinem Lebensmodell abgeleitet. Passe
               einzelne Positionen bei Bedarf an.
             </p>
-            <div class="card">
+            <div class="card budget-payment-card">
+              <div class="field"><label for="budgetMonth" data-i18n="budgetPeriod"></label><input id="budgetMonth" type="month" /></div>
+              <div id="budgetPayments" aria-live="polite"></div>
+            </div>
+            <div class="card" id="budgetEdit">
               <div
                 style="
                   display: flex;
@@ -635,10 +668,6 @@
               </div>
             </div>
           </section>
-          <section class="view" id="view-payroll">
-            <h1 class="h1">Payroll</h1>
-            <div class="card" id="payrollSettings"></div>
-          </section>
           <section class="view" id="view-settings">
             <div class="kicker" data-i18n="settingsKicker">ANNAHMEN</div>
             <h1 class="h1" data-i18n="settingsTitle">Region & Berechnung</h1>
@@ -675,6 +704,16 @@
                   </button>
                 </div>
               </div>
+              <details id="profileSettings">
+                <summary data-i18n="profileDetails"></summary>
+                <div id="profileFieldsSlot"></div>
+                <div id="profileLifestyleSlot"></div>
+              </details>
+              <details id="incomeSettings">
+                <summary data-i18n="incomeDeductions"></summary>
+                <div id="profileIncomeSlot"></div>
+                <div id="payrollSettings"></div>
+              </details>
             </div>
             <div class="card appearance-settings">
               <h2 id="appearanceTitle"></h2>

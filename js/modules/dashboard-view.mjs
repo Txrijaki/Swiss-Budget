@@ -1,14 +1,13 @@
-import { BASE, validMonth } from './finance.mjs';
-import { categoryList, WORDS } from './expense-labels.mjs';
-import { budgetName, escapeHtml as esc } from './i18n.mjs';
+import { validMonth } from './finance.mjs';
+import { categoryList, categorySymbol, WORDS } from './expense-labels.mjs';
+import { escapeHtml as esc } from './i18n.mjs';
 import { previousMonth, comparison } from './dashboard.mjs';
 import { payrollText } from './payroll-view.mjs';
-import { zurichDate } from './months.mjs';
 
 const labels = {
   month: ['Monat', 'Месяц'],
   mode: ['Ansicht', 'Режим'],
-  settings: ['Dashboard anpassen', 'Настроить дэшборд'],
+  settings: ['Home anpassen', 'Настроить Home'],
   actual: [
     'Netto − gebuchte Ausgaben. Rechnerischer Rest, kein Bankkontostand.',
     'Нетто − зарегистрированные расходы. Расчётный остаток, не банковский баланс.',
@@ -33,7 +32,9 @@ const labels = {
     'Grösste tatsächliche Buchungen',
     'Крупнейшие фактические операции',
   ],
-  payments: ['Geplante Zahlungen', 'Плановые платежи'],
+  payments: ['Offene Zahlungen', 'Оставшиеся обязательства'],
+  manageBudget: ['Zahlungen in Budget ansehen', 'Открыть платежи в Budget'],
+  detail: ['Aufschlüsselung anzeigen', 'Показать расчёт'],
   compare: ['Vergleich zum Vormonat', 'Сравнение с прошлым месяцем'],
   variance: ['Plan und Ist', 'План и факт'],
   deductions: ['Lohnabzüge', 'Удержания'],
@@ -60,6 +61,7 @@ const labels = {
 const $ = (id) => document.getElementById(id);
 const block = (id) => document.querySelector('[data-block="' + id + '"]');
 const defaults = [...$('dashBlocks').children].map((el) => el.dataset.block);
+const extraBlocks = new Set(['top', 'transactions', 'compare', 'variance', 'deductions', 'distribution', 'recommendation', 'models', 'cashflow']);
 const line = (key, value) =>
   `<div class="line"><span>${key}</span><b>${value}</b></div>`;
 const pct = (n) => (n == null ? '—' : n.toFixed(1) + '%');
@@ -71,8 +73,8 @@ const color = (id) => {
   const hash = Array.from(id).reduce((value, char) => (Math.imul(value, 31) + char.codePointAt(0)) >>> 0, 0);
   return `hsl(${hash % 360} 48% 46%)`;
 };
-export function createDashboard({ cash, tr, refresh, persist, pay, open }) {
-  let selected, profile, lang;
+export function createDashboard({ cash, tr, refresh, persist, open, openBudget }) {
+  let selected, profile, lang, paintedMonth;
   const t = (key) => labels[key][Number(lang === 'ru')];
   const money = (n) => (n == null ? '—' : cash(n));
   const change = (item) =>
@@ -86,12 +88,16 @@ export function createDashboard({ cash, tr, refresh, persist, pay, open }) {
       ]),
     ];
     const hidden = new Set(settings.hidden);
+    const positions = { dashBlocks: 0, homeExtraBlocks: 0 };
     $('dashOrder').innerHTML =
       order
         .map((id, i) => {
           const el = block(id);
           el.hidden = hidden.has(id) || (id === 'models' && !!selected);
-          $('dashBlocks').append(el);
+          const destination = extraBlocks.has(id) ? 'homeExtraBlocks' : 'dashBlocks';
+          const host = $(destination);
+          const next = host.children[positions[destination]++] ?? null;
+          if (next !== el) host.insertBefore(el, next);
           return `<div class="line dash-order-item" data-order-item="${id}"><span class="dash-order-handle" aria-hidden="true">⠿</span><label><input type="checkbox" role="switch" data-toggle="${id}" ${hidden.has(id) ? '' : 'checked'}> ${t(id)}</label>
      ${[-1, 1].map((step) => `<button class="btn" data-move="${step}" data-key="${id}" aria-label="${t(step < 0 ? 'up' : 'down')} · ${t(id)}" ${order[i + step] ? '' : 'disabled'}>${step < 0 ? '↑' : '↓'}</button>`).join('')}</div>`;
         })
@@ -161,7 +167,8 @@ export function createDashboard({ cash, tr, refresh, persist, pay, open }) {
   };
   $('dashMode').onchange = () => refresh();
   function prepare(next, language, today) {
-    if (profile !== next) {
+    const profileChanged = profile !== next;
+    if (profileChanged) {
       $('dashSettings').open = false;
       selected = null;
       $('dashMode').value = 'actual';
@@ -196,25 +203,19 @@ export function createDashboard({ cash, tr, refresh, persist, pay, open }) {
     });
     $('dashSettings').querySelector('summary').textContent = t('settings');
     $('dashExplain').textContent = t(mode);
-    $('dashSalary').hidden = !!selected || !!next.payroll?.enabled;
-    $('jumpSalary').hidden = $('dashSalary').hidden;
     $('dashSource').textContent = selected ? month : t('current');
     layout();
-    for (const id of [
-      'metrics',
-      'goal',
-      'structure',
-      'top',
-      'transactions',
-      'payments',
-      'compare',
-      'variance',
-    ])
-      block(id).replaceChildren();
-    $('dashboardDeductions').replaceChildren();
+    if (profileChanged || month !== paintedMonth) clear();
     return { month, mode };
   }
+  function clear() {
+    for (const id of ['metrics', 'goal', 'structure', 'top', 'transactions', 'payments', 'compare', 'variance'])
+      block(id).replaceChildren();
+    $('dashboardDeductions').replaceChildren();
+    paintedMonth = null;
+  }
   function paint(report, prior, month) {
+    paintedMonth = month;
     const { base, ranked, spending, transactions, lines, categories } = report;
     const w = WORDS[lang];
     if (base?.carriedFrom)
@@ -257,10 +258,13 @@ export function createDashboard({ cash, tr, refresh, persist, pay, open }) {
             ),
           )
           .join('') + line(t('deductions'), money(deductions));
+    const metricsExpanded = block('metrics').querySelector('details')?.open;
     set(
       'metrics',
-      line(t('gross'), money(p?.gross)) +
-        line(t('net'), money(p?.net)) +
+      line(t('net'), money(p?.net)) +
+        line(w.total, money(report.actualExpenses)) +
+        `<details ${metricsExpanded ? 'open' : ''}><summary>${t('detail')}</summary>` +
+        line(t('gross'), money(p?.gross)) +
         line(t('deductions'), money(deductions)) +
         (base?.payrollDetails
           ? line(payrollText(lang, 'reserve'), money(base.payrollDetails.reserve.amount))
@@ -272,12 +276,11 @@ export function createDashboard({ cash, tr, refresh, persist, pay, open }) {
         ) +
         line(w.paid, money(report.confirmedRecurring)) +
         line(w.additional, money(report.additionalExpenses)) +
-        line(w.total, money(report.actualExpenses)) +
         line(w.remaining, money(report.remaining)) +
         (report.actualExpenses === null ? '' : progress(report.actualExpenses, report.planned)) +
         (base?.payrollDetails?.reserve.amount === null
           ? `<p class="notice warn">${payrollText(lang, 'incomplete')}</p>`
-          : ''),
+          : '') + '</details>',
     );
     const g = base?.goal;
     const { saved, target, goalPercent } = report;
@@ -294,7 +297,7 @@ export function createDashboard({ cash, tr, refresh, persist, pay, open }) {
     const categoryLink = (item) =>
       link(
         item.id,
-        `<i class="dash-key" style="background:${color(item.id)}"></i>${name(item.id)}`,
+        `<i class="dash-key" style="background:${color(item.id)}"></i><span class="category-symbol" aria-hidden="true">${categorySymbol(item.id)}</span>${name(item.id)}`,
         money(item.amount) + ' · ' + pct((100 * item.amount) / spending),
       );
     let offset = 0;
@@ -357,57 +360,27 @@ export function createDashboard({ cash, tr, refresh, persist, pay, open }) {
             .join('')}</div>`
         : empty,
     );
-    const today = zurichDate();
-
-    const date = selected ? month + '-01' : today;
     set(
       'payments',
-      line(t('plan'), money(report.planned)) +
-        line(w.paid, money(report.confirmedRecurring)) +
-        line(w.unpaid, money(report.remaining)) +
-        (lines.some((row) => !row.paid)
-          ? `<div class="field"><label for="dashDate">${w.paymentDate}</label><input type="date" id="dashDate" min="${month}-01" max="${selected ? new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).toISOString().slice(0, 10) : today}" value="${date}" required></div>`
-          : '') +
-        lines
-          .map((row) => {
-            const standard = BASE.find(
-              (item) => item.id === row.budgetId && item.name === row.name,
-            );
-            const title = standard
-              ? budgetName(standard, { categoryNames: {} }, lang)
-              : row.name || row.paid?.name;
-            return `<div class="line payment-line"><span><b>${title ? esc(title) : name(row.categoryId)}</b> · ${money(row.amount)}<br>${row.paid ? w.paid + ' · ' + money(row.paid.amount) + ' · ' + esc(row.paid.date) : w.unpaid}</span><button class="btn" ${row.paid ? 'data-revoke="' + esc(row.paid.id) + '"' : 'data-pay="' + esc(row.id) + '"'}>${row.paid ? w.undo : w.confirmPayment}</button></div>`;
-          })
-          .join(''),
+      line(w.unpaid, report.remaining === null ? '—' : lines.filter((row) => !row.paid).length) +
+        line(w.remaining, money(report.remaining)) +
+        `<button type="button" class="btn" id="openBudgetPayments">${t('manageBudget')} →</button>`,
     );
-    $('dashBlocks').onclick = ({ target }) => {
-      const el = target.closest('[data-category],[data-pay],[data-revoke]');
+    $('openBudgetPayments').onclick = () => openBudget(month);
+    $('dashBlocks').onclick = $('homeExtraBlocks').onclick = ({ target }) => {
+      const el = target.closest('[data-category]');
       if (!el) return;
-      const { category, operation, pay: id, revoke } = el.dataset;
-      if (category)
-        return open({
-          month,
-          category,
-          operation,
-          mode: $('dashMode').value,
-          name: names.get(category) ?? category,
-        });
-      if (revoke ? !confirm(w.confirmUndo) : !$('dashDate').reportValidity())
-        return;
-      if (
-        !revoke &&
-        (!$('dashDate').value.startsWith(month + '-') ||
-          $('dashDate').value > today)
-      ) {
-        $('dashDate').focus();
-        return;
-      }
-      el.disabled = true;
-      pay(profile.id, month, id, $('dashDate')?.value, revoke).finally(
-        () => (el.disabled = false),
-      );
+      const { category, operation } = el.dataset;
+      open({ month, category, operation, mode: $('dashMode').value, name: names.get(category) ?? category });
     };
     return ranked.length ? (names.get(ranked[0].id) ?? ranked[0].id) : null;
   }
-  return { prepare, paint };
+  return {
+    prepare,
+    paint,
+    clear,
+    selectMonth(month) {
+      selected = validMonth(month) && month < $('dashMonth').max ? month : null;
+    },
+  };
 }

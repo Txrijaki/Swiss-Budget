@@ -36,16 +36,13 @@ import {
 import { ConflictError, openStore, readLegacy } from './modules/storage.mjs';
 
 const $ = (id) => document.getElementById(id);
-$('dashBlocks').after($('dashSalary'));
 const NAV = [
-  ['onboarding', 'navStart'],
-  ['dashboard', 'navDash'],
-  ['budget', 'navBudget'],
-  ['history', 'navHistory'],
-  ['expenses', 'navExpenses'],
-  ['payroll', 'navPayroll'],
-  ['goals', 'navGoals'],
-  ['settings', 'navSettings'],
+  ['dashboard', 'navDash', '⌂'],
+  ['budget', 'navBudget', '▤'],
+  ['expenses', 'navExpenses', '≡'],
+  ['history', 'navHistory', '◷'],
+  ['goals', 'navGoals', '◎'],
+  ['settings', 'navSettings', '⚙︎'],
 ];
 const PROFILE_FIELDS = {
   profileName: 'name',
@@ -90,9 +87,11 @@ let current = 'onboarding',
   blocked = false,
   changingData = false;
 let payrollProfile, payrollInputs, cachedPayroll, displayedMonth;
+let setupStep = 0, pendingProfile, budgetPeriod;
 
 const activeProfile = () =>
   state.profiles.find((profile) => profile.id === state.activeProfileId);
+const editedProfile = () => pendingProfile ?? activeProfile();
 const monthNow = () => localDate().slice(0, 7);
 const tr = (key) => I18N[state.lang][key] ?? key;
 const money = (amount, digits = 0) => currency(amount, state.lang, digits);
@@ -188,8 +187,7 @@ function payroll(profile) {
   return cachedPayroll;
 }
 
-function syncProfile() {
-  const profile = activeProfile();
+function syncProfile(profile = activeProfile()) {
   $('pCanton').replaceChildren(
     ...CANTONS.map((canton) => new Option(canton, canton)),
   );
@@ -213,7 +211,7 @@ function syncProfile() {
 
 function syncSalaryLabel() {
   $('salaryInputLabel').textContent = tr(
-    activeProfile().salaryMode === 'net' ? 'netInput' : 'grossLabel',
+    editedProfile().salaryMode === 'net' ? 'netInput' : 'grossLabel',
   );
 }
 
@@ -230,18 +228,16 @@ function renderProfileSelector() {
 
 function renderNav(rebuild = false) {
   const main = ['dashboard', 'budget', 'expenses'];
-  const icons = ['◇', '⌂', '▤', '◷', '≡', '▣', '◎', '⚙'];
-  const makeButton = ([page, key], mobile = false) => {
+  const makeButton = ([page, key, glyph]) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.view = page;
-    const label = key === 'navPayroll' ? 'Payroll' : tr(key);
-    const text = mobile && page === 'dashboard' ? 'Home' : label;
+    const text = tr(key);
     button.setAttribute('aria-label', text);
     const icon = document.createElement('span');
     icon.setAttribute('aria-hidden', 'true');
     icon.className = 'nav-icon';
-    icon.textContent = icons[NAV.findIndex(([id]) => id === page)];
+    icon.textContent = glyph;
     const caption = document.createElement('span');
     caption.className = 'nav-caption';
     caption.textContent = text;
@@ -260,9 +256,9 @@ function renderNav(rebuild = false) {
     summary.textContent = state.lang === 'ru' ? 'Ещё' : 'Mehr';
     const menu = document.createElement('div');
     menu.className = 'mobile-menu';
-    menu.append(...NAV.filter(([page]) => !main.includes(page)).map((item) => makeButton(item, true)));
+    menu.append(...NAV.filter(([page]) => !main.includes(page)).map(makeButton));
     more.append(summary, menu);
-    $('mobileNav').replaceChildren(...main.map((page) => makeButton(NAV.find(([id]) => page === id), true)), more);
+    $('mobileNav').replaceChildren(...main.map((page) => makeButton(NAV.find(([id]) => page === id))), more);
   }
   for (const nav of [$('nav'), $('mobileNav')]) {
     for (const button of nav.querySelectorAll('[data-view]')) {
@@ -278,6 +274,7 @@ function renderNav(rebuild = false) {
 
 function show(page, remember = false) {
   if (changingData) return;
+  if (!state.onboarded) page = 'onboarding';
   const changed = current !== page;
   if (changed && remember) history.pushState({ page }, '', '#' + page);
   if (changed && current === 'dashboard' && page === 'history' && validMonth($('dashMonth').value)) {
@@ -289,12 +286,57 @@ function show(page, remember = false) {
     journalTarget = { month: $('dashMonth').value, category: 'all' };
   }
   if (current === 'expenses' && changed) expenseView?.suspend();
+  if (changed && current === 'onboarding' && pendingProfile) {
+    pendingProfile = undefined;
+    syncProfile();
+  }
+  if (changed && page === 'budget' && current === 'dashboard')
+    budgetPeriod = $('dashMonth').value || undefined;
+  if (changed && page === 'dashboard' && current === 'budget' && budgetPeriod &&
+      budgetPeriod !== $('dashMonth').value) dash.selectMonth(budgetPeriod);
   current = page;
+  document.documentElement.dataset.setup = String(page === 'onboarding');
+  $('topProfile').disabled = page === 'onboarding';
+  placeProfileFields();
+  if (page === 'onboarding') renderSetup();
   for (const view of document.querySelectorAll('.view'))
     view.classList.toggle('active', view.id === 'view-' + page);
   renderNav();
   if (changed) window.scrollTo(0, 0);
   return render();
+}
+
+function placeProfileFields() {
+  const setup = current === 'onboarding';
+  for (const [id, slot] of [
+    ['profileCreateCard', setup ? 'setupProfile' : 'profileFieldsSlot'],
+    ['dashSalary', setup ? 'setupIncome' : 'profileIncomeSlot'],
+    ['lifestyleCard', setup ? 'setupLifestyle' : 'profileLifestyleSlot'],
+  ]) {
+    if ($(id).parentElement !== $(slot)) $(slot).append($(id));
+  }
+  $('dashSalary').hidden = !setup && !!activeProfile().payroll?.enabled;
+}
+
+function renderSetup(focus = false) {
+  const steps = ['setupOne', 'setupTwo', 'setupThree'];
+  $('setupSteps').replaceChildren(...steps.map((key, i) => {
+    const item = document.createElement('li');
+    item.textContent = tr(key);
+    if (i === setupStep) item.setAttribute('aria-current', 'step');
+    return item;
+  }));
+  $('setupSteps').style.setProperty('--setup-progress', setupStep / (steps.length - 1));
+  const stages = ['setupProfile', 'setupIncome', 'setupLifestyle'];
+  stages.forEach((id, i) => { $(id).hidden = i !== setupStep; });
+  $('setupBack').hidden = setupStep === 0;
+  $('setupNext').hidden = setupStep === steps.length - 1;
+  $('continue').hidden = !$('setupNext').hidden;
+  $('setupCancel').hidden = !pendingProfile;
+  if (focus) {
+    $(stages[setupStep]).querySelector('input, select, button')?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
 }
 
 const darkPreference = matchMedia('(prefers-color-scheme: dark)');
@@ -334,7 +376,7 @@ function translateAppearance() {
 
 function renderModelButtons() {
   for (const button of document.querySelectorAll('[data-model]')) {
-    const selected = button.dataset.model === activeProfile().model;
+    const selected = button.dataset.model === editedProfile().model;
     button.classList.toggle('selected', selected);
     button.setAttribute('aria-pressed', String(selected));
   }
@@ -353,6 +395,7 @@ function translate() {
   syncSalaryLabel();
   storageMessage(statusKey);
   renderNav(true);
+  if (current === 'onboarding') renderSetup();
   translateAppearance();
   renderTestStatus();
 }
@@ -423,14 +466,40 @@ const dash = createDashboard({
     journalTarget = target;
     show('expenses', true);
   },
-  pay: changePayment,
+  openBudget(month) {
+    budgetPeriod = month;
+    show('budget', true);
+  },
 });
+
+let homeKey, displayedMode;
+function paintHome(actual, total) {
+  for (const [id, amount] of [
+    ['homeActual', actual?.balance],
+    ['homeForecast', total?.balance],
+    ['homeRemaining', total?.remaining],
+  ]) {
+    const element = $(id);
+    const value = amount == null ? '—' : cash(amount);
+    if (element.textContent === value) continue;
+    element.textContent = value;
+    if (amount != null && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+      element.animate([{ opacity: .68, transform: 'translateY(3px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 250, easing: 'ease-out' });
+  }
+  $('homeIncomplete').hidden = total?.balance != null;
+}
 
 async function renderDashboard(profile, isCurrent) {
   const today = zurichDate().slice(0, 7);
   const { month, mode } = dash.prepare(profile, state.lang, today);
   renderSavings($('dashboardSavings'), activeHistory(), month, state.lang, (value) => money(value, 2), tr('noHistory'));
-  paintDashboard(profile, null, null, 'expenseLoading');
+  const key = profile.id + '/' + month;
+  if (homeKey !== key) paintHome(null, null);
+  if (homeKey !== key || displayedMode !== mode) {
+    homeKey = key;
+    displayedMode = mode;
+    paintDashboard(profile, null, null, 'expenseLoading');
+  }
   try {
     if (!store || blocked) throw new ConflictError();
     const current = month === today;
@@ -445,10 +514,11 @@ async function renderDashboard(profile, isCurrent) {
     const base = current
       ? snapshot(profile, month, data.schedule, data.categories)
       : data.base;
-    const report = dashboard(
-      base,
-      current ? data.rows : [...data.operations, ...data.knownRecurring],
-      mode,
+    const rows = current ? data.rows : [...data.operations, ...data.knownRecurring];
+    const report = dashboard(base, rows, mode);
+    paintHome(
+      mode === 'actual' ? report : dashboard(base, rows, 'actual'),
+      mode === 'total' ? report : dashboard(base, rows, 'total'),
     );
     const previous = dashboard(
       prior.base,
@@ -468,6 +538,8 @@ async function renderDashboard(profile, isCurrent) {
   } catch (error) {
     if (!isCurrent()) return;
     readError(error);
+    dash.clear();
+    paintHome(null, null);
     paintDashboard(profile, null, null, 'expenseUnavailable');
   }
 }
@@ -533,7 +605,7 @@ function paintBudget(profile, rows) {
     .join('');
 }
 
-function paintBudgetTotals(profile, summary, data, status, month) {
+function paintBudgetTotals(profile, summary, data, status, report) {
   const categories = data?.categories;
   const paid = new Map(
     (data?.rows ?? [])
@@ -558,7 +630,6 @@ function paintBudgetTotals(profile, summary, data, status, month) {
     groups.append(note);
   } else {
     const names = categoryList(profile, categories, state.lang);
-    const report = dashboard(snapshot(profile, month, data.schedule, categories), data.rows, 'actual');
     const w = WORDS[state.lang];
     const amount = (value) => value === null ? '—' : cash(value);
     groups.innerHTML =
@@ -584,11 +655,38 @@ function paintBudgetTotals(profile, summary, data, status, month) {
             <div class="line"><span>${w.remaining}</span><b>${amount(item.remaining)}</b></div>
             ${item.plan > 0 && item.actual !== null ? `<progress aria-label="${esc(names.get(item.id) ?? w.uncat)}" max="${item.plan}" value="${Math.min(item.plan, item.actual)}"></progress>` : ''}
           </div>`).join('')}</div>
-        ${report.lines.map((row) => `<div class="line"><span>${esc(row.name || row.paid?.name || names.get(row.categoryId) || w.uncat)}</span>
-          <button class="btn" type="button" ${row.paid ? `data-budget-revoke="${esc(row.paid.id)}"` : `data-budget-pay="${esc(row.id)}"`}>
-            ${row.paid ? w.undo : w.confirmPayment} · ${amount(row.paid?.amount ?? row.amount)}
-          </button></div>`).join('')}</details>`;
+        </details>`;
   }
+}
+
+function paintBudgetPayments(profile, report, month, status) {
+  const panel = $('budgetPayments');
+  if (status) {
+    panel.textContent = tr(status);
+    return;
+  }
+  const open = panel.querySelector('details')?.open ?? true;
+  const previousDate = $('budgetDate')?.value;
+  const today = zurichDate();
+  const max = month === today.slice(0, 7) ? today :
+    new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).toISOString().slice(0, 10);
+  const min = month + '-01';
+  const date = previousDate >= min && previousDate <= max ? previousDate :
+    month === today.slice(0, 7) ? today : min;
+  const names = categoryList(profile, report.base?.categories, state.lang);
+  const w = WORDS[state.lang];
+  panel.innerHTML = `<details ${open ? 'open' : ''}>
+    <summary>${tr('managePayments')}</summary>
+    ${report.remaining === null ? `<p class="hint">${tr('forecastIncomplete')}</p>` : ''}
+    ${report.lines.some((row) => !row.paid) ? `<div class="field budget-date"><label for="budgetDate">${w.paymentDate}</label><input id="budgetDate" type="date" min="${min}" max="${max}" value="${date}" required></div>` : ''}
+    ${report.lines.map((row) => {
+      const label = row.name || row.paid?.name || names.get(row.categoryId) || w.uncat;
+      const amount = cash(row.paid?.amount ?? row.amount);
+      return `<div class="line budget-payment"><span><b>${esc(label)}</b><small>${amount} · ${row.paid ? w.paid + ' · ' + esc(row.paid.date) : w.unpaid}</small></span>
+        <button class="btn" type="button" ${row.paid ? `data-budget-revoke="${esc(row.paid.id)}"` : `data-budget-pay="${esc(row.id)}"`}>${row.paid ? w.undo : w.confirmPayment}</button>
+      </div>`;
+    }).join('') || `<p class="hint">${tr('noPaymentEntries')}</p>`}
+  </details>`;
 }
 
 function paintGoal(profile, summary, status) {
@@ -715,12 +813,10 @@ async function render({ rebuildBudget = true } = {}) {
     current === page &&
     profile.id === state.activeProfileId;
   if (page === 'onboarding') return;
-  if (page === 'payroll') {
-    renderPayrollSettings(profile, state.lang, zurichDate().slice(0, 7));
-    return;
-  }
   if (page === 'settings') {
     $('legacyDeductions').hidden = !!profile.payroll?.enabled;
+    $('dashSalary').hidden = !!profile.payroll?.enabled;
+    renderPayrollSettings(profile, state.lang, zurichDate().slice(0, 7));
     renderDeductions('deductionRows', profile, payroll(profile));
     return;
   }
@@ -768,6 +864,27 @@ async function render({ rebuildBudget = true } = {}) {
   }
 
   if (page === 'dashboard') return renderDashboard(profile, isCurrent);
+  if (page === 'budget') {
+    const today = zurichDate().slice(0, 7);
+    $('budgetMonth').max = today;
+    if (!validMonth(budgetPeriod) || budgetPeriod > today) budgetPeriod = today;
+    $('budgetMonth').value = budgetPeriod;
+    $('budgetEdit').hidden = budgetPeriod !== today;
+    if (budgetPeriod !== today) {
+      const selected = budgetPeriod;
+      paintBudgetPayments(profile, null, selected, 'expenseLoading');
+      try {
+        const data = await store.readMonth(profile.id, selected);
+        if (isCurrent() && budgetPeriod === selected)
+          paintBudgetPayments(profile, dashboard(data.base, [...data.operations, ...data.knownRecurring], 'actual'), selected);
+      } catch (error) {
+        if (!isCurrent()) return;
+        readError(error);
+        paintBudgetPayments(profile, null, selected, 'expenseUnavailable');
+      }
+      return;
+    }
+  }
   const salary = profile.payroll?.enabled
     ? calculatePayroll(profile, month)
     : payroll(profile);
@@ -778,7 +895,11 @@ async function render({ rebuildBudget = true } = {}) {
     );
   const paint = (data, status) => {
     const summary = data ? summarizeMonth(profile, month, data, salary) : null;
-    if (page === 'budget') paintBudgetTotals(profile, summary, data, status, month);
+    if (page === 'budget') {
+      const report = data && dashboard(snapshot(profile, month, data.schedule, data.categories), data.rows, 'actual');
+      paintBudgetTotals(profile, summary, data, status, report);
+      paintBudgetPayments(profile, report, month, status);
+    }
     if (page === 'goals') paintGoal(profile, summary, status);
   };
   const cached = periods.get(periodKey(profile.id, month))?.data;
@@ -806,7 +927,7 @@ async function render({ rebuildBudget = true } = {}) {
 
 function editProfileField(input, key) {
   if (!key || blocked || changingData) return;
-  const profile = activeProfile();
+  const profile = editedProfile();
   const previous = profile[key];
   if (input.type === 'number') {
     profile[key] = profileNumber(key, input.value);
@@ -815,6 +936,7 @@ function editProfileField(input, key) {
   }
   input.value = profile[key];
   if (previous === profile[key]) return;
+  if (pendingProfile) return;
   for (const [id, field] of Object.entries(PROFILE_FIELDS))
     if (field === key) $(id).value = profile[key];
   if (SETTINGS_FIELDS.includes(key)) $(key).value = profile[key];
@@ -931,6 +1053,7 @@ function switchProfile(id, message) {
   )
     return;
   state.activeProfileId = id;
+  budgetPeriod = undefined;
   syncProfile();
   persist(message);
   render();
@@ -992,7 +1115,6 @@ async function importJson(file) {
 }
 
 function bind() {
-  $('jumpSalary').onclick = () => $('dashSalary').scrollIntoView({ block: 'center' });
   for (const [id, field] of Object.entries(PROFILE_FIELDS)) {
     $(id).addEventListener('change', ({ target }) =>
       editProfileField(target, field),
@@ -1010,24 +1132,53 @@ function bind() {
         !Object.hasOwn(MODELS, button.dataset.model)
       )
         return;
-      activeProfile().model = button.dataset.model;
-      persist();
+      editedProfile().model = button.dataset.model;
+      if (!pendingProfile) persist();
       renderModelButtons();
       render();
     });
   }
-  $('continue').onclick = () => {
-    state.onboarded = true;
-    persist();
+  $('setupNext').onclick = () => {
+    if (setupStep < 2) setupStep++;
+    renderSetup(true);
+  };
+  $('setupBack').onclick = () => {
+    if (setupStep > 0) setupStep--;
+    renderSetup(true);
+  };
+  $('setupCancel').onclick = () => show('settings');
+  $('continue').onclick = async () => {
+    if (setupStep !== 2 || blocked || changingData) return;
+    const profile = pendingProfile;
+    const next = {
+      ...state,
+      onboarded: true,
+      ...(profile ? { profiles: [...state.profiles, profile], activeProfileId: profile.id } : {}),
+    };
+    if (store) {
+      changingData = true;
+      try {
+        await write((db) => db.save(next));
+      } catch (error) {
+        writeError(error);
+        return;
+      } finally {
+        changingData = false;
+      }
+    }
+    pendingProfile = undefined;
+    state = next;
+    budgetPeriod = undefined;
+    syncProfile();
     show('dashboard');
   };
   const updateSalary = (message) => {
     if (blocked || changingData) return;
-    const profile = activeProfile();
+    const profile = editedProfile();
     const key = profile.salaryMode === 'net' ? 'netInput' : 'gross';
     profile[key] = cents(safeNum($('gross').value)) / 100;
     profile.payments = Number($('payments').value);
-    persist(message);
+    if (!pendingProfile) persist(message);
     render();
   };
   $('recalc').onclick = () => updateSalary('saved');
@@ -1035,7 +1186,7 @@ function bind() {
   $('payments').onchange = () => updateSalary();
   $('salaryMode').onchange = () => {
     if (blocked || changingData) return;
-    const profile = activeProfile();
+    const profile = editedProfile();
     const result = payroll(profile);
     profile.salaryMode = $('salaryMode').value;
     if (profile.salaryMode === 'net')
@@ -1046,19 +1197,26 @@ function bind() {
     $('gross').value =
       profile.salaryMode === 'net' ? profile.netInput : profile.gross;
     syncSalaryLabel();
-    persist();
+    if (!pendingProfile) persist();
     render();
   };
   $('budgetRows').addEventListener('change', budgetChange);
   $('budgetRows').addEventListener('click', deleteBudgetRow);
-  $('budgetRecurring').onclick = async (event) => {
+  const budgetMonth = $('budgetMonth');
+  budgetMonth[budgetMonth.type === 'text' ? 'oninput' : 'onchange'] = ({ target }) => {
+    if (!validMonth(target.value) || target.value > zurichDate().slice(0, 7)) return;
+    budgetPeriod = target.value;
+    render();
+  };
+  $('budgetPayments').onclick = async (event) => {
     const button = event.target.closest('[data-budget-pay], [data-budget-revoke]');
     if (!button || changingData || blocked) return;
     const { budgetPay, budgetRevoke } = button.dataset;
     if (budgetRevoke && !confirm(WORDS[state.lang].confirmUndo)) return;
+    const date = $('budgetDate');
+    if (!budgetRevoke && (!date?.reportValidity() || !date.value.startsWith(budgetPeriod + '-'))) return;
     button.disabled = true;
-    const date = zurichDate();
-    await changePayment(state.activeProfileId, date.slice(0, 7), budgetPay, date, budgetRevoke);
+    await changePayment(state.activeProfileId, budgetPeriod, budgetPay, date?.value, budgetRevoke);
     button.disabled = false;
   };
   $('addCategory').onclick = () => {
@@ -1159,12 +1317,16 @@ function bind() {
   };
   $('newProfile').onclick = () => {
     if (blocked || changingData) return;
-    const profile = newProfile('p-' + crypto.randomUUID(), state.lang);
-    profile.name = tr('newProfile').replace(/^\+ /, '');
-    state.profiles.push(profile);
-    switchProfile(profile.id, 'saved');
+    pendingProfile = newProfile('p-' + crypto.randomUUID(), state.lang);
+    pendingProfile.name = tr('newProfile').replace(/^\+ /, '');
+    setupStep = 0;
+    syncProfile(pendingProfile);
+    show('onboarding');
   };
-  $('editProfile').onclick = () => show('onboarding');
+  $('editProfile').onclick = () => {
+    $('profileSettings').open = true;
+    $('profileName').focus();
+  };
   $('deleteProfile').onclick = async () => {
     const id = state.activeProfileId;
     if (
