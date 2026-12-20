@@ -4,8 +4,13 @@ const { readFile } = require('node:fs/promises');
 const { extname, resolve } = require('node:path');
 const { FIXED_TIME, chf } = require('./helpers');
 
-const tapNav = (page, name) =>
-  page.locator('#mobileNav').getByRole('button', { name, exact: true }).tap();
+const tapNav = async (page, name) => {
+  const nav = page.locator('#mobileNav');
+  const caption = ['Dashboard', 'Дэшборд'].includes(name) ? 'Home' : name;
+  const button = nav.getByRole('button', { name: caption, exact: true });
+  if (!(await button.isVisible())) await nav.locator('#mobileMore summary').tap();
+  await button.tap();
+};
 
 async function fit(page, section) {
   await expect(page.locator('#view-' + section)).toBeVisible();
@@ -51,8 +56,9 @@ test('touch, forms, localized views, modals and charts fit the mobile viewport',
   await fit(page, 'budget');
   await page.locator('[data-rowamount="food"]').tap();
   await page.locator('[data-rowamount="food"]').fill('200.35');
-  page.once('dialog', (dialog) => dialog.accept('Fahrkosten Zusatz'));
   await page.locator('#addCategory').tap();
+  await page.locator('#budgetEntryName').fill('Fahrkosten Zusatz');
+  await page.locator('#budgetEntrySave').tap();
   await expect(page.locator('[data-rowamount="food"]')).toHaveValue('200.35');
   await expect(
     page.locator('#budgetRows input[value="Fahrkosten Zusatz"]'),
@@ -133,9 +139,8 @@ test('touch, forms, localized views, modals and charts fit the mobile viewport',
   await expect(page.locator('#profileSelect option:checked')).toHaveText(
     /Mobile/,
   );
-  expect(
-    await page.locator('#mobileNav').evaluate((el) => el.scrollLeft),
-  ).toBeGreaterThan(0);
+  await expect(page.locator('#mobileNav > *')).toHaveCount(4);
+  await expect(page.locator('#mobileNav')).toHaveAttribute('data-tab', '3');
   await page.locator('#theme').tap();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.locator('#language').tap();
@@ -148,8 +153,8 @@ test('touch, forms, localized views, modals and charts fit the mobile viewport',
     'Продукты',
   );
   await tapNav(page, 'Дэшборд');
-  await expect(page.locator('#mobileNav [aria-current="page"]')).toHaveText(
-    'Дэшборд',
+  await expect(page.locator('#mobileNav [aria-current="page"]')).toHaveAccessibleName(
+    'Home',
   );
   expect(
     await page.locator('#mobileNav [aria-current="page"]').evaluate((el) => {

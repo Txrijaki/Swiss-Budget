@@ -171,8 +171,9 @@ test('archived category, layout and confirmed payment survive profile changes an
 }) => {
   await start(page);
   await nav(page, 'Budget');
-  page.once('dialog', (d) => d.accept('Archiv Test'));
   await page.locator('#addCategory').click();
+  await page.locator('#budgetEntryName').fill('Archiv Test');
+  await page.locator('#budgetEntrySave').click();
   await amount(page, '[data-rowamount^=custom-]', 45.01);
   await nav(page, 'Dashboard');
   await page.locator('[data-pay^="budget:custom-"]').click();
