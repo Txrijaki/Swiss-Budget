@@ -107,9 +107,79 @@ export function categoryList(profile, custom, lang) {
   const categories = new Map(
     CATEGORIES.map(([id, de, ru]) => ['sys-' + id, lang === 'ru' ? ru : de]),
   );
+  for (const [id, name] of Object.entries(profile.retainedCategories ?? {})) {
+    if (!categories.has(id)) categories.set(id, name);
+  }
   for (const category of custom) categories.set(category.id, category.name);
   for (const row of profile.custom) {
     categories.set(row.expenseCategoryId ?? 'budget-' + row.id, row.name);
   }
   return categories;
 }
+
+Object.assign(WORDS.de, {
+  total: 'Monatseinträge inklusive Planung',
+  nameOrCategory: 'Bezeichnung / Kategorie',
+  name: 'Bezeichnung (optional)',
+  search: 'Bezeichnung oder Notiz suchen',
+  endMonth: 'Bis Monat (optional)',
+  min: 'Mindestbetrag (CHF)',
+  max: 'Höchstbetrag (CHF)',
+  allTypes: 'Alle Arten',
+  sort: 'Sortieren',
+  newest: 'Neueste zuerst',
+  oldest: 'Älteste zuerst',
+  high: 'Höchster Betrag',
+  low: 'Niedrigster Betrag',
+  clear: 'Filter zurücksetzen',
+  filtered: 'Gefilterte Ausgaben',
+  categories: 'Kategorien verwalten',
+  archive: 'Archivieren',
+  restore: 'Wiederherstellen',
+  archived: 'Archiviert',
+  categorySaved: 'Kategorie aktualisiert.',
+  payments: 'Regelmässige Zahlungen',
+  scheduled: 'Geplant',
+  paid: 'Bezahlt',
+  unpaid: 'Offen',
+  remaining: 'Verbleibend',
+  paymentDate: 'Zahlungsdatum',
+  invalidPaymentDate: 'Gib ein Zahlungsdatum im gewählten Monat ein.',
+  confirmUndo: 'Diese Zahlungsbestätigung aufheben?',
+  confirmPayment: 'Als bezahlt bestätigen',
+  undo: 'Zahlung rückgängig machen',
+  paymentSaved: 'Zahlung aktualisiert.',
+});
+Object.assign(WORDS.ru, {
+  total: 'Записи месяца с учётом планов',
+  nameOrCategory: 'Название / категория',
+  name: 'Название (необязательно)',
+  search: 'Поиск по названию или заметке',
+  endMonth: 'По месяц (необязательно)',
+  min: 'От суммы (CHF)',
+  max: 'До суммы (CHF)',
+  allTypes: 'Все типы',
+  sort: 'Сортировка',
+  newest: 'Сначала новые',
+  oldest: 'Сначала старые',
+  high: 'Сначала крупные суммы',
+  low: 'Сначала малые суммы',
+  clear: 'Сбросить фильтры',
+  filtered: 'Расходы по фильтрам',
+  categories: 'Управление категориями',
+  archive: 'Архивировать',
+  restore: 'Восстановить',
+  archived: 'В архиве',
+  categorySaved: 'Категория обновлена.',
+  payments: 'Регулярные платежи',
+  scheduled: 'Запланировано',
+  paid: 'Оплачено',
+  unpaid: 'Не оплачено',
+  remaining: 'Осталось',
+  paymentDate: 'Дата оплаты',
+  invalidPaymentDate: 'Укажи дату оплаты в выбранном месяце.',
+  confirmUndo: 'Отменить подтверждение этого платежа?',
+  confirmPayment: 'Подтвердить оплату',
+  undo: 'Отменить подтверждение',
+  paymentSaved: 'Платёж обновлён.',
+});

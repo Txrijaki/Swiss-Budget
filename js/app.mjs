@@ -1,3 +1,4 @@
+import { zurichDate } from './modules/months.mjs';
 import {
   BASE,
   MODELS,
@@ -72,7 +73,7 @@ const channel =
   typeof BroadcastChannel === 'function'
     ? new BroadcastChannel('sbo-data')
     : null;
-let state, store, expenseView, toastTimer, statusKey;
+let state, store, expenseView, monthView, toastTimer, statusKey;
 let current = 'onboarding',
   generation = 0,
   blocked = false,
@@ -481,8 +482,44 @@ function renderHistory() {
     : tr('noHistory');
 }
 
+async function renderMonthView() {
+  const id = state.activeProfileId;
+  const month = $('historyMonth').value;
+  try {
+    if (!store || blocked) return;
+    const { createMonthView } = await import('./modules/month-view.mjs');
+    if (
+      current !== 'history' ||
+      id !== state.activeProfileId ||
+      month !== $('historyMonth').value
+    )
+      return;
+    monthView ??= createMonthView($('historySnapshot'), {
+      read: (...args) => store.readMonth(...args),
+      save: async (base) => {
+        await write((db) => db.saveMonth(base));
+        periods.clear();
+        notify(tr('saved'));
+      },
+      error: writeError,
+    });
+    await monthView.render(activeProfile(), month, state.lang);
+  } catch (error) {
+    writeError(error);
+  }
+}
+
 async function render({ rebuildBudget = true } = {}) {
   const token = ++generation;
+  if (store && !blocked && store.observedMonth < zurichDate().slice(0, 7)) {
+    try {
+      await write((db) => db.rollover());
+      periods.clear();
+    } catch (error) {
+      writeError(error);
+    }
+    if (token !== generation) return;
+  }
   const page = current;
   const profile = activeProfile();
   const month = monthNow();
@@ -498,7 +535,7 @@ async function render({ rebuildBudget = true } = {}) {
   }
   if (page === 'history') {
     renderHistory();
-    return;
+    return renderMonthView();
   }
   if (page === 'expenses') {
     if (expenseView) return expenseView.render(profile, state.lang);
@@ -506,7 +543,14 @@ async function render({ rebuildBudget = true } = {}) {
       const { createExpenses } = await import('./modules/expenses.mjs');
       if (isCurrent()) {
         expenseView ??= createExpenses($('expenseApp'), {
-          readPeriod,
+          readPeriod: (id, month, end) =>
+            end && end !== month
+              ? store.readPeriod(id, month, end)
+              : readPeriod(id, month),
+          archiveCategory,
+          confirmPayment: (...args) =>
+            write((db) => db.confirmPayment(...args)),
+          undoPayment: (...args) => write((db) => db.undoPayment(...args)),
           notify,
           translate: tr,
           writeError,
@@ -608,6 +652,28 @@ async function saveCategory(item) {
   }
 }
 
+async function archiveCategory(profileId, id, name) {
+  if (changingData || profileId !== state.activeProfileId)
+    throw new ConflictError();
+  changingData = true;
+  const profile = activeProfile();
+  const archived = { ...profile.archivedCategories };
+  if (Object.hasOwn(archived, id)) delete archived[id];
+  else Object.defineProperty(archived, id, { value: name, enumerable: true });
+  const next = {
+    ...state,
+    profiles: state.profiles.map((row) =>
+      row.id === profileId ? { ...row, archivedCategories: archived } : row,
+    ),
+  };
+  try {
+    await write((db) => db.save(next));
+    profile.archivedCategories = archived;
+  } finally {
+    changingData = false;
+  }
+}
+
 function budgetChange(event) {
   if (blocked || changingData) return;
   const input = event.target;
@@ -636,7 +702,17 @@ function deleteBudgetRow(event) {
   const id = event.target.closest('[data-remove]')?.dataset.remove;
   if (!id || blocked || changingData) return;
   const profile = activeProfile();
-  if (profile.custom.some((row) => row.id === id)) {
+  const custom = profile.custom.find((row) => row.id === id);
+  if (custom) {
+    const categoryId = custom.expenseCategoryId ?? 'budget-' + id;
+    profile.retainedCategories = {
+      ...profile.retainedCategories,
+      [categoryId]: custom.name,
+    };
+    profile.archivedCategories = {
+      ...profile.archivedCategories,
+      [categoryId]: custom.name,
+    };
     profile.custom = profile.custom.filter((row) => row.id !== id);
     delete profile.amounts[id];
     delete profile.categoryNames[id];
@@ -683,6 +759,7 @@ async function replaceData(action, after) {
 
 async function exportJson() {
   try {
+    await store.rollover();
     const backup = await store.backup();
     const url = URL.createObjectURL(
       new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }),
@@ -707,7 +784,13 @@ async function importJson(file) {
   }
   if (!confirm(tr('confirmImport'))) return;
   return replaceData(
-    (db) => db.replace(backup.state, backup.expenseData),
+    (db) =>
+      db.replace(
+        backup.state,
+        backup.expenseData,
+        backup.months,
+        backup.observedMonth,
+      ),
     () => location.reload(),
   );
 }
@@ -807,7 +890,10 @@ function bind() {
     persist('goalAdded');
     render();
   };
-  $('historyMonth').onchange = syncHistoryInput;
+  $('historyMonth').onchange = () => {
+    syncHistoryInput();
+    renderMonthView();
+  };
   $('saveHistory').onclick = () => {
     if (blocked || changingData) return;
     const month = $('historyMonth').value;
@@ -828,6 +914,7 @@ function bind() {
     state.history.push(record);
     persist('saved');
     renderHistory();
+    renderMonthView();
   };
   $('historyRows').onclick = (event) => {
     const month = event.target.closest('[data-del-month]')?.dataset.delMonth;
@@ -838,6 +925,7 @@ function bind() {
     persist();
     syncHistoryInput();
     renderHistory();
+    renderMonthView();
   };
   $('profileSelect').onchange = ({ target }) => switchProfile(target.value);
   $('newProfile').onclick = () => {
@@ -874,10 +962,21 @@ function bind() {
     );
   };
   $('saveSettings').onclick = () => persist('saved');
-  $('language').onclick = () => {
+  $('language').onclick = async () => {
     if (changingData) return;
-    state.lang = state.lang === 'de' ? 'ru' : 'de';
-    persist();
+    const lang = state.lang === 'de' ? 'ru' : 'de';
+    if (store && !blocked) {
+      changingData = true;
+      try {
+        await write((db) => db.save({ ...state, lang }));
+      } catch (error) {
+        writeError(error);
+        return;
+      } finally {
+        changingData = false;
+      }
+    }
+    state.lang = lang;
     translate();
     render();
   };
@@ -910,7 +1009,11 @@ function bind() {
   });
 
   const refreshMonth = () => {
-    if (displayedMonth !== monthNow()) render();
+    if (
+      displayedMonth !== monthNow() ||
+      (store && !blocked && store.observedMonth < zurichDate().slice(0, 7))
+    )
+      render();
   };
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refreshMonth();

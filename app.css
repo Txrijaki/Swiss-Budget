@@ -706,3 +706,23 @@ select:focus-visible {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+#historySnapshot {
+  margin-top: 14px;
+}
+#historySnapshot form,
+#exCategories summary {
+  margin-bottom: 10px;
+}
+.month-edit-line {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.payment-line {
+  align-items: center;
+}
+.payment-line button {
+  max-width: 55%;
+}

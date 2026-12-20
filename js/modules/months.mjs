@@ -1,0 +1,89 @@
+import { budgetRows, calculatePayroll, cents } from './finance.mjs';
+
+const zurich = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Zurich',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+export const zurichDate = (now = new Date()) => zurich.format(now);
+export const payrollKeys = [
+  'gross',
+  'net',
+  'tax',
+  'ahvIveo',
+  'alv',
+  'nbu',
+  'bvg',
+  'other',
+];
+
+export function nextMonth(month) {
+  const [year, number] = month.split('-').map(Number);
+  return number === 12
+    ? String(year + 1).padStart(4, '0') + '-01'
+    : month.slice(0, 4) + '-' + String(number + 1).padStart(2, '0');
+}
+
+export function snapshot(
+  profile,
+  month,
+  recurring,
+  categories,
+  carriedFrom = null,
+) {
+  const salary = calculatePayroll(profile);
+  const payroll = Object.fromEntries(
+    payrollKeys.map((key) => [
+      key,
+      cents(key === 'gross' ? salary.monthlyGross : salary[key]),
+    ]),
+  );
+  const budget = budgetRows(profile, Number(month.slice(0, 4))).map((row) => ({
+    id: row.id,
+    name: row.name,
+    amount: row.amount,
+  }));
+  const savedNames = new Map(
+    categories.map((category) => [category.id, category]),
+  );
+  for (const [id, name] of Object.entries(profile.retainedCategories ?? {})) {
+    if (!savedNames.has(id))
+      savedNames.set(id, { id, name, profileId: profile.id });
+  }
+  for (const row of profile.custom) {
+    const id = row.expenseCategoryId ?? 'budget-' + row.id;
+    savedNames.set(id, { id, name: row.name, profileId: profile.id });
+  }
+  return {
+    profileId: profile.id,
+    month,
+    payroll,
+    budget,
+    recurring,
+    categories: [...savedNames.values()],
+    carriedFrom,
+  };
+}
+
+export function monthTotals(base, operations, history) {
+  const expenses = operations.filter((row) => row.type !== 'recurring');
+  const planned =
+    base?.budget === null || !base
+      ? null
+      : base.budget.reduce((sum, row) => sum + row.amount, 0) +
+        base.recurring.reduce((sum, row) => sum + cents(row.amount), 0);
+  const actualExpenses = expenses.length
+    ? expenses.reduce((sum, row) => sum + cents(row.amount), 0)
+    : null;
+  const net = base?.payroll.net ?? null;
+  return {
+    planned,
+    actualExpenses,
+    plannedSavings:
+      planned === null || net === null ? null : Math.max(0, net - planned),
+    actualSavings: history ? cents(history.actual) : null,
+    operations: expenses,
+  };
+}

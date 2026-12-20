@@ -1,3 +1,4 @@
+import { zurichDate } from './months.mjs';
 import { categoryList, WORDS } from './expense-labels.mjs';
 import {
   cents,
@@ -13,7 +14,14 @@ const TYPES = {
   recurring: 'recurring',
   'one-time': 'once',
 };
-const fields = ['exAmount', 'exCategory', 'exDate', 'exType', 'exNote'];
+const fields = [
+  'exName',
+  'exAmount',
+  'exCategory',
+  'exDate',
+  'exType',
+  'exNote',
+];
 
 function options(categories, selected) {
   return [...categories]
@@ -32,10 +40,12 @@ export function createExpenses(root, api) {
     period,
     categories;
   let month,
-    filter,
+    filters,
+    endMonth,
     editing,
     draft,
-    pending = false;
+    pending = false,
+    categoryOpen = false;
   const t = (key) => WORDS[lang][key];
   const capture = () =>
     Object.fromEntries(fields.map((id) => [id, byId(id)?.value]));
@@ -45,35 +55,143 @@ export function createExpenses(root, api) {
     draft = null;
   }
 
+  const defaults = () => ({
+    exFilter: 'all',
+    exSearch: '',
+    exMin: '',
+    exMax: '',
+    exFilterType: '',
+    exSort: 'newest',
+  });
+
+  function journalResults() {
+    const query = filters.exSearch.trim().toLocaleLowerCase(lang);
+    const visible = (period.journal ?? period.rows)
+      .filter(
+        (row) =>
+          (filters.exFilter === 'all' || row.categoryId === filters.exFilter) &&
+          (!filters.exFilterType || row.type === filters.exFilterType) &&
+          (filters.exMin === '' || cents(row.amount) >= cents(filters.exMin)) &&
+          (filters.exMax === '' || cents(row.amount) <= cents(filters.exMax)) &&
+          (!query ||
+            [row.name, row.note].some((text) =>
+              text?.toLocaleLowerCase(lang).includes(query),
+            )),
+      )
+      .sort((a, b) => {
+        const date = b.date.localeCompare(a.date);
+        const amount = cents(b.amount) - cents(a.amount);
+        const order = {
+          newest: date,
+          oldest: -date,
+          high: amount,
+          low: -amount,
+        };
+        return order[filters.exSort] || date || a.id.localeCompare(b.id);
+      });
+    const currency = (value) => money(value, lang, 2);
+    const total = (plans) =>
+      visible.reduce(
+        (sum, row) =>
+          (row.type === 'recurring') === plans ? sum + cents(row.amount) : sum,
+        0,
+      ) / 100;
+    return `
+        <p id="exFiltered" role="status">${t('filtered')} <b id="exFilteredCount">${visible.length}</b> · <b id="exFilteredTotal">${currency(total(false))}</b>${
+          visible.some((row) => row.type === 'recurring')
+            ? ` · ${t('scheduled')} <b id="exFilteredPlan">${currency(total(true))}</b>`
+            : ''
+        }</p>
+        ${
+          visible.length
+            ? `<div class="expense-scroll" tabindex="0" role="region" aria-labelledby="exJournal">
+          <table class="table expense-table">
+            <thead><tr><th>${t('date')}</th><th>${t('nameOrCategory')}</th><th>${t('amount')}</th><th>${t('type')}</th><th></th></tr></thead>
+            <tbody>${visible
+              .map(
+                (row) => `
+              <tr>
+                <td>${esc(row.date)}</td>
+                <td><b>${esc(row.name || categories.get(row.categoryId) || t('uncat'))}</b>
+                  ${row.name ? `<div class="hint">${esc(categories.get(row.categoryId) ?? t('uncat'))}</div>` : ''}
+                  ${row.note ? `<div class="hint">${esc(row.note)}</div>` : ''}
+                </td>
+                <td>${currency(row.amount)}</td>
+                <td><span class="pill">${t(row.type === 'recurring-payment' ? 'paid' : (TYPES[row.type] ?? 'regular'))}</span></td>
+                <td>${
+                  row.type === 'recurring-payment'
+                    ? `<button class="btn" type="button" data-undo-payment="${esc(row.id)}">${t('undo')}</button>`
+                    : `<button class="btn" type="button" data-ex-edit="${esc(row.id)}">${t('edit')}</button>
+                     <button class="btn" type="button" data-ex-del="${esc(row.id)}">${t('del')}</button>`
+                }</td>
+              </tr>`,
+              )
+              .join('')}</tbody>
+          </table>
+        </div>`
+            : `<p class="muted">${t('empty')}</p>`
+        }`;
+  }
+
   function paint() {
     const { rows } = period;
-    const visible = rows
-      .filter((row) => filter === 'all' || row.categoryId === filter)
-      .sort(
-        (a, b) =>
-          b.date.localeCompare(a.date) ||
-          (b.createdAt || '').localeCompare(a.createdAt || ''),
-      );
-    const edit = rows.find((row) => row.id === editing);
+    categoryOpen = byId('exCategories')?.open ?? categoryOpen;
+    const edit = (period.journal ?? rows).find((row) => row.id === editing);
     const type = draft?.exType ?? edit?.type ?? 'regular';
     const selection = draft?.exCategory || edit?.categoryId;
-    const categoryOptions = new Map(categories);
-    if (selection && !categoryOptions.has(selection))
+    const archived = profile.archivedCategories ?? {};
+    const categoryOptions = new Map(
+      [...categories].filter(
+        ([id]) => !Object.hasOwn(archived, id) || id === edit?.categoryId,
+      ),
+    );
+    if (
+      edit &&
+      selection &&
+      !categoryOptions.has(selection) &&
+      selection === edit.categoryId
+    )
       categoryOptions.set(selection, t('uncat'));
     const currency = (value) => money(value, lang, 2);
-    const total = rows.reduce((sum, row) => sum + cents(row.amount), 0) / 100;
+    const today = zurichDate();
+    const paymentDate = byId('exPaymentDate')?.value;
+    const paid = new Map(
+      rows
+        .filter((row) => row.type === 'recurring-payment')
+        .map((row) => [row.scheduleId, row]),
+    );
+    const planned = period.schedule ?? [];
+    const plannedIds = new Set(planned.map((row) => row.id));
+    const paidRows = [...paid.values()];
+    const paymentRows = [
+      ...planned,
+      ...paidRows.filter((row) => !plannedIds.has(row.scheduleId)),
+    ];
+    const sum = (entries) =>
+      currency(
+        entries.reduce((total, row) => total + cents(row.amount), 0) / 100,
+      );
+    const paymentName = (row) =>
+      esc(row.name || categories.get(row.categoryId) || t('uncat'));
+    const monthlyRows = rows.filter((row) => row.type !== 'recurring-payment');
+    const total =
+      monthlyRows.reduce((sum, row) => sum + cents(row.amount), 0) / 100;
     root.innerHTML = `
       <div class="kicker">${t('kicker')}</div>
       <h1 class="h1">${t('title')}</h1>
       <p class="lead">${t('lead')}</p>
       <div class="grid stats">
         <div class="card stat"><label>${t('total')}</label><strong id="exTotal">${currency(total)}</strong><small>${month}</small></div>
-        <div class="card stat"><label>${t('count')}</label><strong id="exCount">${rows.length}</strong><small>${t('list')}</small></div>
+        <div class="card stat"><label>${t('count')}</label><strong id="exCount">${monthlyRows.length}</strong><small>${t('list')}</small></div>
       </div>
       <div class="card expense-entry">
         <h2>${edit ? t('update') : t('title')}</h2>
         <form id="expenseForm">
           <div class="grid three">
+            <div class="field">
+              <label for="exName">${t('name')}</label>
+              <input id="exName" maxlength="120" value="${esc(draft?.exName ?? edit?.name)}">
+            </div>
             <div class="field">
               <label for="exAmount">${t('amount')}</label>
               <input id="exAmount" type="number" inputmode="decimal" min=".01" step=".01" required value="${esc(draft?.exAmount ?? edit?.amount)}">
@@ -112,6 +230,54 @@ export function createExpenses(root, api) {
           </div>
         </form>
       </div>
+      <div class="card expense-entry">
+        <details id="exCategories" ${categoryOpen ? 'open' : ''}>
+          <summary>${t('categories')}</summary>
+          ${[...categories]
+            .map(([id, label]) => {
+              const isArchived = Object.hasOwn(archived, id);
+              return `<div class="line"><span>${esc(label)} ${isArchived ? `<small class="muted">${t('archived')}</small>` : ''}</span>
+              <button class="btn" type="button" data-ex-archive="${esc(id)}">${t(isArchived ? 'restore' : 'archive')}</button></div>`;
+            })
+            .join('')}
+        </details>
+      </div>
+      <div class="card expense-entry">
+        <h2>${t('payments')} · ${month}</h2>
+        <div class="line"><span>${t('scheduled')}</span><b id="exScheduled">${sum(planned)}</b></div>
+        <div class="line"><span>${t('paid')}</span><b id="exPaid">${sum(paidRows)}</b></div>
+        <div class="line"><span>${t('remaining')}</span><b id="exRemaining">${sum(planned.filter((row) => !paid.has(row.id)))}</b></div>
+        ${
+          planned.some((row) => !paid.has(row.id)) && month <= today.slice(0, 7)
+            ? `<div class="field">
+          <label for="exPaymentDate">${t('paymentDate')}</label>
+          <input id="exPaymentDate" type="date" min="${month}-01" max="${today}" value="${
+            paymentDate?.startsWith(month + '-')
+              ? esc(paymentDate)
+              : today.startsWith(month + '-')
+                ? today
+                : ''
+          }">
+        </div>`
+            : ''
+        }
+        ${paymentRows
+          .map((row) => {
+            const actual =
+              row.type === 'recurring-payment' ? row : paid.get(row.id);
+            return `<div class="line payment-line">
+            <span><b>${paymentName(actual ?? row)}</b><br>${t(actual ? 'paid' : 'unpaid')} · ${currency((actual ?? row).amount)}${actual ? ' · ' + esc(actual.date) : ''}</span>
+            ${
+              actual
+                ? `<button class="btn" type="button" data-undo-payment="${esc(actual.id)}">${t('undo')}</button>`
+                : month <= today.slice(0, 7)
+                  ? `<button class="btn" type="button" data-confirm-payment="${esc(row.id)}">${t('confirmPayment')}</button>`
+                  : ''
+            }
+          </div>`;
+          })
+          .join('')}
+      </div>
       <div class="card">
         <h2 id="exJournal">${t('list')}</h2>
         <div class="grid expense-filters">
@@ -119,35 +285,27 @@ export function createExpenses(root, api) {
             <label for="exMonth">${t('month')}</label>
             <input id="exMonth" type="month" value="${month}" placeholder="YYYY-MM" maxlength="7">
           </div>
+          <div class="field"><label for="exEndMonth">${t('endMonth')}</label>
+            <input id="exEndMonth" type="month" value="${endMonth}" placeholder="YYYY-MM"></div>
+          <div class="field"><label for="exSearch">${t('search')}</label>
+            <input id="exSearch" type="search" value="${esc(filters.exSearch)}"></div>
           <div class="field">
             <label for="exFilter">${t('filter')}</label>
-            <select id="exFilter">${options(new Map([['all', t('all')], ...categories]), filter)}</select>
+            <select id="exFilter">${options(new Map([['all', t('all')], ...categories]), filters.exFilter)}</select>
           </div>
+          <div class="field"><label for="exMin">${t('min')}</label>
+            <input id="exMin" type="number" min="0" step=".01" inputmode="decimal" value="${esc(filters.exMin)}"></div>
+          <div class="field"><label for="exMax">${t('max')}</label>
+            <input id="exMax" type="number" min="0" step=".01" inputmode="decimal" value="${esc(filters.exMax)}"></div>
+          <div class="field"><label for="exFilterType">${t('type')}</label><select id="exFilterType">
+            ${options(new Map([['', t('allTypes')], ...Object.entries(TYPES).map(([id, key]) => [id, t(key)]), ['recurring-payment', t('paid')]]), filters.exFilterType)}
+          </select></div>
+          <div class="field"><label for="exSort">${t('sort')}</label><select id="exSort">
+            ${options(new Map(['newest', 'oldest', 'high', 'low'].map((key) => [key, t(key)])), filters.exSort)}
+          </select></div>
         </div>
-        ${
-          visible.length
-            ? `<div class="expense-scroll" tabindex="0" role="region" aria-labelledby="exJournal">
-          <table class="table expense-table">
-            <thead><tr><th>${t('date')}</th><th>${t('category')}</th><th>${t('amount')}</th><th>${t('type')}</th><th></th></tr></thead>
-            <tbody>${visible
-              .map(
-                (row) => `
-              <tr>
-                <td>${esc(row.date)}</td>
-                <td><b>${esc(categories.get(row.categoryId) ?? t('uncat'))}</b>
-                  ${row.note ? `<div class="hint">${esc(row.note)}</div>` : ''}
-                </td>
-                <td>${currency(row.amount)}</td>
-                <td><span class="pill">${t(TYPES[row.type] ?? 'regular')}</span></td>
-                <td><button class="btn" type="button" data-ex-edit="${esc(row.id)}">${t('edit')}</button>
-                  <button class="btn" type="button" data-ex-del="${esc(row.id)}">${t('del')}</button></td>
-              </tr>`,
-              )
-              .join('')}</tbody>
-          </table>
-        </div>`
-            : `<p class="muted">${t('empty')}</p>`
-        }
+        <button class="btn" type="button" id="exClear">${t('clear')}</button>
+        <div id="exResults">${journalResults()}</div>
       </div>`;
   }
 
@@ -155,7 +313,9 @@ export function createExpenses(root, api) {
     const sameProfile = profile?.id === nextProfile.id;
     if (!sameProfile) {
       month = localDate().slice(0, 7);
-      filter = 'all';
+      filters = defaults();
+      endMonth = '';
+      categoryOpen = false;
       resetForm();
       root.replaceChildren();
     }
@@ -164,12 +324,12 @@ export function createExpenses(root, api) {
     const token = ++generation;
     root.setAttribute('aria-busy', 'true');
     try {
-      const data = await api.readPeriod(profile.id, month);
+      const data = await api.readPeriod(profile.id, month, endMonth);
       if (token !== generation) return;
       if (sameProfile && byId('expenseForm')) draft = capture();
       period = data;
       categories = categoryList(profile, data.categories, lang);
-      if (!categories.has(filter)) filter = 'all';
+      if (!categories.has(filters.exFilter)) filters.exFilter = 'all';
       paint();
     } catch (error) {
       if (token !== generation) return;
@@ -222,6 +382,7 @@ export function createExpenses(root, api) {
             amount,
             date: input.exDate,
             categoryId: input.exCategory,
+            name: input.exName.trim(),
             note: input.exNote.trim(),
             type: Object.hasOwn(TYPES, input.exType) ? input.exType : 'regular',
             createdAt: now,
@@ -232,12 +393,14 @@ export function createExpenses(root, api) {
         if (profile.id !== profileId) return;
         if (!isEdit || input.exDate.slice(0, 7) !== month) {
           month = input.exDate.slice(0, 7);
-          filter = 'all';
+          filters = defaults();
+          endMonth = '';
         }
         resetForm();
         form.reset();
         byId('exAmount').value = '';
         byId('exNote').value = '';
+        byId('exName').value = '';
         byId('exType').value = 'regular';
         byId('exDate').value = localDate();
       },
@@ -251,25 +414,31 @@ export function createExpenses(root, api) {
         'hide',
         target.value !== 'recurring',
       );
-    } else if (target.id === 'exMonth') {
-      if (!validMonth(target.value)) {
-        target.value = month;
+    } else if (target.id === 'exMonth' || target.id === 'exEndMonth') {
+      const start = target.id === 'exMonth' ? target.value : month;
+      const end = target.id === 'exEndMonth' ? target.value : endMonth;
+      if (!validMonth(start) || (end && (!validMonth(end) || end < start))) {
+        target.value = target.id === 'exMonth' ? month : endMonth;
         api.notify(api.translate('invalidMonth'));
         return;
       }
-      month = target.value;
-      // An edit belongs to the selected journal period.
+      month = start;
+      endMonth = end;
       if (editing) {
         resetForm();
         paint();
       }
       render(profile, lang);
-    } else if (target.id === 'exFilter') {
-      filter = target.value;
-      draft = capture();
-      paint();
-      byId('exFilter').focus({ preventScroll: true });
+    } else if (Object.hasOwn(filters, target.id)) {
+      filters[target.id] = target.value;
+      byId('exResults').innerHTML = journalResults();
     }
+  });
+
+  root.addEventListener('input', ({ target }) => {
+    if (target.id !== 'exSearch' || !filters) return;
+    filters.exSearch = target.value;
+    byId('exResults').innerHTML = journalResults();
   });
 
   function categoryEditor(open) {
@@ -281,6 +450,47 @@ export function createExpenses(root, api) {
   root.addEventListener('click', (event) => {
     const button = event.target.closest('button');
     if (!button || pending || root.getAttribute('aria-busy') === 'true') return;
+    if (button.dataset.confirmPayment) {
+      const date = byId('exPaymentDate')?.value;
+      if (
+        !validDate(date) ||
+        !date.startsWith(month + '-') ||
+        date > zurichDate()
+      ) {
+        api.notify(t('invalidPaymentDate'));
+        return;
+      }
+      const id = button.dataset.confirmPayment;
+      formAction(
+        root,
+        (profileId) => api.confirmPayment(profileId, month, id, date),
+        'paymentSaved',
+      );
+    }
+    if (button.dataset.undoPayment && confirm(t('confirmUndo'))) {
+      const id = button.dataset.undoPayment;
+      formAction(
+        root,
+        (profileId) => api.undoPayment(profileId, id),
+        'paymentSaved',
+      );
+    }
+    if (button.dataset.exArchive) {
+      const id = button.dataset.exArchive;
+      formAction(
+        root,
+        (profileId) => api.archiveCategory(profileId, id, categories.get(id)),
+        'categorySaved',
+      );
+    }
+    if (button.id === 'exClear') {
+      filters = defaults();
+      endMonth = '';
+      month = localDate().slice(0, 7);
+      render(profile, lang).then(() =>
+        byId('exClear')?.focus({ preventScroll: true }),
+      );
+    }
     if (button.id === 'exNewCat' || button.id === 'exCancelCat')
       categoryEditor(button.id === 'exNewCat');
     if (button.id === 'exCancel' || button.dataset.exEdit) {
