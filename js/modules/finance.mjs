@@ -1,3 +1,6 @@
+import { RESERVE_ID, payrollForMonth } from './payroll.mjs';
+import { taxReserve } from './payroll-tax.mjs';
+
 export const BASE = [
   { id: 'rent', name: 'Miete / Beitrag Haushalt', base: 420, type: 'fixed' },
   {
@@ -123,7 +126,23 @@ function grossForNet(target, profile) {
   return high;
 }
 
-export function calculatePayroll(profile) {
+export function calculatePayroll(profile, month) {
+  const result = month && payrollForMonth(profile, month);
+  if (result) {
+    const chf = (value) => (value === null ? null : value / 100);
+    const amounts = Object.fromEntries(
+      Object.entries(result.amounts).map(([key, value]) => [
+        key,
+        chf(value.amount),
+      ]),
+    );
+    return {
+      ...amounts,
+      monthlyGross: chf(result.gross),
+      net: chf(result.net),
+      result,
+    };
+  }
   const monthlyGross =
     profile.salaryMode === 'net'
       ? grossForNet(profile.netInput, profile)
@@ -140,13 +159,13 @@ export function monthlySerafe(annual, year) {
   return (year >= 2027 && annual === 335 ? 312 : annual) / 12;
 }
 
-export function budgetRows(profile, year) {
+export function budgetRows(profile, year, month = 1) {
   const amounts = {
     rent: profile.rent,
     health: profile.health,
     serafe: monthlySerafe(profile.serafeAnnual, year),
   };
-  return [...BASE, ...profile.custom].map((row) => {
+  const rows = [...BASE, ...profile.custom].map((row) => {
     const base = amounts[row.id] ?? row.base;
     const factor = row.type === 'fixed' ? 1 : MODELS[profile.model];
     const amount = Object.hasOwn(profile.amounts, row.id)
@@ -154,6 +173,18 @@ export function budgetRows(profile, year) {
       : cents(base * factor);
     return { ...row, amount, name: profile.categoryNames[row.id] ?? row.name };
   });
+  if (profile.payroll?.enabled) {
+    const reserve = taxReserve(profile.payroll.years[year], month);
+    if (reserve.amount > 0)
+      rows.push({
+        id: RESERVE_ID,
+        categoryId: 'sys-taxes',
+        name: 'Steuerrücklage',
+        amount: reserve.amount,
+        type: 'fixed',
+      });
+  }
+  return rows;
 }
 
 // Amounts in this interface are rappen. The input contains an explicit profile and period.
@@ -161,18 +192,23 @@ export function summarizeMonth(
   profile,
   month,
   { recurring, extra },
-  payroll = calculatePayroll(profile),
+  payroll = calculatePayroll(profile, month),
 ) {
-  const rows = budgetRows(profile, Number(month.slice(0, 4)));
+  const rows = budgetRows(
+    profile,
+    Number(month.slice(0, 4)),
+    Number(month.slice(5)),
+  );
   const planned = rows.reduce((sum, row) => sum + row.amount, 0);
   const recurringTotal = recurring.reduce(
     (sum, group) => sum + group.amount,
     0,
   );
-  const budget = planned + recurringTotal;
-  const spending = budget + extra;
-  const net = cents(payroll.net);
-  const balance = net - spending;
+  const budget =
+    payroll.result?.reserve.amount === null ? null : planned + recurringTotal;
+  const spending = budget === null ? null : budget + extra;
+  const net = payroll.net === null ? null : cents(payroll.net);
+  const balance = net === null || spending === null ? null : net - spending;
   return {
     rows,
     recurring,
@@ -183,7 +219,8 @@ export function summarizeMonth(
     spending,
     net,
     balance,
-    rate: net > 0 ? (balance / net) * 100 : 0,
-    plannedBalance: net - budget,
+    rate: balance === null ? null : net > 0 ? (balance / net) * 100 : 0,
+    reserve: payroll.result?.reserve,
+    plannedBalance: net === null || budget === null ? null : net - budget,
   };
 }

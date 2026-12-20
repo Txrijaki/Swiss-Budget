@@ -2,6 +2,8 @@ import { categoryList } from './expense-labels.mjs';
 import { BASE, cents, MAX_CHF, validMonth } from './finance.mjs';
 import { budgetName, escapeHtml as esc, money } from './i18n.mjs';
 import { payrollKeys, zurichDate } from './months.mjs';
+import { payrollSummary } from './payroll-view.mjs';
+import { RESERVE_ID } from './payroll.mjs';
 
 const WORDS = {
   de: {
@@ -74,8 +76,13 @@ export function createMonthView(root, api) {
   const t = (key) => WORDS[lang][key];
   const showMoney = (value) =>
     value === null || value === undefined ? '—' : money(value / 100, lang, 2);
-  const field = (key, label, value) => `<label class="field">${label}
-    <input name="${key}" type="number" inputmode="decimal" min="0" max="${MAX_CHF}" step=".01" value="${value ?? ''}"></label>`;
+  const field = (
+    key,
+    label,
+    value,
+    { min = 0, readOnly = false } = {},
+  ) => `<label class="field">${label}
+    <input name="${key}" type="number" inputmode="decimal" min="${min}" max="${MAX_CHF}" step=".01" value="${value ?? ''}" ${readOnly ? 'readonly' : ''}></label>`;
   const line = (key, value) =>
     `<div class="line"><span>${t(key)}</span><b data-month-total="${key}">${showMoney(value)}</b></div>`;
 
@@ -89,10 +96,11 @@ export function createMonthView(root, api) {
   }
 
   function budgetLine(row) {
+    const reserve = row.id === RESERVE_ID;
     return `<div class="month-edit-line" data-budget-id="${esc(row.id)}">
-      <label class="field">${t('lineName')}<input name="line-name" maxlength="120" value="${esc(displayBudgetName(row))}"></label>
-      ${field('line-amount', t('amount'), row.amount === null ? null : row.amount / 100)}
-      <button class="btn" type="button" data-remove-line aria-label="${t('remove')}">×</button>
+      <label class="field">${t('lineName')}<input name="line-name" maxlength="120" value="${esc(displayBudgetName(row))}" ${reserve ? 'readonly' : ''}></label>
+      ${field('line-amount', t('amount'), row.amount === null ? null : row.amount / 100, { readOnly: reserve })}
+      ${reserve ? '' : `<button class="btn" type="button" data-remove-line aria-label="${t('remove')}">×</button>`}
     </div>`;
   }
 
@@ -115,11 +123,12 @@ export function createMonthView(root, api) {
       ${base?.carriedFrom ? `<p class="notice" id="historyCarried">${t('carried')} ${base.carriedFrom}</p>` : ''}
       ${!base || base.budget === null ? `<p class="hint">${t('unknown')}</p>` : ''}
       ${line('gross', payroll.gross)}${line('net', payroll.net)}
+      ${payrollSummary(base?.payrollDetails, lang, base?.payrollCarried === true)}
       ${line('deductions', deductions.every(Number.isSafeInteger) ? deductions.reduce((a, b) => a + b, 0) : null)}
       ${['planned', 'plannedRecurring', 'confirmedRecurring', 'additionalExpenses', 'actualExpenses', 'plannedSavings', 'actualSavings'].map((key) => line(key, data[key])).join('')}
       <details><summary>${t('edit')}</summary>
         <form id="historySnapshotForm">
-          <div class="grid three">${payrollKeys.map((key) => field(key, t(key), payroll[key] == null ? null : payroll[key] / 100)).join('')}</div>
+          <div class="grid three">${payrollKeys.map((key) => field(key, t(key), payroll[key] == null ? null : payroll[key] / 100, { min: base?.payrollDetails && key === 'net' ? -MAX_CHF : 0 })).join('')}</div>
           <h3>${t('budget')}</h3><div id="historyBudgetLines">${(base?.budget ?? []).map(budgetLine).join('')}</div>
           <button class="btn" type="button" id="historyAddBudget">${t('addBudget')}</button>
           <h3>${t('recurring')}</h3><div id="historyScheduleLines">${recurring.map(recurringLine).join('')}</div>
@@ -203,22 +212,41 @@ export function createMonthView(root, api) {
         ];
       },
     );
+    const payroll = Object.fromEntries(
+      payrollKeys.map((key) => [
+        key,
+        values.get(key) === '' ? null : cents(values.get(key)),
+      ]),
+    );
+    const payrollDetails = data.base?.payrollDetails && {
+      ...data.base.payrollDetails,
+      gross: payroll.gross,
+      net: payroll.net,
+      amounts: Object.fromEntries(
+        Object.entries(data.base.payrollDetails.amounts).map(([key, value]) => [
+          key,
+          value.amount === payroll[key]
+            ? value
+            : {
+                amount: payroll[key],
+                status: payroll[key] === null ? 'unavailable' : 'manual',
+              },
+        ]),
+      ),
+    };
     const base = {
       profileId: profile.id,
       month,
       goal: data.base?.goal,
+      ...(payrollDetails ? { payrollDetails } : {}),
+      ...(data.base?.payrollCarried ? { payrollCarried: true } : {}),
       carriedFrom: data.base?.carriedFrom ?? null,
       standardSerafe: Boolean(
         data.base?.standardSerafe &&
         budget.find((row) => row.id === 'serafe')?.amount ===
           data.base.budget.find((row) => row.id === 'serafe')?.amount,
       ),
-      payroll: Object.fromEntries(
-        payrollKeys.map((key) => [
-          key,
-          values.get(key) === '' ? null : cents(values.get(key)),
-        ]),
-      ),
+      payroll,
       budget: budget.length || data.base?.budget ? budget : null,
       recurring,
       categories: data.base?.categories ?? data.categories,

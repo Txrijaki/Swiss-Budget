@@ -8,6 +8,13 @@ import {
 } from './finance.mjs';
 
 import { payrollKeys, zurichDate } from './months.mjs';
+import {
+  CANTONS,
+  YEARS,
+  RESERVE_ID,
+  validPayrollYear,
+  validPayrollSnapshot,
+} from './payroll.mjs';
 
 export const BACKUP_VERSION = 3;
 export const LEGACY_KEY = 'sbo_v2';
@@ -44,7 +51,7 @@ const choices = {
   family: ['single', 'married', 'children'],
   church: ['no', 'yes'],
   region: ['2'],
-  canton: ['BE'],
+  canton: CANTONS,
   taxTariff: ['A0N', 'A0Y', 'other'],
   model: Object.keys(MODELS),
   salaryMode: ['gross', 'net'],
@@ -151,6 +158,7 @@ function normalizedProfile(input, profileId, lang, strict) {
     const valid =
       isObject(row) &&
       id(row.id) &&
+      row.id !== RESERVE_ID &&
       !rowIds.has(row.id) &&
       typeof row.name === 'string';
     if (strict)
@@ -206,6 +214,20 @@ function normalizedProfile(input, profileId, lang, strict) {
       order: list(input.dashboard.order),
       hidden: list(input.dashboard.hidden),
     };
+  }
+  if (input.payroll !== undefined) {
+    const valid =
+      isObject(input.payroll) &&
+      typeof input.payroll.enabled === 'boolean' &&
+      isObject(input.payroll.years) &&
+      Object.entries(input.payroll.years).every(
+        ([year, value]) =>
+          YEARS.includes(Number(year)) &&
+          String(Number(year)) === year &&
+          validPayrollYear(value, Number(year)),
+      );
+    if (strict) requireData(valid);
+    if (valid) profile.payroll = structuredClone(input.payroll);
   }
   return profile;
 }
@@ -455,9 +477,18 @@ export function decodeBackup(backup) {
             finiteMoney(entry.goal.saved) &&
             finiteMoney(entry.goal.target))) &&
         isObject(entry.payroll) &&
+        (entry.payrollDetails === undefined ||
+          validPayrollSnapshot(entry.payrollDetails)) &&
+        (entry.payrollCarried === undefined ||
+          typeof entry.payrollCarried === 'boolean') &&
         payrollKeys.every(
           (key) =>
-            entry.payroll[key] === null || moneyInCents(entry.payroll[key]),
+            entry.payroll[key] === null ||
+            moneyInCents(entry.payroll[key]) ||
+            (key === 'net' &&
+              entry.payrollDetails &&
+              Number.isSafeInteger(entry.payroll.net) &&
+              entry.payroll.net < 0),
         ) &&
         (entry.budget === null ||
           uniqueRows(

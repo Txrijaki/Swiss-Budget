@@ -2,6 +2,7 @@ import { BASE, validMonth } from './finance.mjs';
 import { categoryList, WORDS } from './expense-labels.mjs';
 import { budgetName, escapeHtml as esc } from './i18n.mjs';
 import { previousMonth, comparison } from './dashboard.mjs';
+import { payrollText } from './payroll-view.mjs';
 import { zurichDate } from './months.mjs';
 
 const labels = {
@@ -140,7 +141,7 @@ export function createDashboard({ cash, tr, refresh, persist, pay, open }) {
     $('dashMode').labels[0].textContent = t('mode');
     $('dashSettings').querySelector('summary').textContent = t('settings');
     $('dashExplain').textContent = t(mode);
-    $('dashSalary').hidden = !!selected;
+    $('dashSalary').hidden = !!selected || !!next.payroll?.enabled;
     $('dashSource').textContent = selected ? month : t('current');
     layout();
     for (const id of [
@@ -211,7 +212,10 @@ export function createDashboard({ cash, tr, refresh, persist, pay, open }) {
         line(w.paid, money(report.confirmedRecurring)) +
         line(w.additional, money(report.additionalExpenses)) +
         line(w.total, money(report.actualExpenses)) +
-        line(w.remaining, money(report.remaining)),
+        line(w.remaining, money(report.remaining)) +
+        (base?.payrollDetails?.reserve.amount === null
+          ? `<p class="notice warn">${payrollText(lang, 'incomplete')}</p>`
+          : ''),
     );
     const g = base?.goal;
     const { saved, target, goalPercent } = report;

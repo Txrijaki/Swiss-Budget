@@ -4,6 +4,7 @@ import {
   cents,
   monthlySerafe,
 } from './finance.mjs';
+import { RESERVE_ID } from './payroll.mjs';
 
 const zurich = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Europe/Zurich',
@@ -62,14 +63,18 @@ export function budgetCategory(row) {
 }
 
 export function snapshot(profile, month, recurring, categories) {
-  const salary = calculatePayroll(profile);
+  const salary = calculatePayroll(profile, month);
   const payroll = Object.fromEntries(
-    payrollKeys.map((key) => [
-      key,
-      cents(key === 'gross' ? salary.monthlyGross : salary[key]),
-    ]),
+    payrollKeys.map((key) => {
+      const value = key === 'gross' ? salary.monthlyGross : salary[key];
+      return [key, value == null ? null : cents(value)];
+    }),
   );
-  const budget = budgetRows(profile, Number(month.slice(0, 4))).map((row) => ({
+  const budget = budgetRows(
+    profile,
+    Number(month.slice(0, 4)),
+    Number(month.slice(5)),
+  ).map((row) => ({
     id: row.id,
     categoryId: budgetCategory(row),
     name: row.name,
@@ -90,6 +95,7 @@ export function snapshot(profile, month, recurring, categories) {
     profileId: profile.id,
     month,
     payroll,
+    ...(salary.result ? { payrollDetails: salary.result } : {}),
     goal: { ...profile.goal },
     budget,
     recurring,
@@ -100,8 +106,8 @@ export function snapshot(profile, month, recurring, categories) {
   };
 }
 
-export function carrySnapshot(prior, month) {
-  const budget = prior.standardSerafe
+export function carrySnapshot(prior, month, profile) {
+  let budget = prior.standardSerafe
     ? prior.budget.map((row) =>
         row.id === 'serafe'
           ? {
@@ -111,7 +117,30 @@ export function carrySnapshot(prior, month) {
           : row,
       )
     : prior.budget;
-  return { ...prior, budget, month, carriedFrom: prior.month };
+  if (profile?.payroll?.enabled) {
+    const fresh = snapshot(profile, month, [], []);
+    if (budget)
+      budget = [
+        ...budget.filter((row) => row.id !== RESERVE_ID),
+        ...fresh.budget.filter((row) => row.id === RESERVE_ID),
+      ];
+    return {
+      ...prior,
+      budget,
+      payroll: fresh.payroll,
+      payrollDetails: fresh.payrollDetails,
+      month,
+      carriedFrom: prior.month,
+      payrollCarried: false,
+    };
+  }
+  return {
+    ...prior,
+    budget,
+    month,
+    carriedFrom: prior.month,
+    ...(prior.payrollDetails ? { payrollCarried: true } : {}),
+  };
 }
 
 // Expense totals are in rappen. A persisted operation also establishes known facts.
@@ -151,9 +180,10 @@ export function monthTotals(base, operations, history) {
     base || schedule.length
       ? schedule.reduce((sum, row) => sum + cents(row.amount), 0)
       : null;
-  const planned = base?.budget
-    ? base.budget.reduce((sum, row) => sum + row.amount, 0) + plannedRecurring
-    : null;
+  const planned =
+    base?.budget && base.payrollDetails?.reserve.amount !== null
+      ? base.budget.reduce((sum, row) => sum + row.amount, 0) + plannedRecurring
+      : null;
   const net = base?.payroll.net ?? null;
   return {
     planned,
