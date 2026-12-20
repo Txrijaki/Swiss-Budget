@@ -1,3 +1,4 @@
+const { income, reveal } = require('./helpers');
 const { test, expect } = require('@playwright/test');
 const { start, nav } = require('./helpers');
 
@@ -34,7 +35,7 @@ test('Arctic shell fits eight viewports, navigates back and keeps appearance', a
     'aria-expanded',
     'false',
   );
-  await nav(page, 'Payroll');
+  await income(page);
   await expect(page.locator('#payrollForm')).toBeVisible();
   await page.goBack();
   await expect(page.locator('#view-dashboard')).toBeVisible();
@@ -76,10 +77,10 @@ test('quick expense sheet retains a draft and a short hold cancels reset', async
 test('Budget confirmation and the segmented control use the same recorded payment', async ({ page }) => {
   await start(page);
   await nav(page, 'Budget');
-  await page.locator('#budgetRecurring summary').click();
   await page.locator('[data-budget-pay="budget:rent"]').click();
-  await nav(page, 'Dashboard');
+  await nav(page, 'Home');
   await expect(page.locator('#spend')).toContainText('420');
+  await reveal(page, '#homeModes');
   await page.locator('#dashSegments [data-mode="budget"]').click();
   await expect(page.locator('#dashMode')).toHaveValue('budget');
   await expect(page.locator('#dashSegments [data-mode="budget"]')).toHaveAttribute('aria-pressed', 'true');
@@ -93,13 +94,14 @@ test('dashboard layout handles pointer reorder and sparse savings history', asyn
     await page.locator('#actualSaved').fill('120');
     await page.locator('#saveHistory').click();
   }
-  await nav(page, 'Dashboard');
+  await nav(page, 'Home');
   const savings = page.locator('#dashboardSavings');
   await expect(savings.locator('.savings-point')).toHaveCount(2);
   await expect(savings.locator('line')).toHaveCount(0);
   await savings.locator('.savings-point').first().click();
   await expect(savings.locator('output')).toContainText('120');
-  await page.locator('#dashSettings summary').click();
+  await reveal(page, '#homeModes');
+  await reveal(page, '#dashSettings');
   const from = page.locator('[data-order-item="metrics"] .dash-order-handle');
   const to = page.locator('[data-order-item="overview"] .dash-order-handle');
   await from.dragTo(to);

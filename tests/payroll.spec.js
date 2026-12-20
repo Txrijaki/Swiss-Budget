@@ -1,3 +1,4 @@
+const { income, homeMode, payment } = require('./helpers');
 const { test, expect } = require('@playwright/test');
 const { readFile } = require('node:fs/promises');
 const { start, nav, chf, savedState } = require('./helpers');
@@ -159,8 +160,9 @@ test('unknown reserve is explicit, manual reserve is counted once, backup and of
   context,
 }) => {
   await start(page);
-  await nav(page, 'Payroll');
+  await income(page);
   const form = page.locator('#payrollForm');
+  await form.locator('.payroll-extra summary').click();
   await form.locator('[name=enable]').check();
   await form.locator('[name=birthYear]').fill('1990');
   await form.locator('[name=canton]').selectOption('ZH');
@@ -175,20 +177,20 @@ test('unknown reserve is explicit, manual reserve is counted once, backup and of
   await expect(page.locator('#budgetRecurring')).toContainText(
     'Budget unvollständig',
   );
-  await nav(page, 'Dashboard');
+  await nav(page, 'Home');
   await expect(page.locator('#net')).toHaveText(chf(1772));
   await expect(page.locator('#dashBudget')).toHaveText('—');
 
-  await nav(page, 'Payroll');
+  await income(page);
   await form.locator('[name=ordinary]').fill('2400');
   await form.locator('[name=credit]').fill('600');
   await form.getByRole('button', { name: 'Lohnprofil speichern' }).click();
-  await nav(page, 'Dashboard');
+  await nav(page, 'Home');
   await expect(page.locator('#dashBudget')).toHaveText(chf(1420.92));
   await expect(page.locator('#spend')).toHaveText(chf(0));
-  await page.locator('[data-pay="budget:payroll:tax-reserve"]').click();
+  await payment(page, '[data-budget-pay="budget:payroll:tax-reserve"]');
   await expect(page.locator('#spend')).toHaveText(chf(150));
-  await page.locator('#dashMode').selectOption('total');
+  await homeMode(page, 'total');
   await expect(page.locator('#spend')).toHaveText(chf(1420.92));
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await context.setOffline(true);

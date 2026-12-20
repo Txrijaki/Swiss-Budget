@@ -1,4 +1,6 @@
+const { finishSetup, homeMode } = require('./helpers');
 const { test, expect } = require('@playwright/test');
+const { income } = require('./helpers');
 
 const navigate = (page, name) =>
   page.locator('#nav').getByRole('button', { name, exact: true }).click();
@@ -6,7 +8,7 @@ const navigate = (page, name) =>
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-06-30T22:15:00Z'));
   await page.goto('/');
-  await page.locator('#continue').click();
+  await finishSetup(page);
   await expect(page.locator('#view-dashboard')).toBeVisible();
   await expect(page.locator('#recommendation b').first()).toContainText('CHF');
 });
@@ -16,8 +18,10 @@ test.afterEach(async ({ page }) => {
 });
 
 test('salary, dashboard and language survive reload', async ({ page }) => {
+  await income(page);
   await page.locator('#gross').fill('5000');
   await page.locator('#recalc').click();
+  await navigate(page, 'Home');
   await expect(page.locator('#net')).toHaveText(/CHF\s*4.455/);
   await page.locator('#language').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
@@ -45,14 +49,14 @@ test('budget plus a local-month expense survives reload', async ({ page }) => {
   await page.locator('#exType').selectOption('one-time');
   await page.locator('#expenseForm button[type=submit]').click();
   await expect(page.locator('[data-ex-del]')).toHaveCount(1);
-  await navigate(page, 'Dashboard');
+  await navigate(page, 'Home');
   const spending = async () => Math.round(Number((await page.locator('#spend').innerText()).replace(/[^\d.]/g, '')) * 100) / 100;
   await expect.poll(spending).toBe(50);
-  await page.locator('#dashMode').selectOption('total');
+  await homeMode(page, 'total');
   await expect.poll(spending).toBe(total);
   await page.reload();
   await expect.poll(spending).toBe(50);
-  await page.locator('#dashMode').selectOption('total');
+  await homeMode(page, 'total');
   await expect.poll(spending).toBe(total);
   await navigate(page, 'Budget');
   await expect(food).toHaveValue('200');

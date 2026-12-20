@@ -1,3 +1,4 @@
+const { finishSetup, homeMode } = require('./helpers');
 const { test, expect } = require('@playwright/test');
 const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
@@ -6,8 +7,7 @@ const { FIXED_TIME, chf } = require('./helpers');
 
 const tapNav = async (page, name) => {
   const nav = page.locator('#mobileNav');
-  const caption = ['Dashboard', 'Дэшборд'].includes(name) ? 'Home' : name;
-  const button = nav.getByRole('button', { name: caption, exact: true });
+  const button = nav.getByRole('button', { name, exact: true });
   if (!(await button.isVisible())) await nav.locator('#mobileMore summary').tap();
   await button.tap();
 };
@@ -37,16 +37,19 @@ test('touch, forms, localized views, modals and charts fit the mobile viewport',
   await page.keyboard.type(' Mobile');
   await page.locator('#pRent').tap();
   await expect(page.locator('#pRent')).toHaveAttribute('inputmode', 'decimal');
-  await page.locator('#continue').tap();
+  await finishSetup(page);
 
   await fit(page, 'dashboard');
   await expect(page.locator('#chart .col')).toHaveCount(3);
+  await tapNav(page, 'Einstellungen');
+  await page.locator('#incomeSettings > summary').tap();
   await page.locator('#gross').tap();
   await expect(page.locator('#gross')).toBeFocused();
   await expect(page.locator('#gross')).toHaveAttribute('inputmode', 'decimal');
   await page.locator('#gross').fill('5000.50');
   await page.locator('#payments').selectOption('13');
   await page.locator('#recalc').tap();
+  await tapNav(page, 'Home');
   await expect(page.locator('#net')).toHaveText(/CHF\s+4['’]826\.73/);
   await expect(page.locator('#chart .col i').nth(0)).toHaveAttribute(
     'style',
@@ -152,9 +155,9 @@ test('touch, forms, localized views, modals and charts fit the mobile viewport',
   await expect(page.locator('#exCategory option[value="sys-food"]')).toHaveText(
     'Продукты',
   );
-  await tapNav(page, 'Дэшборд');
+  await tapNav(page, 'Главная');
   await expect(page.locator('#mobileNav [aria-current="page"]')).toHaveAccessibleName(
-    'Home',
+    'Главная',
   );
   expect(
     await page.locator('#mobileNav [aria-current="page"]').evaluate((el) => {
@@ -178,8 +181,7 @@ test('touch, forms, localized views, modals and charts fit the mobile viewport',
     }),
   ).toBe(1);
   for (const [label, section] of [
-    ['Старт', 'onboarding'],
-    ['Дэшборд', 'dashboard'],
+    ['Главная', 'dashboard'],
     ['Бюджет', 'budget'],
     ['История', 'history'],
     ['Расходы', 'expenses'],
@@ -250,7 +252,7 @@ test('PWA loads and saves offline, then upgrades its shell with profile data int
   try {
     await page.clock.setFixedTime(FIXED_TIME);
     await page.goto(server.url);
-    await page.locator('#continue').tap();
+    await finishSetup(page);
     await expect(page.locator('#chart .col')).toHaveCount(3);
     await page.waitForFunction(() =>
       Boolean(navigator.serviceWorker.controller),
@@ -325,7 +327,7 @@ test('Module 1 filters, archive and recurring confirmation are usable offline on
 }) => {
   await page.clock.setFixedTime(FIXED_TIME);
   await page.goto('/');
-  await page.locator('#continue').tap();
+  await finishSetup(page);
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await page.setViewportSize({ width: 320, height: 568 });
   await tapNav(page, 'Ausgaben');
@@ -336,9 +338,9 @@ test('Module 1 filters, archive and recurring confirmation are usable offline on
   await page.locator('#expenseForm [type=submit]').tap();
   await expect(page.locator('#exScheduled')).toHaveText(chf(17.9, 2));
   await expect(page.locator('#exTotal')).toHaveText(chf(0, 2));
-  await tapNav(page, 'Dashboard');
+  await tapNav(page, 'Home');
   await expect(page.locator('#spend')).not.toHaveText('—');
-  await page.locator('#dashMode').selectOption('total');
+  await homeMode(page, 'total');
   await expect(page.locator('#spend')).not.toHaveText('—');
   const before = await page.locator('#spend').innerText();
 
@@ -349,10 +351,10 @@ test('Module 1 filters, archive and recurring confirmation are usable offline on
   await expect(page.locator('#exPaid')).toHaveText(chf(17.9, 2));
   await expect(page.locator('#exExtra')).toHaveText(chf(0, 2));
   await expect(page.locator('#exTotal')).toHaveText(chf(17.9, 2));
-  await tapNav(page, 'Dashboard');
-  await page.locator('#dashMode').selectOption('actual');
+  await tapNav(page, 'Home');
+  await homeMode(page, 'actual');
   await expect(page.locator('#spend')).toHaveText(chf(17.9));
-  await page.locator('#dashMode').selectOption('total');
+  await homeMode(page, 'total');
   await expect(page.locator('#spend')).toHaveText(before);
   await tapNav(page, 'Ausgaben');
   await page.locator('#exSearch').fill('Mobil');

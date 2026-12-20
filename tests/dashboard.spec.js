@@ -1,3 +1,4 @@
+const { finishSetup, homeMode, reveal, payment } = require('./helpers');
 const { test, expect } = require('@playwright/test');
 const { readFile } = require('node:fs/promises');
 const {
@@ -91,10 +92,13 @@ test('Budget payment is unique and frozen, modes and links agree, undo restores 
   await expect(page.locator('#left')).toHaveText(chf(864.27));
   await expect(page.locator('.dash-ring')).toHaveCount(0);
   await expect(page.locator('#dashSource')).toContainText('Laufender');
-  await page.locator('[data-pay="budget:food"]').evaluate((el) => {
+  await nav(page, 'Budget');
+  await page.locator('[data-budget-pay="budget:food"]').evaluate((el) => {
     el.click();
     el.click();
   });
+  await expect(page.locator('[data-budget-revoke]')).toHaveCount(1);
+  await nav(page, 'Home');
   await expect(spend).toHaveText(chf(250));
   expect((await savedState(page)).expenses).toHaveLength(1);
   await nav(page, 'Budget');
@@ -104,25 +108,25 @@ test('Budget payment is unique and frozen, modes and links agree, undo restores 
   );
   await nav(page, 'Ausgaben');
   await createExpense(page, { value: 12.23, count: 1 });
-  await nav(page, 'Dashboard');
+  await nav(page, 'Home');
   await expect(spend).toHaveText(chf(262.23));
   await expect(page.locator('.dash-ring button')).toContainText('100.0%');
   await expect(page.locator('[data-block=variance]')).toContainText(chf(37.78));
-  await mode.selectOption('budget');
+  await homeMode(page, 'budget');
   await expect(spend).toHaveText(chf(1320.93));
-  await mode.selectOption('total');
+  await homeMode(page, 'total');
   await expect(spend).toHaveText(chf(1333.16));
-  await mode.selectOption('actual');
+  await homeMode(page, 'actual');
   await page.locator('.dash-ring circle').dispatchEvent('click');
   await expect(page.locator('#exFilter')).toHaveValue('sys-food');
   await expect(page.locator('#exFilteredCount')).toHaveText('2');
-  await nav(page, 'Dashboard');
+  await nav(page, 'Home');
+  await reveal(page, '#homeDetails');
   await page.locator('[data-block=transactions] button').first().click();
   await expect(page.locator('#exFilteredCount')).toHaveText('1');
   await expect(page.locator('#exFilteredTotal')).toHaveText(chf(250, 2));
-  await nav(page, 'Dashboard');
-  page.once('dialog', (d) => d.accept());
-  await page.locator('[data-revoke]').click();
+  await nav(page, 'Home');
+  await payment(page, '[data-budget-revoke]', true);
   await expect(spend).toHaveText(chf(12.23));
   await expect(page.locator('#left')).toHaveText(chf(852.04));
 });
@@ -139,13 +143,15 @@ test('January snapshot keeps carried data, historical confirmations and year com
   await expect(page.locator('#dashBudget')).toHaveText(chf(1269));
   await expect(page.locator('#net')).toHaveText(chf(864.27));
   await expect(page.locator('#gross')).toBeHidden();
-  await page.locator('#dashMode').selectOption('budget');
+  await homeMode(page, 'budget');
   await expect(page.locator('[data-block=compare] .line').nth(2)).toContainText(
     '-1.92',
   );
-  await page.locator('#dashMode').selectOption('actual');
-  await page.locator('#dashDate').fill('2027-01-10');
-  await page.locator('[data-pay="budget:serafe"]').click();
+  await homeMode(page, 'actual');
+  await page.locator('#openBudgetPayments').click();
+  await expect(page.locator('#budgetMonth')).toHaveValue('2027-01');
+  await page.locator('#budgetDate').fill('2027-01-10');
+  await payment(page, '[data-budget-pay="budget:serafe"]');
   await expect(page.locator('#spend')).toHaveText(chf(26));
   await expect(page.locator('[data-block=compare] .line').nth(2)).toContainText(
     '26 · —',
@@ -155,7 +161,7 @@ test('January snapshot keeps carried data, historical confirmations and year com
   await expect(page.locator('[data-month-total=actualExpenses]')).toHaveText(
     chf(26, 2),
   );
-  await nav(page, 'Dashboard');
+  await nav(page, 'Home');
   await page.locator('#dashMonth').fill('2026-06');
   await expect(page.locator('#dashBudget')).toHaveText('—');
   await expect(page.locator('#spend')).toHaveText('—');
@@ -175,19 +181,21 @@ test('archived category, layout and confirmed payment survive profile changes an
   await page.locator('#budgetEntryName').fill('Archiv Test');
   await page.locator('#budgetEntrySave').click();
   await amount(page, '[data-rowamount^=custom-]', 45.01);
-  await nav(page, 'Dashboard');
-  await page.locator('[data-pay^="budget:custom-"]').click();
+  await nav(page, 'Home');
+  await payment(page, '[data-budget-pay^="budget:custom-"]');
   await expect(page.locator('#spend')).toHaveText(chf(45.01));
   await nav(page, 'Budget');
   await page.locator('[data-remove^=custom-]').click();
-  await nav(page, 'Dashboard');
+  await nav(page, 'Home');
   await expect(page.locator('[data-block=top]')).toContainText('Archiv Test');
-  await page.locator('#dashSettings summary').click();
+  await reveal(page, '#homeModes');
+  await reveal(page, '#dashSettings');
   await page.locator('[data-toggle=goal]').uncheck();
   await page.locator('[data-key=metrics][data-move="-1"]').click();
   await nav(page, 'Einstellungen');
   await page.locator('#newProfile').click();
-  await nav(page, 'Dashboard');
+  await finishSetup(page);
+  await nav(page, 'Home');
   await expect(page.locator('[data-block=goal]')).toBeVisible();
   await expect(page.locator('#spend')).toHaveText(chf(0));
   await nav(page, 'Einstellungen');
@@ -205,9 +213,11 @@ test('archived category, layout and confirmed payment survive profile changes an
     'metrics',
   );
   await expect(page.locator('[data-block=goal]')).toBeHidden();
-  await page.locator('#dashSettings summary').click();
+  await reveal(page, '#homeModes');
+  await reveal(page, '#dashSettings');
   await page.locator('#dashReset').click();
   await expect(page.locator('[data-block=goal]')).toBeVisible();
+  await reveal(page, '#homeDetails');
   await page.locator('[data-block=top] button').click();
   await expect(page.locator('#exFilteredTotal')).toHaveText(chf(45.01, 2));
 });
@@ -218,10 +228,10 @@ test('recurring and manual rows in one category are individually payable and rev
   await start(page);
   await nav(page, 'Ausgaben');
   await createExpense(page, { type: 'recurring', value: 18.04, count: 1 });
-  await nav(page, 'Dashboard');
-  await page.locator('[data-pay^="exp-"]').click();
+  await nav(page, 'Home');
+  await payment(page, '[data-budget-pay^="exp-"]');
   await expect(page.locator('#spend')).toHaveText(chf(18.04));
-  await page.locator('[data-pay="budget:food"]').click();
+  await payment(page, '[data-budget-pay="budget:food"]');
   await expect(page.locator('#spend')).toHaveText(chf(268.04));
   await expect(page.locator('.dash-ring circle')).toHaveCount(1);
   await expect(page.locator('[data-block=payments]')).toContainText(
@@ -236,9 +246,10 @@ test('recurring and manual rows in one category are individually payable and rev
     .locator('[data-undo-payment]')
     .click();
   await expect(page.locator('#exTotal')).toHaveText(chf(18.04, 2));
-  await nav(page, 'Dashboard');
-  await expect(page.locator('[data-pay="budget:food"]')).toBeVisible();
+  await nav(page, 'Home');
   await expect(page.locator('#spend')).toHaveText(chf(18.04));
+  await nav(page, 'Budget');
+  await expect(page.locator('[data-budget-pay="budget:food"]')).toBeVisible();
 });
 
 test('unsnapshotted months show recorded facts without inventing salary or plan', async ({
@@ -247,7 +258,7 @@ test('unsnapshotted months show recorded facts without inventing salary or plan'
   await start(page);
   await nav(page, 'Ausgaben');
   await createExpense(page, { value: 23.45, date: '2026-06-12', count: 1 });
-  await nav(page, 'Dashboard');
+  await nav(page, 'Home');
   await page.locator('#dashMonth').fill('2026-06');
   await expect(page.locator('#spend')).toHaveText(chf(23.45));
   await expect(page.locator('#net')).toHaveText('—');
@@ -255,12 +266,12 @@ test('unsnapshotted months show recorded facts without inventing salary or plan'
   await expect(page.locator('#dashBudget')).toHaveText('—');
   await expect(page.locator('.dash-ring button')).toContainText('100.0%');
   for (const mode of ['budget', 'total']) {
-    await page.locator('#dashMode').selectOption(mode);
+    await homeMode(page, mode);
     await expect(page.locator('[data-block=structure]')).toContainText('—');
     await expect(page.locator('#spend')).toHaveText('—');
     await expect(page.locator('.dash-ring')).toHaveCount(0);
   }
-  await page.locator('#dashMode').selectOption('actual');
+  await homeMode(page, 'actual');
   await page.locator('#dashMonth').fill('2026-05');
   await expect(page.locator('[data-block=structure]')).toContainText('—');
   await expect(page.locator('.dash-ring')).toHaveCount(0);
@@ -276,16 +287,21 @@ test('last open plan can be paid and revoked without a date field', async ({
   page,
 }) => {
   await start(page);
-  while (await page.locator('[data-pay]').count()) {
-    const count = await page.locator('[data-revoke]').count();
-    await page.locator('[data-pay]').first().click();
-    await expect(page.locator('[data-revoke]')).toHaveCount(count + 1);
+  await nav(page, 'Budget');
+  await expect(page.locator('[data-budget-pay]').first()).toBeVisible();
+  while (await page.locator('[data-budget-pay]').count()) {
+    const count = await page.locator('[data-budget-revoke]').count();
+    await page.locator('[data-budget-pay]').first().click();
+    await expect(page.locator('[data-budget-revoke]')).toHaveCount(count + 1);
   }
-  await expect(page.locator('#dashDate')).toHaveCount(0);
+  await expect(page.locator('#budgetDate')).toHaveCount(0);
+  await nav(page, 'Home');
   await expect(page.locator('#spend')).toHaveText(chf(1270.92));
+  await nav(page, 'Budget');
   page.once('dialog', (dialog) => dialog.accept());
-  await page.locator('[data-revoke]').first().click();
-  await expect(page.locator('#dashDate')).toBeVisible();
+  await page.locator('[data-budget-revoke]').first().click();
+  await expect(page.locator('#budgetDate')).toBeVisible();
+  await nav(page, 'Home');
   await expect(page.locator('#spend')).toHaveText(chf(850.92));
 });
 
@@ -296,15 +312,15 @@ test('category drill-down selects the source types for each mode', async ({
   await nav(page, 'Ausgaben');
   await createExpense(page, { value: 10, type: 'recurring', count: 1 });
   await createExpense(page, { value: 20, count: 2 });
-  await nav(page, 'Dashboard');
-  await page.locator('[data-pay="budget:food"]').click();
+  await nav(page, 'Home');
+  await payment(page, '[data-budget-pay="budget:food"]');
   await expect(page.locator('#spend')).toHaveText(chf(270));
   for (const [mode, spending, category, visible] of [
     ['actual', 270, 270, 2],
     ['budget', 1280.92, 260, 1],
     ['total', 1300.92, 280, 2],
   ]) {
-    await page.locator('#dashMode').selectOption(mode);
+    await homeMode(page, mode);
     await expect(page.locator('#spend')).toHaveText(chf(spending));
     const label = page.locator('.dash-ring button[data-category="sys-food"]');
     await expect(label).toContainText(chf(category));
@@ -319,6 +335,6 @@ test('category drill-down selects the source types for each mode', async ({
     );
     if (mode !== 'actual')
       await expect(page.locator('#exFilteredPlan')).toHaveText(chf(10, 2));
-    await nav(page, 'Dashboard');
+    await nav(page, 'Home');
   }
 });

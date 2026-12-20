@@ -1,0 +1,74 @@
+const { test, expect } = require('@playwright/test');
+const { FIXED_TIME, finishSetup, start, nav, income, homeMode, payment, createExpense, chf, savedState } = require('./helpers');
+
+test('onboarding keeps entries on Back and persists only completed profiles', async ({ page }) => {
+  await page.clock.setFixedTime(FIXED_TIME);
+  await page.goto('/');
+  await expect(page.locator('#nav')).toBeHidden();
+  await page.locator('#profileName').fill('Alpine');
+  await page.locator('#setupNext').click();
+  await page.locator('#gross').fill('5000');
+  await page.locator('#setupBack').click();
+  await expect(page.locator('#profileName')).toHaveValue('Alpine');
+  await page.locator('#setupNext').click();
+  await expect(page.locator('#gross')).toHaveValue('5000');
+  await page.locator('#setupNext').click();
+  await page.locator('#continue').click();
+  await expect(page.locator('#homeActual')).toHaveText(chf(4455));
+  await page.reload();
+  await expect(page.locator('#view-dashboard')).toBeVisible();
+  await expect(page.locator('#nav button')).toHaveCount(6);
+  await nav(page, 'Einstellungen');
+  await page.locator('#newProfile').click();
+  await page.locator('#profileName').fill('Discard');
+  await page.locator('#setupCancel').click();
+  expect((await savedState(page)).state.profiles).toHaveLength(1);
+  await page.locator('#newProfile').click();
+  await page.locator('#profileName').fill('Weekend');
+  await finishSetup(page);
+  expect((await savedState(page)).state.profiles.map(({ name }) => name)).toEqual(['Alpine', 'Weekend']);
+});
+
+test('Home shows both balances, excludes payment actions and counts obligations once', async ({ page }) => {
+  await start(page);
+  await expect(page.locator('#homeActual')).toHaveText(chf(864.27));
+  await expect(page.locator('#homeForecast')).toHaveText(chf(-406.65));
+  await expect(page.locator('#homeDetails')).not.toHaveAttribute('open');
+  await expect(page.locator('#view-dashboard [data-budget-pay], #view-dashboard [data-budget-revoke]')).toHaveCount(0);
+  await payment(page, '[data-budget-pay="budget:rent"]');
+  await expect(page.locator('#homeActual')).toHaveText(chf(444.27));
+  await expect(page.locator('#homeForecast')).toHaveText(chf(-406.65));
+  await nav(page, 'Ausgaben');
+  await createExpense(page, { value: 25, count: 1 });
+  await nav(page, 'Home');
+  await expect(page.locator('#homeActual')).toHaveText(chf(419.27));
+  await expect(page.locator('#homeForecast')).toHaveText(chf(-431.65));
+  await homeMode(page, 'budget');
+  await expect(page.locator('#homeForecast')).toHaveText(chf(-431.65));
+  await payment(page, '[data-budget-revoke]', true);
+  await expect(page.locator('#homeActual')).toHaveText(chf(839.27));
+  await expect(page.locator('#homeForecast')).toHaveText(chf(-431.65));
+});
+
+test('profile income supports automatic social amounts, manual zero and return to automatic', async ({ page }) => {
+  await start(page);
+  await income(page);
+  const form = page.locator('#payrollForm');
+  await form.locator('[name=enable]').check();
+  await form.locator('[name=birthYear]').fill('1990');
+  await form.locator('[name=amount]').fill('2000');
+  const preview = page.locator('#payrollPreview');
+  await expect(preview).toContainText(chf(106, 2));
+  await form.locator('.payroll-extra summary').click();
+  await form.locator('[name=ahvIveo]').fill('0');
+  await expect(preview.locator('.line').filter({ hasText: 'AHV / IV / EO' })).toContainText('Manuell');
+  await form.locator('[data-payroll-auto]').click();
+  await expect(form.locator('[name=ahvIveo]')).toHaveValue('');
+  await expect(preview.locator('.line').filter({ hasText: 'AHV / IV / EO' })).toContainText(chf(106, 2));
+  await form.getByRole('button', { name: 'Lohnprofil speichern' }).click();
+  await expect.poll(async () => (await savedState(page)).state.profiles[0].payroll?.enabled).toBe(true);
+  await nav(page, 'Home');
+  await expect(page.locator('#homeActual')).not.toHaveText('—');
+  await expect(page.locator('#homeForecast')).toHaveText('—');
+  await expect(page.locator('#homeIncomplete')).toBeVisible();
+});

@@ -1,3 +1,4 @@
+const { finishSetup, homeMode } = require('./helpers');
 const { test, expect } = require('@playwright/test');
 const { readFile } = require('node:fs/promises');
 const {
@@ -47,9 +48,9 @@ test('monthly spending adds actual extras and combines recurring expenses withou
   await createExpense(page, { value: 12.23, type: 'one-time', count: 3 });
   await expect(page.locator('#exTotal')).toHaveText(chf(27.3, 2));
 
-  await nav(page, 'Dashboard');
+  await nav(page, 'Home');
   await expect(page.locator('#spend')).toHaveText(chf(27.3));
-  await page.locator('#dashMode').selectOption('total');
+  await homeMode(page, 'total');
   await expect(page.locator('#spend')).toHaveText(chf(base + 50 + 27.3));
   await expect(page.locator('#left')).toHaveText(chf(864.27 - (base + 77.3)));
   await expect(page.locator('#recommendation .notice b')).toHaveText(
@@ -90,7 +91,7 @@ test('monthly spending adds actual extras and combines recurring expenses withou
   await expect(page.locator('#budgetTotal')).toHaveText(chf(base));
 
   await page.clock.setFixedTime(new Date('2026-07-31T22:15:00Z'));
-  await nav(page, 'Dashboard');
+  await nav(page, 'Home');
   await expect(page.locator('#spend')).toHaveText(chf(base + 150));
 });
 
@@ -134,12 +135,13 @@ test('settings survive reload and profiles isolate salary, plan, goal, expenses,
 
   await nav(page, 'Einstellungen');
   await page.locator('#newProfile').click();
+  await finishSetup(page);
   const profileB = await page.locator('#profileSelect').inputValue();
   expect(profileB).not.toBe('default');
   await expect(page.locator('#profileSelect option:checked')).toHaveText(
     'Neues Profil',
   );
-  await nav(page, 'Dashboard');
+  await nav(page, 'Home');
   await expect(page.locator('#gross')).toHaveValue('970');
   await nav(page, 'Budget');
   await expect(page.locator('[data-rowname="food"]')).toHaveValue(
@@ -388,7 +390,7 @@ test('failed reads show an unavailable total and recovering the storage restores
   });
   await page.clock.setFixedTime(FIXED_TIME);
   await page.goto('/');
-  await page.locator('#continue').click();
+  await finishSetup(page);
   await expect(page.locator('#actualExpenseSummary')).toContainText(
     'nicht verfügbar',
   );
@@ -400,7 +402,7 @@ test('failed reads show an unavailable total and recovering the storage restores
   });
   await nav(page, 'Budget');
   await expect(page.locator('#budgetTotal')).not.toHaveText('—');
-  await nav(page, 'Dashboard');
+  await nav(page, 'Home');
   await expect(page.locator('#spend')).not.toHaveText('—');
 });
 
@@ -430,11 +432,12 @@ test('a late Dashboard read cannot replace the newly selected profile or cross a
   await createExpense(page, { value: 30, date: '2026-08-01', count: 1 });
   await nav(page, 'Einstellungen');
   await page.locator('#newProfile').click();
+  await finishSetup(page);
   await expect
     .poll(async () => (await savedState(page)).state.profiles.length)
     .toBe(2);
   const second = await page.locator('#profileSelect').inputValue();
-  await page.locator('#profileSelect').selectOption('default');
+  await page.locator('#topProfile').selectOption('default');
   await expect
     .poll(async () => (await savedState(page)).state.activeProfileId)
     .toBe('default');
@@ -468,7 +471,7 @@ test('a late Dashboard read cannot replace the newly selected profile or cross a
   await page.waitForFunction(() => typeof window.releasePeriod === 'function');
   await nav(page, 'Einstellungen');
   await page.locator('#profileSelect').selectOption(second);
-  await nav(page, 'Dashboard');
+  await nav(page, 'Home');
   await expect(page.locator('#spend')).toHaveText(chf(0));
   await expect(page.locator('#dashBudget')).toHaveText(chf(1270.92));
   await page.evaluate(() => window.releasePeriod());
@@ -486,6 +489,6 @@ test('a late Dashboard read cannot replace the newly selected profile or cross a
   await page.clock.setFixedTime(new Date('2026-07-31T22:15:00Z'));
   await page.evaluate(() => window.releasePeriod());
   await expect(page.locator('#spend')).toHaveText(chf(30));
-  await page.locator('#dashMode').selectOption('total');
+  await homeMode(page, 'total');
   await expect(page.locator('#spend')).toHaveText(chf(1300.92));
 });

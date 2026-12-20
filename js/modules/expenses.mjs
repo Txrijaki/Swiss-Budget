@@ -1,5 +1,5 @@
 import { expenseTotals, zurichDate } from './months.mjs';
-import { categoryList, WORDS } from './expense-labels.mjs';
+import { categoryList, categorySymbol, WORDS } from './expense-labels.mjs';
 import {
   cents,
   localDate,
@@ -120,7 +120,7 @@ export function createExpenses(root, api) {
                 (row) => `
               <tr>
                 <td>${esc(row.date)}</td>
-                <td><b>${esc(row.name || categories.get(row.categoryId) || t('uncat'))}</b>
+                <td><span class="category-symbol" aria-hidden="true">${categorySymbol(row.categoryId)}</span><b>${esc(row.name || categories.get(row.categoryId) || t('uncat'))}</b>
                   ${row.name ? `<div class="hint">${esc(categories.get(row.categoryId) ?? t('uncat'))}</div>` : ''}
                   ${row.note ? `<div class="hint">${esc(row.note)}</div>` : ''}
                 </td>
