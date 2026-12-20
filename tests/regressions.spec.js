@@ -285,7 +285,9 @@ test('v1 migration keeps profile data, versioned export round-trips, replacement
     await readFile(await (await downloaded).path(), 'utf8'),
   );
   expect(backup).toEqual({
-    version: 2,
+    version: 3,
+    months: [],
+    observedMonth: '2026-07',
     state: old.state,
     expenseData: { expenses: old.expenses, categories: old.categories },
   });
@@ -405,6 +407,7 @@ test('a stale browser tab cannot overwrite the latest profile state', async ({
 }) => {
   await start(page);
   const second = await context.newPage();
+  await second.clock.setFixedTime(FIXED_TIME);
   await second.goto('/');
   await expect(second.locator('#view-dashboard')).toBeVisible();
   await nav(page, 'Einstellungen');

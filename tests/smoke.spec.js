@@ -20,6 +20,7 @@ test('salary, dashboard and language survive reload', async ({ page }) => {
   await page.locator('#recalc').click();
   await expect(page.locator('#net')).toHaveText(/CHF\s*4.455/);
   await page.locator('#language').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
   await expect(page.locator('#gross')).toHaveValue('5000');

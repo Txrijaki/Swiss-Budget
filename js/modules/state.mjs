@@ -7,7 +7,9 @@ import {
   validMonth,
 } from './finance.mjs';
 
-export const BACKUP_VERSION = 2;
+import { payrollKeys, zurichDate } from './months.mjs';
+
+export const BACKUP_VERSION = 3;
 export const LEGACY_KEY = 'sbo_v2';
 
 const defaults = {
@@ -89,6 +91,8 @@ export function newProfile(profileId = 'default', lang = 'de') {
     custom: [],
     amounts: {},
     categoryNames: {},
+    archivedCategories: {},
+    retainedCategories: {},
   };
 }
 
@@ -183,6 +187,18 @@ function normalizedProfile(input, profileId, lang, strict) {
         return rowIds.has(key) && typeof value === 'string';
       }),
     );
+  for (const field of ['archivedCategories', 'retainedCategories']) {
+    if (input[field] === undefined) continue;
+    if (strict) requireData(isObject(input[field]));
+    if (isObject(input[field]))
+      profile[field] = Object.fromEntries(
+        Object.entries(input[field]).filter(([key, value]) => {
+          const valid = id(key) && typeof value === 'string';
+          if (strict) requireData(valid);
+          return valid;
+        }),
+      );
+  }
   return profile;
 }
 
@@ -311,7 +327,9 @@ export function decodeBackup(backup) {
   requireData(isObject(backup));
   const strict = Object.hasOwn(backup, 'version');
   if (strict)
-    requireData(backup.version === BACKUP_VERSION && isObject(backup.state));
+    requireData(
+      [2, BACKUP_VERSION].includes(backup.version) && isObject(backup.state),
+    );
   else {
     const raw = backup.state ?? backup;
     requireData(
@@ -361,7 +379,12 @@ export function decodeBackup(backup) {
         id(x.categoryId) &&
         finiteMoney(strict ? x.amount : Number(x.amount)) &&
         Number(x.amount) > 0 &&
-        ['regular', 'recurring', 'one-time'].includes(x.type ?? 'regular')
+        (['regular', 'recurring', 'one-time'].includes(x.type ?? 'regular') ||
+          (backup.version === BACKUP_VERSION &&
+            x.type === 'recurring-payment' &&
+            id(x.scheduleId) &&
+            validMonth(x.paymentMonth) &&
+            x.date.startsWith(x.paymentMonth + '-')))
       );
     },
     (x) => ({
@@ -370,6 +393,10 @@ export function decodeBackup(backup) {
       date: x.date,
       categoryId: x.categoryId,
       amount: Number(x.amount),
+      ...(typeof x.name === 'string' ? { name: x.name } : {}),
+      ...(x.type === 'recurring-payment'
+        ? { scheduleId: x.scheduleId, paymentMonth: x.paymentMonth }
+        : {}),
       note: text(x.note),
       type: x.type ?? 'regular',
       createdAt: text(x.createdAt),
@@ -377,8 +404,76 @@ export function decodeBackup(backup) {
     }),
   );
   const expenseData = { expenses, categories };
-  return {
-    state: normalizeState(backup.state ?? backup, expenseData, strict),
-    expenseData,
+  const state = normalizeState(backup.state ?? backup, expenseData, strict);
+  const observedMonth =
+    backup.version === BACKUP_VERSION
+      ? backup.observedMonth
+      : zurichDate().slice(0, 7);
+  requireData(
+    validMonth(observedMonth) && observedMonth <= zurichDate().slice(0, 7),
+  );
+  const months = backup.version === BACKUP_VERSION ? backup.months : [];
+  requireData(Array.isArray(months));
+  const monthKeys = new Set();
+  const profileIds = new Set(state.profiles.map((profile) => profile.id));
+  const moneyInCents = (amount) =>
+    Number.isSafeInteger(amount) && amount >= 0 && amount <= MAX_CHF * 100;
+  const uniqueRows = (rows, validate) => {
+    if (!Array.isArray(rows)) return false;
+    const ids = new Set();
+    return rows.every((row) => {
+      if (!isObject(row) || !id(row.id) || ids.has(row.id) || !validate(row))
+        return false;
+      ids.add(row.id);
+      return true;
+    });
   };
+  for (const entry of months) {
+    requireData(
+      isObject(entry) &&
+        profileIds.has(entry.profileId) &&
+        validMonth(entry.month) &&
+        entry.month < observedMonth &&
+        (entry.carriedFrom === null ||
+          (validMonth(entry.carriedFrom) && entry.carriedFrom < entry.month)) &&
+        isObject(entry.payroll) &&
+        payrollKeys.every(
+          (key) =>
+            entry.payroll[key] === null || moneyInCents(entry.payroll[key]),
+        ) &&
+        (entry.budget === null ||
+          uniqueRows(
+            entry.budget,
+            (row) => typeof row.name === 'string' && moneyInCents(row.amount),
+          )) &&
+        uniqueRows(
+          entry.recurring,
+          (row) =>
+            row.type === 'recurring' &&
+            row.profileId === entry.profileId &&
+            id(row.categoryId) &&
+            validDate(row.date) &&
+            row.date.slice(0, 7) <= entry.month &&
+            finiteMoney(row.amount) &&
+            row.amount > 0,
+        ) &&
+        uniqueRows(
+          entry.categories,
+          (row) =>
+            row.profileId === entry.profileId && typeof row.name === 'string',
+        ),
+    );
+    const key = JSON.stringify([entry.profileId, entry.month]);
+    requireData(!monthKeys.has(key));
+    monthKeys.add(key);
+  }
+  const payments = expenses.filter((row) => row.type === 'recurring-payment');
+  requireData(
+    new Set(
+      payments.map((row) =>
+        JSON.stringify([row.profileId, row.scheduleId, row.paymentMonth]),
+      ),
+    ).size === payments.length,
+  );
+  return { state, expenseData, months, observedMonth };
 }

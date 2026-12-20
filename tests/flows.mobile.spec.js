@@ -313,3 +313,55 @@ test('PWA loads and saves offline, then upgrades its shell with profile data int
     server.close();
   }
 });
+
+test('Module 1 filters, archive and recurring confirmation are usable offline on small screens', async ({
+  page,
+  context,
+}) => {
+  await page.clock.setFixedTime(FIXED_TIME);
+  await page.goto('/');
+  await page.locator('#continue').tap();
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await tapNav(page, 'Ausgaben');
+  await fit(page, 'expenses');
+  await page.locator('#exName').fill('Mobil Abo');
+  await page.locator('#exAmount').fill('17.90');
+  await page.locator('#exType').selectOption('recurring');
+  await page.locator('#expenseForm [type=submit]').tap();
+  await expect(page.locator('#exScheduled')).toHaveText(chf(17.9, 2));
+
+  await context.setOffline(true);
+  await page.reload();
+  await tapNav(page, 'Ausgaben');
+  await page.locator('[data-confirm-payment]').tap();
+  await expect(page.locator('#exPaid')).toHaveText(chf(17.9, 2));
+  await page.locator('#exSearch').fill('Mobil');
+  await page.locator('#exFilterType').selectOption('recurring-payment');
+  await expect(page.locator('#exFilteredCount')).toHaveText('1');
+  await page.locator('#exCategories summary').tap();
+  await page.locator('[data-ex-archive="sys-housing"]').tap();
+  await expect(
+    page.locator('#exCategory option[value="sys-housing"]'),
+  ).toHaveCount(0);
+  await page.reload();
+  await tapNav(page, 'Ausgaben');
+  await expect(page.locator('#exPaid')).toHaveText(chf(17.9, 2));
+  await expect(
+    page.locator('#exCategory option[value="sys-housing"]'),
+  ).toHaveCount(0);
+  await page.clock.setFixedTime(new Date('2026-07-31T22:15:00Z'));
+  await page.reload();
+  await tapNav(page, 'Historie');
+  await page.locator('#historyMonth').fill('2026-07');
+  await expect(page.locator('[data-month-total="actualExpenses"]')).toHaveText(
+    chf(17.9, 2),
+  );
+  await page.locator('#historySnapshot summary').tap();
+  await page.locator('#historySnapshotForm [name="net"]').fill('900');
+  await page.locator('#historySnapshotForm [type="submit"]').tap();
+  await expect(page.locator('[data-month-total="net"]')).toHaveText(
+    chf(900, 2),
+  );
+  await fit(page, 'history');
+});
