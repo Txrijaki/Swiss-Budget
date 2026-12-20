@@ -133,6 +133,9 @@ test('manual recurring confirmation is unique, leaves Dashboard unchanged and su
   );
   await expect(page.locator('#exScheduled')).toHaveText(chf(49.9, 2));
   await expect(page.locator('#exPaid')).toHaveText(chf(0, 2));
+  await add(page, 'Zusätzlich', 12.35, '2026-07-01', 'sys-other');
+  await expect(page.locator('#exExtra')).toHaveText(chf(12.35, 2));
+  await expect(page.locator('#exTotal')).toHaveText(chf(12.35, 2));
   await nav(page, 'Dashboard');
   const dashboard = await page.locator('#spend').innerText();
   await nav(page, 'Ausgaben');
@@ -142,6 +145,8 @@ test('manual recurring confirmation is unique, leaves Dashboard unchanged and su
   });
   await expect(page.locator('#exPaid')).toHaveText(chf(49.9, 2));
   await expect(page.locator('#exRemaining')).toHaveText(chf(0, 2));
+  await expect(page.locator('#exExtra')).toHaveText(chf(12.35, 2));
+  await expect(page.locator('#exTotal')).toHaveText(chf(62.25, 2));
   const paid = (await savedState(page)).expenses.filter(
     (row) => row.type === 'recurring-payment',
   );
@@ -155,19 +160,25 @@ test('manual recurring confirmation is unique, leaves Dashboard unchanged and su
   await nav(page, 'Dashboard');
   await expect(page.locator('#spend')).toHaveText(dashboard);
   await nav(page, 'Ausgaben');
-  await page.locator('[data-ex-edit]').click();
+  const plan = page
+    .getByRole('row')
+    .filter({ hasText: 'Internet' })
+    .filter({ has: page.locator('[data-ex-edit]') });
+  await plan.locator('[data-ex-edit]').click();
   await page.locator('#exAmount').fill('60');
   await page.locator('#expenseForm [type="submit"]').click();
   await expect(page.locator('#exScheduled')).toHaveText(chf(60, 2));
   await expect(page.locator('#exPaid')).toHaveText(chf(49.9, 2));
   page.once('dialog', (dialog) => dialog.accept());
-  await page.locator('[data-ex-del]').click();
+  await plan.locator('[data-ex-del]').click();
   await expect(page.locator('#exScheduled')).toHaveText(chf(0, 2));
   await expect(page.locator('#exPaid')).toHaveText(chf(49.9, 2));
   page.once('dialog', (dialog) => dialog.accept());
   await page.locator('[data-undo-payment]').first().click();
   await expect(page.locator('#exPaid')).toHaveText(chf(0, 2));
-  expect((await savedState(page)).expenses).toEqual([]);
+  expect((await savedState(page)).expenses).toMatchObject([
+    { name: 'Zusätzlich', type: 'regular' },
+  ]);
 });
 
 test('Zurich year boundary and skipped months preserve profile snapshots, real facts and editable history', async ({
@@ -210,7 +221,9 @@ test('Zurich year boundary and skipped months preserve profile snapshots, real f
     chf(42.13, 2),
   );
   await page.locator('#historySnapshot summary').click();
+  await page.locator('#historySnapshotForm [name="gross"]').fill('5100');
   await page.locator('#historySnapshotForm [name="net"]').fill('4000');
+  await page.locator('#historySnapshotForm [name="tax"]').fill('650');
   await page
     .locator('[data-budget-id="food"] [name="line-amount"]')
     .fill('300');
@@ -258,7 +271,12 @@ test('Zurich year boundary and skipped months preserve profile snapshots, real f
     [second, '2027-01'],
     [second, '2027-02'],
   ]);
-  expect(months[0].payroll.net).toBe(400000);
+  expect(months[0].payroll).toMatchObject({
+    gross: 510000,
+    net: 400000,
+    tax: 65000,
+    alv: 5500,
+  });
   expect(months[0].budget.find((row) => row.id === 'food').amount).toBe(30000);
   expect(months[1].budget.find((row) => row.id === 'serafe').amount).toBe(2600);
   expect(months[3].payroll.gross).toBe(97000);
@@ -364,4 +382,81 @@ test('opening a native v2 database upgrades in place and preserves profile data 
   expect(exported.observedMonth).toBe('2026-07');
   expect(exported.months).toEqual([]);
   expect(exported.expenseData.expenses[0].id).toBe('v2-expense');
+});
+
+test('skipped months inherit a frozen plan from each previous month and distinguish zero from unknown', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date('2026-11-15T12:00:00Z'));
+  await page.goto('/');
+  await page.locator('#continue').click();
+  await amount(page, '#gross', 5000);
+  await expect(page.locator('#net')).toHaveText(chf(4455));
+
+  await page.clock.setFixedTime(new Date('2026-12-15T12:00:00Z'));
+  await page.reload();
+  await expect(page.locator('#net')).toHaveText(chf(4455));
+  await amount(page, '#gross', 6000);
+  await expect(page.locator('#net')).toHaveText(chf(5346));
+  await nav(page, 'Budget');
+  await amount(page, '[data-rowamount="food"]', 210);
+  await nav(page, 'Ausgaben');
+  await add(
+    page,
+    'Künftiger Plan',
+    80,
+    '2027-02-01',
+    'sys-communication',
+    'recurring',
+  );
+
+  await page.clock.setFixedTime(new Date('2027-03-15T12:00:00Z'));
+  await page.reload();
+  await expect(page.locator('#gross')).toHaveValue('6000');
+  await amount(page, '#gross', 7000);
+  await expect(page.locator('#net')).toHaveText(chf(6237));
+  await nav(page, 'Historie');
+  await page.locator('#historyMonth').fill('2026-10');
+  await expect(page.locator('[data-month-total="actualExpenses"]')).toHaveText(
+    '—',
+  );
+  await page.locator('#historyMonth').fill('2026-11');
+  await expect(page.locator('[data-month-total="gross"]')).toHaveText(
+    chf(5000, 2),
+  );
+  await expect(page.locator('[data-month-total="actualExpenses"]')).toHaveText(
+    chf(0, 2),
+  );
+  await page.locator('#historyMonth').fill('2027-02');
+  await expect(page.locator('#historyCarried')).toContainText('2027-01');
+  await expect(page.locator('[data-month-total="gross"]')).toHaveText(
+    chf(6000, 2),
+  );
+  await expect(page.locator('[data-month-total="net"]')).toHaveText(
+    chf(5346, 2),
+  );
+  await expect(page.locator('[data-month-total="actualExpenses"]')).toHaveText(
+    chf(0, 2),
+  );
+
+  const { months } = await backup(page);
+  const [nov, dec, jan, feb] = months;
+  expect(months.map((row) => row.carriedFrom)).toEqual([
+    null,
+    null,
+    '2026-12',
+    '2027-01',
+  ]);
+  expect(nov.payroll.gross).toBe(500000);
+  expect(dec.payroll.gross).toBe(600000);
+  expect(dec.budget.find((row) => row.id === 'serafe').amount).toBe(2792);
+  for (const carried of [jan, feb]) {
+    expect(carried.payroll).toEqual(dec.payroll);
+    expect(carried.budget).toEqual(
+      dec.budget.map((row) =>
+        row.id === 'serafe' ? { ...row, amount: 2600 } : row,
+      ),
+    );
+    expect(carried.recurring).toEqual(dec.recurring);
+  }
 });

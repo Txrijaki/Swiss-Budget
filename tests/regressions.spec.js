@@ -45,7 +45,7 @@ test('monthly spending adds actual extras and combines recurring expenses withou
   });
   await createExpense(page, { value: 15.07, count: 2 });
   await createExpense(page, { value: 12.23, type: 'one-time', count: 3 });
-  await expect(page.locator('#exTotal')).toHaveText(chf(57.3, 2));
+  await expect(page.locator('#exTotal')).toHaveText(chf(27.3, 2));
 
   await nav(page, 'Dashboard');
   await expect(page.locator('#spend')).toHaveText(chf(base + 50 + 27.3));
@@ -75,7 +75,8 @@ test('monthly spending adds actual extras and combines recurring expenses withou
 
   await nav(page, 'Ausgaben');
   await page.locator('#exMonth').fill('2026-06');
-  await expect(page.locator('#exCount')).toHaveText('2');
+  await expect(page.locator('#exCount')).toHaveText('1');
+  await expect(page.locator('[data-ex-del]')).toHaveCount(2);
   await expect(page.locator('#exDate')).toHaveValue('2026-07-01');
   page.once('dialog', (dialog) => dialog.accept());
   await page

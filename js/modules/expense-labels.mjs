@@ -118,7 +118,9 @@ export function categoryList(profile, custom, lang) {
 }
 
 Object.assign(WORDS.de, {
-  total: 'Monatseinträge inklusive Planung',
+  total: 'Tatsächliche Ausgaben gesamt',
+  additional: 'Zusätzliche Ausgaben',
+  count: 'Tatsächliche Buchungen',
   nameOrCategory: 'Bezeichnung / Kategorie',
   name: 'Bezeichnung (optional)',
   search: 'Bezeichnung oder Notiz suchen',
@@ -139,7 +141,7 @@ Object.assign(WORDS.de, {
   archived: 'Archiviert',
   categorySaved: 'Kategorie aktualisiert.',
   payments: 'Regelmässige Zahlungen',
-  scheduled: 'Geplant',
+  scheduled: 'Geplante regelmässige Zahlungen',
   paid: 'Bezahlt',
   unpaid: 'Offen',
   remaining: 'Verbleibend',
@@ -151,7 +153,9 @@ Object.assign(WORDS.de, {
   paymentSaved: 'Zahlung aktualisiert.',
 });
 Object.assign(WORDS.ru, {
-  total: 'Записи месяца с учётом планов',
+  total: 'Фактические расходы всего',
+  additional: 'Дополнительные расходы',
+  count: 'Фактические операции',
   nameOrCategory: 'Название / категория',
   name: 'Название (необязательно)',
   search: 'Поиск по названию или заметке',
@@ -172,7 +176,7 @@ Object.assign(WORDS.ru, {
   archived: 'В архиве',
   categorySaved: 'Категория обновлена.',
   payments: 'Регулярные платежи',
-  scheduled: 'Запланировано',
+  scheduled: 'Плановые регулярные платежи',
   paid: 'Оплачено',
   unpaid: 'Не оплачено',
   remaining: 'Осталось',

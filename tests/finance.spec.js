@@ -87,3 +87,26 @@ test('rappen totals keep plan, recurring and extras separate and preserve Serafe
   expect(serafe(2026)).toBe(2792);
   expect(serafe(2027)).toBe(2600);
 });
+
+test('carrying Serafe distinguishes standard, custom, manual and legacy snapshot amounts', async () => {
+  const { carrySnapshot, snapshot } = await import('../js/modules/months.mjs');
+  const { newState } = await import('../js/modules/state.mjs');
+  const profile = newState().profiles[0];
+  const amount = (entry) =>
+    entry.budget.find((row) => row.id === 'serafe').amount;
+  const december = snapshot(profile, '2026-12', [], []);
+  expect(amount(december)).toBe(2792);
+  expect(amount(carrySnapshot(december, '2027-01'))).toBe(2600);
+  const manual = snapshot(
+    { ...profile, amounts: { ...profile.amounts, serafe: 27.92 } },
+    '2026-12',
+    [],
+    [],
+  );
+  expect(amount(carrySnapshot(manual, '2027-01'))).toBe(2792);
+  const custom = snapshot({ ...profile, serafeAnnual: 360 }, '2026-12', [], []);
+  expect(amount(carrySnapshot(custom, '2027-01'))).toBe(3000);
+  const legacy = { ...december };
+  delete legacy.standardSerafe;
+  expect(amount(carrySnapshot(legacy, '2027-01'))).toBe(2792);
+});

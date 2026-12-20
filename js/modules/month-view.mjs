@@ -20,7 +20,10 @@ const WORDS = {
     other: 'Weitere Abzüge',
     deductions: 'Abzüge gesamt',
     planned: 'Budget gesamt',
-    actualExpenses: 'Tatsächliche Ausgaben',
+    actualExpenses: 'Tatsächliche Ausgaben gesamt',
+    plannedRecurring: 'Geplante regelmässige Zahlungen',
+    confirmedRecurring: 'Bestätigte regelmässige Zahlungen',
+    additionalExpenses: 'Zusätzliche Ausgaben',
     plannedSavings: 'Geplante Ersparnisse',
     actualSavings: 'Tatsächliche Ersparnisse',
     budget: 'Budget nach Position',
@@ -48,7 +51,10 @@ const WORDS = {
     other: 'Другие удержания',
     deductions: 'Всего удержаний',
     planned: 'Бюджет всего',
-    actualExpenses: 'Фактические расходы',
+    actualExpenses: 'Фактические расходы всего',
+    plannedRecurring: 'Плановые регулярные платежи',
+    confirmedRecurring: 'Подтверждённые регулярные платежи',
+    additionalExpenses: 'Дополнительные расходы',
     plannedSavings: 'Плановые накопления',
     actualSavings: 'Фактические накопления',
     budget: 'Статьи бюджета',
@@ -110,7 +116,7 @@ export function createMonthView(root, api) {
       ${!base || base.budget === null ? `<p class="hint">${t('unknown')}</p>` : ''}
       ${line('gross', payroll.gross)}${line('net', payroll.net)}
       ${line('deductions', deductions.every(Number.isSafeInteger) ? deductions.reduce((a, b) => a + b, 0) : null)}
-      ${['planned', 'actualExpenses', 'plannedSavings', 'actualSavings'].map((key) => line(key, data[key])).join('')}
+      ${['planned', 'plannedRecurring', 'confirmedRecurring', 'additionalExpenses', 'actualExpenses', 'plannedSavings', 'actualSavings'].map((key) => line(key, data[key])).join('')}
       <details><summary>${t('edit')}</summary>
         <form id="historySnapshotForm">
           <div class="grid three">${payrollKeys.map((key) => field(key, t(key), payroll[key] == null ? null : payroll[key] / 100)).join('')}</div>
@@ -194,6 +200,11 @@ export function createMonthView(root, api) {
       profileId: profile.id,
       month,
       carriedFrom: data.base?.carriedFrom ?? null,
+      standardSerafe: Boolean(
+        data.base?.standardSerafe &&
+        budget.find((row) => row.id === 'serafe')?.amount ===
+          data.base.budget.find((row) => row.id === 'serafe')?.amount,
+      ),
       payroll: Object.fromEntries(
         payrollKeys.map((key) => [
           key,

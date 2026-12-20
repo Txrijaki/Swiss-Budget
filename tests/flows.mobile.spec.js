@@ -330,12 +330,21 @@ test('Module 1 filters, archive and recurring confirmation are usable offline on
   await page.locator('#exType').selectOption('recurring');
   await page.locator('#expenseForm [type=submit]').tap();
   await expect(page.locator('#exScheduled')).toHaveText(chf(17.9, 2));
+  await expect(page.locator('#exTotal')).toHaveText(chf(0, 2));
+  await tapNav(page, 'Dashboard');
+  await expect(page.locator('#spend')).not.toHaveText('—');
+  const before = await page.locator('#spend').innerText();
 
   await context.setOffline(true);
   await page.reload();
   await tapNav(page, 'Ausgaben');
   await page.locator('[data-confirm-payment]').tap();
   await expect(page.locator('#exPaid')).toHaveText(chf(17.9, 2));
+  await expect(page.locator('#exExtra')).toHaveText(chf(0, 2));
+  await expect(page.locator('#exTotal')).toHaveText(chf(17.9, 2));
+  await tapNav(page, 'Dashboard');
+  await expect(page.locator('#spend')).toHaveText(before);
+  await tapNav(page, 'Ausgaben');
   await page.locator('#exSearch').fill('Mobil');
   await page.locator('#exFilterType').selectOption('recurring-payment');
   await expect(page.locator('#exFilteredCount')).toHaveText('1');
@@ -353,7 +362,20 @@ test('Module 1 filters, archive and recurring confirmation are usable offline on
   await page.clock.setFixedTime(new Date('2026-07-31T22:15:00Z'));
   await page.reload();
   await tapNav(page, 'Historie');
+  await page.locator('#historyMonth').fill('2026-06');
+  await expect(page.locator('[data-month-total="actualExpenses"]')).toHaveText(
+    '—',
+  );
   await page.locator('#historyMonth').fill('2026-07');
+  await expect(
+    page.locator('[data-month-total="plannedRecurring"]'),
+  ).toHaveText(chf(17.9, 2));
+  await expect(
+    page.locator('[data-month-total="confirmedRecurring"]'),
+  ).toHaveText(chf(17.9, 2));
+  await expect(
+    page.locator('[data-month-total="additionalExpenses"]'),
+  ).toHaveText(chf(0, 2));
   await expect(page.locator('[data-month-total="actualExpenses"]')).toHaveText(
     chf(17.9, 2),
   );
