@@ -5,12 +5,53 @@ const FIXED_TIME = new Date('2026-06-30T22:15:00Z');
 async function start(page) {
   await page.clock.setFixedTime(FIXED_TIME);
   await page.goto('/');
-  await page.locator('#continue').click();
+  await finishSetup(page);
   await expect(page.locator('#recommendation b').first()).toContainText('CHF');
 }
 
-const nav = (page, name) =>
-  page.locator('#nav').getByRole('button', { name, exact: true }).click();
+async function finishSetup(page) {
+  await page.locator('#setupNext').click();
+  await page.locator('#setupNext').click();
+  await page.locator('#continue').click();
+  await expect(page.locator('#view-dashboard')).toBeVisible();
+}
+
+async function nav(page, name) {
+  const desktop = page.locator('#nav');
+  const root = await desktop.isVisible() ? desktop : page.locator('#mobileNav');
+  const button = root.getByRole('button', { name, exact: true });
+  if (!(await button.isVisible()) && await page.locator('#mobileNav').isVisible())
+    await page.locator('#mobileMore summary').click();
+  await button.click();
+}
+
+async function reveal(page, selector) {
+  const details = page.locator(selector);
+  if (!(await details.evaluate((element) => element.open)))
+    await details.locator(':scope > summary').click();
+}
+
+async function income(page) {
+  const lang = await page.locator('html').getAttribute('lang');
+  await nav(page, lang === 'ru' ? 'Настройки' : 'Einstellungen');
+  await reveal(page, '#incomeSettings');
+}
+
+async function homeMode(page, mode) {
+  await reveal(page, '#homeModes');
+  await page.locator(`#dashSegments [data-mode="${mode}"]`).click();
+}
+
+async function payment(page, selector, undo = false) {
+  if (await page.locator('#view-dashboard').isVisible())
+    await page.locator('#openBudgetPayments').click();
+  const button = page.locator(selector);
+  if (undo) page.once('dialog', (dialog) => dialog.accept());
+  await button.click();
+  await expect(button).toHaveCount(0);
+  const lang = await page.locator('html').getAttribute('lang');
+  await nav(page, lang === 'ru' ? 'Главная' : 'Home');
+}
 
 const chf = (amount, digits = 0, locale = 'de-CH') =>
   new Intl.NumberFormat(locale, {
@@ -21,8 +62,14 @@ const chf = (amount, digits = 0, locale = 'de-CH') =>
   }).format(amount);
 
 async function amount(page, selector, value) {
+  const fromHome = selector === '#gross' && await page.locator('#view-dashboard').isVisible();
+  if (fromHome) await income(page);
   await page.locator(selector).fill(String(value));
   await page.locator(selector).blur();
+  if (fromHome) {
+    const lang = await page.locator('html').getAttribute('lang');
+    await nav(page, lang === 'ru' ? 'Главная' : 'Home');
+  }
 }
 
 async function createExpense(
@@ -80,6 +127,7 @@ async function savedState(page) {
 }
 
 module.exports = {
+  finishSetup, reveal, income, homeMode, payment,
   FIXED_TIME,
   start,
   nav,

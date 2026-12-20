@@ -1,3 +1,4 @@
+const { homeMode, reveal, payment } = require('./helpers');
 const { test, expect } = require('@playwright/test');
 const { start, chf, savedState } = require('./helpers');
 
@@ -10,11 +11,12 @@ test('offline touch controls, chart, profile layout and payment undo at 320px', 
   await page.setViewportSize({ width: 320, height: 568 });
   await context.setOffline(true);
   await page.reload();
-  await page.locator('[data-pay="budget:rent"]').tap();
+  await payment(page, '[data-budget-pay="budget:rent"]');
   await expect(page.locator('#spend')).toHaveText(chf(420));
-  await page.locator('#dashMode').selectOption('total');
+  await homeMode(page, 'total');
   await expect(page.locator('.dash-ring circle').first()).toBeVisible();
-  await page.locator('#dashSettings summary').tap();
+  await reveal(page, '#homeModes');
+  await reveal(page, '#dashSettings');
   await page.locator('[data-toggle=compare]').tap();
   await page.locator('[data-key=metrics][data-move="-1"]').tap();
   await expect
@@ -32,16 +34,16 @@ test('offline touch controls, chart, profile layout and payment undo at 320px', 
   );
   await page.locator('#language').tap();
   await expect(page.locator('#dashExplain')).toContainText('Расчётный');
-  await expect(page.locator('[data-revoke]')).toBeVisible();
+  await expect(page.locator('#view-dashboard [data-budget-revoke]')).toHaveCount(0);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth - innerWidth,
     ),
   ).toBeLessThanOrEqual(1);
-  page.once('dialog', (d) => d.accept());
-  await page.locator('[data-revoke]').tap();
+  await payment(page, '[data-budget-revoke]', true);
   await expect(page.locator('.dash-ring')).toHaveCount(0);
-  await expect(page.locator('[data-pay="budget:rent"]')).toBeVisible();
+  await page.locator('#openBudgetPayments').tap();
+  await expect(page.locator('[data-budget-pay="budget:rent"]')).toBeVisible();
   expect(await page.pageErrors()).toEqual([]);
 });
 
@@ -49,7 +51,7 @@ test('tapping the painted SVG segment opens the correct journal category', async
   page,
 }) => {
   await start(page);
-  await page.locator('[data-pay="budget:rent"]').tap();
+  await payment(page, '[data-budget-pay="budget:rent"]');
   await expect(page.locator('#spend')).toHaveText(chf(420));
   const ring = page.locator('.dash-ring svg');
   await ring.scrollIntoViewIfNeeded();

@@ -1,3 +1,4 @@
+const { finishSetup, homeMode } = require('./helpers');
 const { test, expect } = require('@playwright/test');
 const { readFile } = require('node:fs/promises');
 const { start, nav, chf, amount, savedState } = require('./helpers');
@@ -136,8 +137,8 @@ test('manual recurring confirmation is unique, leaves Gesamt unchanged and survi
   await add(page, 'Zusätzlich', 12.35, '2026-07-01', 'sys-other');
   await expect(page.locator('#exExtra')).toHaveText(chf(12.35, 2));
   await expect(page.locator('#exTotal')).toHaveText(chf(12.35, 2));
-  await nav(page, 'Dashboard');
-  await page.locator('#dashMode').selectOption('total');
+  await nav(page, 'Home');
+  await homeMode(page, 'total');
   await expect(page.locator('#spend')).not.toHaveText('—');
   const dashboard = await page.locator('#spend').innerText();
   await nav(page, 'Ausgaben');
@@ -159,10 +160,10 @@ test('manual recurring confirmation is unique, leaves Gesamt unchanged and survi
     paymentMonth: '2026-07',
     date: '2026-07-01',
   });
-  await nav(page, 'Dashboard');
-  await page.locator('#dashMode').selectOption('actual');
+  await nav(page, 'Home');
+  await homeMode(page, 'actual');
   await expect(page.locator('#spend')).toHaveText(chf(62.25));
-  await page.locator('#dashMode').selectOption('total');
+  await homeMode(page, 'total');
   await expect(page.locator('#spend')).toHaveText(dashboard);
   await nav(page, 'Ausgaben');
   const plan = page
@@ -204,8 +205,9 @@ test('Zurich year boundary and skipped months preserve profile snapshots, real f
   await page.locator('#saveHistory').click();
   await nav(page, 'Einstellungen');
   await page.locator('#newProfile').click();
+  await finishSetup(page);
   const second = await page.locator('#profileSelect').inputValue();
-  await page.locator('#profileSelect').selectOption('default');
+  await page.locator('#topProfile').selectOption('default');
 
   await page.clock.setFixedTime(new Date('2026-12-31T23:01:00Z'));
   await page.reload();
@@ -394,7 +396,7 @@ test('skipped months inherit a frozen plan from each previous month and distingu
 }) => {
   await page.clock.setFixedTime(new Date('2026-11-15T12:00:00Z'));
   await page.goto('/');
-  await page.locator('#continue').click();
+  await finishSetup(page);
   await amount(page, '#gross', 5000);
   await expect(page.locator('#net')).toHaveText(chf(4455));
 
