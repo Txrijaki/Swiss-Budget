@@ -436,6 +436,11 @@ export function decodeBackup(backup) {
         entry.month < observedMonth &&
         (entry.carriedFrom === null ||
           (validMonth(entry.carriedFrom) && entry.carriedFrom < entry.month)) &&
+        (entry.standardSerafe === undefined ||
+          (typeof entry.standardSerafe === 'boolean' &&
+            (!entry.standardSerafe ||
+              (Array.isArray(entry.budget) &&
+                entry.budget.some((row) => row?.id === 'serafe'))))) &&
         isObject(entry.payroll) &&
         payrollKeys.every(
           (key) =>

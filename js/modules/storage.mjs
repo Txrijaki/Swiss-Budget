@@ -1,5 +1,6 @@
 import { cents, validDate } from './finance.mjs';
 import {
+  carrySnapshot,
   expenseTotals,
   monthTotals,
   nextMonth,
@@ -168,7 +169,7 @@ function advanceMonth(record, table, receive, now, after) {
             continue;
           }
           prior = prior
-            ? { ...prior, month, carriedFrom: prior.month }
+            ? carrySnapshot(prior, month)
             : snapshot(profile, month, recurring, categories);
           table(MONTHS).add(prior);
         }

@@ -1,4 +1,9 @@
-import { budgetRows, calculatePayroll, cents } from './finance.mjs';
+import {
+  budgetRows,
+  calculatePayroll,
+  cents,
+  monthlySerafe,
+} from './finance.mjs';
 
 const zurich = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Europe/Zurich',
@@ -58,7 +63,23 @@ export function snapshot(profile, month, recurring, categories) {
     recurring,
     categories: [...savedNames.values()],
     carriedFrom: null,
+    standardSerafe:
+      profile.serafeAnnual === 335 && !Object.hasOwn(profile.amounts, 'serafe'),
   };
+}
+
+export function carrySnapshot(prior, month) {
+  const budget = prior.standardSerafe
+    ? prior.budget.map((row) =>
+        row.id === 'serafe'
+          ? {
+              ...row,
+              amount: cents(monthlySerafe(335, Number(month.slice(0, 4)))),
+            }
+          : row,
+      )
+    : prior.budget;
+  return { ...prior, budget, month, carriedFrom: prior.month };
 }
 
 // Expense totals are in rappen. A persisted operation also establishes known facts.

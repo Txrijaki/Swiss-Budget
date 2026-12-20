@@ -136,13 +136,15 @@ export function calculatePayroll(profile) {
   };
 }
 
+export function monthlySerafe(annual, year) {
+  return (year >= 2027 && annual === 335 ? 312 : annual) / 12;
+}
+
 export function budgetRows(profile, year) {
-  const annual =
-    year >= 2027 && profile.serafeAnnual === 335 ? 312 : profile.serafeAnnual;
   const amounts = {
     rent: profile.rent,
     health: profile.health,
-    serafe: annual / 12,
+    serafe: monthlySerafe(profile.serafeAnnual, year),
   };
   return [...BASE, ...profile.custom].map((row) => {
     const base = amounts[row.id] ?? row.base;

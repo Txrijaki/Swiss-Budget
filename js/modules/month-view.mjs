@@ -200,6 +200,11 @@ export function createMonthView(root, api) {
       profileId: profile.id,
       month,
       carriedFrom: data.base?.carriedFrom ?? null,
+      standardSerafe: Boolean(
+        data.base?.standardSerafe &&
+        budget.find((row) => row.id === 'serafe')?.amount ===
+          data.base.budget.find((row) => row.id === 'serafe')?.amount,
+      ),
       payroll: Object.fromEntries(
         payrollKeys.map((key) => [
           key,

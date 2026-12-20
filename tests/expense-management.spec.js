@@ -452,7 +452,11 @@ test('skipped months inherit a frozen plan from each previous month and distingu
   expect(dec.budget.find((row) => row.id === 'serafe').amount).toBe(2792);
   for (const carried of [jan, feb]) {
     expect(carried.payroll).toEqual(dec.payroll);
-    expect(carried.budget).toEqual(dec.budget);
+    expect(carried.budget).toEqual(
+      dec.budget.map((row) =>
+        row.id === 'serafe' ? { ...row, amount: 2600 } : row,
+      ),
+    );
     expect(carried.recurring).toEqual(dec.recurring);
   }
 });
