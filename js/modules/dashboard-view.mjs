@@ -322,7 +322,7 @@ export function createDashboard({ cash, tr, refresh, persist, pay, open }) {
           month,
           category,
           operation,
-          actual: $('dashMode').value === 'actual',
+          mode: $('dashMode').value,
           name: names.get(category) ?? category,
         });
       if (revoke ? !confirm(w.confirmUndo) : !$('dashDate').reportValidity())

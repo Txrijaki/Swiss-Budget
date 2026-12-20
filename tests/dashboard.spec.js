@@ -239,3 +239,85 @@ test('recurring and manual rows in one category are individually payable and rev
   await expect(page.locator('[data-pay="budget:food"]')).toBeVisible();
   await expect(page.locator('#spend')).toHaveText(chf(18.04));
 });
+
+test('unsnapshotted months show recorded facts without inventing salary or plan', async ({
+  page,
+}) => {
+  await start(page);
+  await nav(page, 'Ausgaben');
+  await createExpense(page, { value: 23.45, date: '2026-06-12', count: 1 });
+  await nav(page, 'Dashboard');
+  await page.locator('#dashMonth').fill('2026-06');
+  await expect(page.locator('#spend')).toHaveText(chf(23.45));
+  await expect(page.locator('#net')).toHaveText('—');
+  await expect(page.locator('#left')).toHaveText('—');
+  await expect(page.locator('#dashBudget')).toHaveText('—');
+  await expect(page.locator('.dash-ring button')).toContainText('100.0%');
+  for (const mode of ['budget', 'total']) {
+    await page.locator('#dashMode').selectOption(mode);
+    await expect(page.locator('[data-block=structure]')).toContainText('—');
+    await expect(page.locator('#spend')).toHaveText('—');
+    await expect(page.locator('.dash-ring')).toHaveCount(0);
+  }
+  await page.locator('#dashMode').selectOption('actual');
+  await page.locator('#dashMonth').fill('2026-05');
+  await expect(page.locator('[data-block=structure]')).toContainText('—');
+  await expect(page.locator('.dash-ring')).toHaveCount(0);
+  await page.locator('#dashMonth').fill('2026-07');
+  await expect(page.locator('#spend')).toHaveText(chf(0));
+  await expect(page.locator('[data-block=structure]')).toContainText(
+    'Keine Ausgaben',
+  );
+  await expect(page.locator('#dashBlocks')).not.toContainText(/NaN|Infinity/);
+});
+
+test('last open plan can be paid and revoked without a date field', async ({
+  page,
+}) => {
+  await start(page);
+  while (await page.locator('[data-pay]').count()) {
+    const count = await page.locator('[data-revoke]').count();
+    await page.locator('[data-pay]').first().click();
+    await expect(page.locator('[data-revoke]')).toHaveCount(count + 1);
+  }
+  await expect(page.locator('#dashDate')).toHaveCount(0);
+  await expect(page.locator('#spend')).toHaveText(chf(1270.92));
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.locator('[data-revoke]').first().click();
+  await expect(page.locator('#dashDate')).toBeVisible();
+  await expect(page.locator('#spend')).toHaveText(chf(850.92));
+});
+
+test('category drill-down selects the source types for each mode', async ({
+  page,
+}) => {
+  await start(page);
+  await nav(page, 'Ausgaben');
+  await createExpense(page, { value: 10, type: 'recurring', count: 1 });
+  await createExpense(page, { value: 20, count: 2 });
+  await nav(page, 'Dashboard');
+  await page.locator('[data-pay="budget:food"]').click();
+  await expect(page.locator('#spend')).toHaveText(chf(270));
+  for (const [mode, spending, category, visible] of [
+    ['actual', 270, 270, 2],
+    ['budget', 1280.92, 260, 1],
+    ['total', 1300.92, 280, 2],
+  ]) {
+    await page.locator('#dashMode').selectOption(mode);
+    await expect(page.locator('#spend')).toHaveText(chf(spending));
+    const label = page.locator('.dash-ring button[data-category="sys-food"]');
+    await expect(label).toContainText(chf(category));
+    await label.click();
+    await expect(page.locator('#exFilter')).toHaveValue('sys-food');
+    await expect(page.locator('#exFilterType')).toHaveValue(
+      mode === 'budget' ? 'recurring' : mode,
+    );
+    await expect(page.locator('#exFilteredCount')).toHaveText(String(visible));
+    await expect(page.locator('#exFilteredTotal')).toHaveText(
+      chf({ actual: 270, budget: 0, total: 20 }[mode], 2),
+    );
+    if (mode !== 'actual')
+      await expect(page.locator('#exFilteredPlan')).toHaveText(chf(10, 2));
+    await nav(page, 'Dashboard');
+  }
+});

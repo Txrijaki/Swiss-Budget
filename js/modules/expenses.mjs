@@ -32,6 +32,12 @@ function options(categories, selected) {
     .join('');
 }
 
+function matchesType(row, filter) {
+  if (filter === 'actual') return row.type !== 'recurring';
+  if (filter === 'total') return row.type !== 'recurring-payment';
+  return !filter || row.type === filter;
+}
+
 export function createExpenses(root, api) {
   const byId = (id) => root.querySelector('#' + id);
   let profile,
@@ -72,9 +78,7 @@ export function createExpenses(root, api) {
         (row) =>
           (!focus?.operation || focus.operation === row.id) &&
           (filters.exFilter === 'all' || row.categoryId === filters.exFilter) &&
-          (filters.exFilterType === 'actual'
-            ? row.type !== 'recurring'
-            : !filters.exFilterType || row.type === filters.exFilterType) &&
+          matchesType(row, filters.exFilterType) &&
           (filters.exMin === '' || cents(row.amount) >= cents(filters.exMin)) &&
           (filters.exMax === '' || cents(row.amount) <= cents(filters.exMax)) &&
           (!query ||
@@ -305,7 +309,7 @@ export function createExpenses(root, api) {
           <div class="field"><label for="exMax">${t('max')}</label>
             <input id="exMax" type="number" min="0" step=".01" inputmode="decimal" value="${esc(filters.exMax)}"></div>
           <div class="field"><label for="exFilterType">${t('type')}</label><select id="exFilterType">
-            ${options(new Map([['', t('allTypes')], ['actual', t('count')], ...Object.entries(TYPES).map(([id, key]) => [id, t(key)]), ['recurring-payment', t('paid')]]), filters.exFilterType)}
+            ${options(new Map([['', t('allTypes')], ['actual', t('count')], ['total', t('combinedFilter')], ...Object.entries(TYPES).map(([id, key]) => [id, t(key)]), ['recurring-payment', t('paid')]]), filters.exFilterType)}
           </select></div>
           <div class="field"><label for="exSort">${t('sort')}</label><select id="exSort">
             ${options(new Map(['newest', 'oldest', 'high', 'low'].map((key) => [key, t(key)])), filters.exSort)}
@@ -326,7 +330,13 @@ export function createExpenses(root, api) {
       if (target) {
         month = target.month;
         filters.exFilter = target.category;
-        if (target.actual || target.operation) filters.exFilterType = 'actual';
+        filters.exFilterType = target.operation
+          ? 'actual'
+          : ({
+              actual: 'actual',
+              budget: 'recurring',
+              total: 'total',
+            }[target.mode] ?? '');
       }
       categoryOpen = false;
       resetForm();
