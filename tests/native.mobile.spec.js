@@ -97,6 +97,15 @@ test('horizontal swipe follows touch, cancels short drags and restores page stat
   await touch('touchMove', 180, y);
   await touch('touchEnd');
   await expect(page.locator('#view-dashboard')).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await touch('touchStart', 307, y);
+  await touch('touchMove', 240, y);
+  await touch('touchMove', 100, y);
+  await expect(page.locator('#view-budget')).not.toHaveClass(/swipe-preview/);
+  await touch('touchEnd');
+  await expect(page.locator('#view-budget')).toHaveClass(/active/);
+  await page.goBack();
+  await expect(page.locator('#view-dashboard')).toHaveClass(/active/);
   const actual = await page.locator('#homeActual').boundingBox();
   const verticalY = Math.round(actual.y + actual.height / 2);
   await touch('touchStart', 160, verticalY);

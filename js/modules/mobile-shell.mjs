@@ -26,7 +26,6 @@ export function bindMobileShell(viewport, { current, navigate, enabled, scrollPo
   const curve = `linear(${settleProgress.map((progress) => progress.toFixed(5)).join(', ')})`;
   if (CSS.supports('transition-timing-function', curve)) nav.style.setProperty('--swipe-curve', curve);
   nav.style.setProperty('--swipe-duration', settleDuration + 'ms');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let pointer, transition, frame;
   const section = (id) => document.getElementById('view-' + id);
   function horizontallyScrollable(target) {
@@ -77,7 +76,11 @@ export function bindMobileShell(viewport, { current, navigate, enabled, scrollPo
         document.getSelection()?.type === 'Range') return;
     const index = pageOrder.indexOf(current());
     if (index < 0 || event.clientX < 28 || event.clientX > innerWidth - 28) return;
-    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, start: event.timeStamp, index, width: viewport.clientWidth };
+    pointer = {
+      id: event.pointerId, x: event.clientX, y: event.clientY, start: event.timeStamp, index,
+      width: viewport.clientWidth,
+      reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    };
   });
 
   viewport.addEventListener('pointermove', (event) => {
@@ -93,7 +96,7 @@ export function bindMobileShell(viewport, { current, navigate, enabled, scrollPo
       if (!next) return cancel();
       Object.assign(gesture, { direction, next, front: section(pageOrder[gesture.index]), back: section(next) });
       viewport.setPointerCapture(event.pointerId);
-      if (!reduced.matches) {
+      if (!gesture.reducedMotion) {
         viewport.classList.add('swiping');
         gesture.front.classList.add('swipe-moving');
         gesture.back.classList.add('swipe-preview', 'swipe-moving');
@@ -103,7 +106,7 @@ export function bindMobileShell(viewport, { current, navigate, enabled, scrollPo
       }
     }
     gesture.distance = -gesture.direction * Math.min(gesture.width, Math.max(0, -gesture.direction * dx));
-    if (!reduced.matches && !frame) frame = requestAnimationFrame(() => {
+    if (!gesture.reducedMotion && !frame) frame = requestAnimationFrame(() => {
       frame = undefined;
       if (pointer === gesture) apply(gesture, gesture.distance);
     });
@@ -117,7 +120,7 @@ export function bindMobileShell(viewport, { current, navigate, enabled, scrollPo
     const distance = Math.abs(gesture.distance);
     const speed = distance / Math.max(1, event.timeStamp - gesture.start);
     const commit = distance > gesture.width * .30 || (distance > 42 && speed > .48);
-    if (reduced.matches || !gesture.front.animate) {
+    if (gesture.reducedMotion || !gesture.front.animate) {
       clear(gesture);
       if (commit) navigate(gesture.next);
       return;
