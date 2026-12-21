@@ -63,6 +63,7 @@ const chf = (amount, digits = 0, locale = 'de-CH') =>
   }).format(amount);
 
 async function amount(page, selector, value) {
+  if (selector === '#gross') await page.locator('#view-dashboard.active, #view-settings.active').waitFor();
   const fromHome = selector === '#gross' && await page.locator('#view-dashboard').isVisible();
   if (fromHome) await income(page);
   await page.locator(selector).fill(String(value));
