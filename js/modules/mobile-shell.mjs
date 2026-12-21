@@ -1,0 +1,145 @@
+const pageOrder = ['dashboard', 'budget', 'expenses', 'more'];
+const excluded = [
+  'input', 'select', 'textarea', 'button', 'a', 'summary', 'label', 'dialog',
+  '[contenteditable]', '[draggable]', '[data-order-item]', '[data-no-swipe]',
+  'svg', '.dash-ring', '.savings-plot', '.expense-scroll', '.history-chart',
+].join(',');
+
+export const mobileLayout = matchMedia('(max-width: 1023px)');
+
+export function feedback() {
+  // WebKit does not implement Vibration. A native adapter can replace this.
+  navigator.vibrate?.(12);
+}
+
+export function bindMobileShell(viewport, { current, navigate, enabled, scrollPosition }) {
+  const nav = document.getElementById('mobileNav');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let pointer, transition, frame;
+  const section = (id) => document.getElementById('view-' + id);
+
+  function clear(gesture) {
+    for (const view of [gesture?.front, gesture?.back]) {
+      if (!view) continue;
+      view.style.removeProperty('--swipe-x');
+      view.classList.remove('swipe-moving', 'swipe-preview');
+      if (view === gesture.back) {
+        view.inert = false;
+        view.removeAttribute('aria-hidden');
+      }
+    }
+    nav.style.removeProperty('--gesture-tab');
+    viewport.classList.remove('swiping');
+  }
+
+  function cancel() {
+    if (frame) cancelAnimationFrame(frame);
+    frame = undefined;
+    pointer && clear(pointer);
+    pointer = undefined;
+    if (transition) {
+      const { animation, gesture } = transition;
+      transition = undefined;
+      for (const item of animation) item.cancel();
+      clear(gesture);
+    }
+  }
+
+  const apply = (gesture, distance) => {
+    gesture.front.style.setProperty('--swipe-x', distance + 'px');
+    gesture.back.style.setProperty('--swipe-x', distance + gesture.direction * gesture.width + 'px');
+    nav.style.setProperty('--gesture-tab', gesture.index - distance / gesture.width);
+  };
+
+  viewport.addEventListener('pointerdown', (event) => {
+    if (!mobileLayout.matches || !enabled() || transition || !event.isPrimary ||
+        event.pointerType !== 'touch' || event.target.closest(excluded) ||
+        document.querySelector('dialog[open]') || document.activeElement?.matches('input, textarea, select, [contenteditable]') ||
+        document.getSelection()?.type === 'Range') return;
+    const index = pageOrder.indexOf(current());
+    if (index < 0 || event.clientX < 28 || event.clientX > innerWidth - 28) return;
+    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, start: event.timeStamp, index, width: viewport.clientWidth };
+  });
+
+  viewport.addEventListener('pointermove', (event) => {
+    const gesture = pointer;
+    if (!gesture || gesture.id !== event.pointerId) return;
+    const dx = event.clientX - gesture.x;
+    const dy = event.clientY - gesture.y;
+    if (!gesture.direction) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) return cancel();
+      if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
+      const direction = dx < 0 ? 1 : -1;
+      const next = pageOrder[gesture.index + direction];
+      if (!next) return cancel();
+      Object.assign(gesture, { direction, next, front: section(pageOrder[gesture.index]), back: section(next) });
+      viewport.setPointerCapture(event.pointerId);
+      if (!reduced.matches) {
+        viewport.classList.add('swiping');
+        gesture.front.classList.add('swipe-moving');
+        gesture.back.classList.add('swipe-preview', 'swipe-moving');
+        gesture.back.scrollTop = scrollPosition(next);
+        gesture.back.inert = true;
+        gesture.back.setAttribute('aria-hidden', 'true');
+      }
+    }
+    gesture.distance = -gesture.direction * Math.min(gesture.width, Math.max(0, -gesture.direction * dx));
+    if (!reduced.matches && !frame) frame = requestAnimationFrame(() => {
+      frame = undefined;
+      if (pointer === gesture) apply(gesture, gesture.distance);
+    });
+  });
+
+  viewport.addEventListener('pointerup', (event) => {
+    const gesture = pointer;
+    if (!gesture || gesture.id !== event.pointerId) return;
+    pointer = undefined;
+    if (!gesture.direction) return;
+    const distance = Math.abs(gesture.distance);
+    const speed = distance / Math.max(1, event.timeStamp - gesture.start);
+    const commit = distance > gesture.width * .30 || (distance > 42 && speed > .48);
+    if (reduced.matches || !gesture.front.animate) {
+      clear(gesture);
+      if (commit) navigate(gesture.next);
+      return;
+    }
+    apply(gesture, gesture.distance);
+    const end = commit ? -gesture.direction * gesture.width : 0;
+    const offset = gesture.direction * gesture.width;
+    const spring = { duration: 230, easing: 'cubic-bezier(.24,.92,.22,1)', fill: 'forwards' };
+    const animate = (element, from, to) => element.animate([
+      { transform: `translate3d(${from}px,0,0)` }, { transform: `translate3d(${to}px,0,0)` },
+    ], spring);
+    const animation = [animate(gesture.front, gesture.distance, end), animate(gesture.back, gesture.distance + offset, end + offset)];
+    nav.style.setProperty('--gesture-tab', gesture.index + (commit ? gesture.direction : 0));
+    viewport.classList.remove('swiping');
+    const active = transition = { animation, gesture };
+    animation[0].finished.then(() => {
+      if (transition !== active) return;
+      cancel();
+      if (commit) navigate(gesture.next);
+    }, () => {});
+  });
+  viewport.addEventListener('pointercancel', cancel);
+  viewport.addEventListener('lostpointercapture', (event) => {
+    // Implicit capture moves from the child to the viewport. Only the
+    // viewport losing capture ends its active gesture.
+    if (event.target === viewport && pointer) cancel();
+  });
+  mobileLayout.addEventListener('change', cancel);
+
+  const syncViewport = () => {
+    const visible = window.visualViewport;
+    if (!visible || !mobileLayout.matches) return;
+    const height = Math.round(visible.height);
+    document.documentElement.style.setProperty('--visible-height', height + 'px');
+    const typing = document.activeElement?.matches('input:not([type=checkbox]), textarea, [contenteditable]');
+    document.documentElement.dataset.keyboard = String(!!typing && innerHeight - height > 110);
+  };
+  window.visualViewport?.addEventListener('resize', syncViewport);
+  window.addEventListener('resize', syncViewport);
+  document.addEventListener('focusin', syncViewport);
+  document.addEventListener('focusout', () => requestAnimationFrame(syncViewport));
+  syncViewport();
+  return { cancel };
+}

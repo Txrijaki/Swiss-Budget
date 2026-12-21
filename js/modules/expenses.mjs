@@ -1,5 +1,5 @@
 import { expenseTotals, zurichDate } from './months.mjs';
-import { categoryList, categorySymbol, WORDS } from './expense-labels.mjs';
+import { categoryList, categorySymbol, paymentDisplayName, WORDS } from './expense-labels.mjs';
 import {
   cents,
   localDate,
@@ -8,6 +8,7 @@ import {
   validMonth,
 } from './finance.mjs';
 import { escapeHtml as esc, money } from './i18n.mjs';
+import { mobileLayout } from './mobile-shell.mjs';
 
 const TYPES = {
   regular: 'regular',
@@ -53,6 +54,7 @@ export function createExpenses(root, api) {
     draft,
     pending = false,
     categoryOpen = false;
+  let paintedProfile, paintedLang, paintedPeriod;
   const t = (key) => WORDS[lang][key];
   const capture = () =>
     Object.fromEntries(fields.map((id) => [id, byId(id)?.value]));
@@ -71,6 +73,14 @@ export function createExpenses(root, api) {
     exSort: 'newest',
   });
 
+  const activeFilters = () => [
+    month !== localDate().slice(0, 7), endMonth, filters.exFilter !== 'all',
+    filters.exMin !== '', filters.exMax !== '', filters.exFilterType,
+    filters.exSort !== 'newest',
+  ].filter(Boolean).length;
+
+  const filterCaption = () => t('filters') + (activeFilters() ? ` · ${activeFilters()}` : '');
+
   function journalResults() {
     const query = filters.exSearch.trim().toLocaleLowerCase(lang);
     const visible = (period.journal ?? period.rows)
@@ -82,7 +92,7 @@ export function createExpenses(root, api) {
           (filters.exMin === '' || cents(row.amount) >= cents(filters.exMin)) &&
           (filters.exMax === '' || cents(row.amount) <= cents(filters.exMax)) &&
           (!query ||
-            [row.name, row.note].some((text) =>
+            [row.name, row.note, paymentDisplayName(row, lang, profile)].some((text) =>
               text?.toLocaleLowerCase(lang).includes(query),
             )),
       )
@@ -102,6 +112,8 @@ export function createExpenses(root, api) {
     const known = period.journalKnown || expenseTotals(source).count !== null;
     const actual = expenseTotals(visible, known).actualExpenses;
     const plans = visible.filter((row) => row.type === 'recurring');
+    const chronological = ['newest', 'oldest'].includes(filters.exSort);
+    const formatDate = new Intl.DateTimeFormat(lang === 'ru' ? 'ru-CH' : 'de-CH', { dateStyle: 'medium', timeZone: 'UTC' });
     return `
         ${focus?.operation ? '<div class="hint">' + t('count') + ' · ' + visible.length + ' · ' + t('clear') + ' ↑</div>' : ''}
         <p id="exFiltered" role="status">${t('filtered')} <b id="exFilteredCount">${visible.length}</b>
@@ -117,10 +129,10 @@ export function createExpenses(root, api) {
             <thead><tr><th>${t('date')}</th><th>${t('nameOrCategory')}</th><th>${t('amount')}</th><th>${t('type')}</th><th></th></tr></thead>
             <tbody>${visible
               .map(
-                (row) => `
-              <tr>
-                <td>${esc(row.date)}</td>
-                <td><span class="category-symbol" aria-hidden="true">${categorySymbol(row.categoryId)}</span><b>${esc(row.name || categories.get(row.categoryId) || t('uncat'))}</b>
+                (row, index) => `
+              <tr ${chronological && visible[index - 1]?.date === row.date ? 'data-repeat-date' : ''}>
+                <td><span class="journal-date-desktop">${esc(row.date)}</span><time class="journal-date-mobile" datetime="${esc(row.date)}">${formatDate.format(new Date(row.date + 'T00:00:00Z'))}</time></td>
+                <td><span class="category-symbol" aria-hidden="true">${categorySymbol(row.categoryId)}</span><b>${esc(paymentDisplayName(row, lang, profile) || categories.get(row.categoryId) || t('uncat'))}</b>
                   ${row.name ? `<div class="hint">${esc(categories.get(row.categoryId) ?? t('uncat'))}</div>` : ''}
                   ${row.note ? `<div class="hint">${esc(row.note)}</div>` : ''}
                 </td>
@@ -142,6 +154,8 @@ export function createExpenses(root, api) {
   }
 
   function paint() {
+    const reopenFilters = byId('exFilterSheet')?.open;
+    const reopenEntry = byId('exComposer')?.closest('dialog')?.open;
     const { rows } = period;
     categoryOpen = byId('exCategories')?.open ?? categoryOpen;
     const edit = (period.journal ?? rows).find((row) => row.id === editing);
@@ -180,7 +194,7 @@ export function createExpenses(root, api) {
         entries.reduce((total, row) => total + cents(row.amount), 0) / 100,
       );
     const paymentName = (row) =>
-      esc(row.name || categories.get(row.categoryId) || t('uncat'));
+      esc(paymentDisplayName(row, lang, profile) || categories.get(row.categoryId) || t('uncat'));
     const totals = expenseTotals(rows, period.known);
     const display = (amount) =>
       amount === null ? '—' : currency(amount / 100);
@@ -190,12 +204,18 @@ export function createExpenses(root, api) {
       <div class="kicker">${t('kicker')}</div>
       <h1 class="h1">${t('title')}</h1>
       <p class="lead">${t('lead')}</p>
-      <div class="grid stats">
+      <div class="expense-period-slot" id="exPeriodSlot">
+        <div class="field" id="exPeriodField">
+          <label for="exMonth">${t('month')}</label>
+          <input id="exMonth" type="month" value="${month}" placeholder="YYYY-MM" maxlength="7">
+        </div>
+      </div>
+      <div class="grid stats expense-stats">
         <div class="card stat"><label>${t('total')}</label><strong id="exTotal">${display(totals.actualExpenses)}</strong><small>${month}</small></div>
         <div class="card stat"><label>${t('additional')}</label><strong id="exExtra">${display(totals.additionalExpenses)}</strong></div>
         <div class="card stat"><label>${t('count')}</label><strong id="exCount">${totals.count ?? '—'}</strong><small>${t('list')}</small></div>
       </div>
-      <div class="card expense-entry">
+      <div class="card expense-entry" id="exComposer">
         <h2>${edit ? t('update') : t('title')}</h2>
         <form id="expenseForm">
           <div class="grid three">
@@ -289,17 +309,17 @@ export function createExpenses(root, api) {
           })
           .join('')}
       </div>
-      <div class="card">
+      <div class="card" id="exJournalCard">
         <h2 id="exJournal">${t('list')}</h2>
-        <div class="grid expense-filters">
-          <div class="field">
-            <label for="exMonth">${t('month')}</label>
-            <input id="exMonth" type="month" value="${month}" placeholder="YYYY-MM" maxlength="7">
-          </div>
-          <div class="field"><label for="exEndMonth">${t('endMonth')}</label>
-            <input id="exEndMonth" type="month" value="${endMonth}" placeholder="YYYY-MM"></div>
+        <div class="expense-search">
           <div class="field"><label for="exSearch">${t('search')}</label>
             <input id="exSearch" type="search" value="${esc(filters.exSearch)}"></div>
+          <button class="btn mobile-only" id="exOpenFilters" type="button" aria-haspopup="dialog">${filterCaption()}</button>
+        </div>
+        <div id="exAdvancedFilters">
+          <div class="grid expense-filters" id="exFilterFields">
+          <div class="field"><label for="exEndMonth">${t('endMonth')}</label>
+            <input id="exEndMonth" type="month" value="${endMonth}" placeholder="YYYY-MM"></div>
           <div class="field">
             <label for="exFilter">${t('filter')}</label>
             <select id="exFilter">${options(new Map([['all', t('all')], ...categories]), filters.exFilter)}</select>
@@ -314,13 +334,39 @@ export function createExpenses(root, api) {
           <div class="field"><label for="exSort">${t('sort')}</label><select id="exSort">
             ${options(new Map(['newest', 'oldest', 'high', 'low'].map((key) => [key, t(key)])), filters.exSort)}
           </select></div>
+          </div>
+          <button class="btn" type="button" id="exClear">${t('clear')}</button>
         </div>
-        <button class="btn" type="button" id="exClear">${t('clear')}</button>
+        <dialog id="exFilterSheet" class="arctic-dialog expense-sheet" aria-labelledby="exFiltersTitle">
+          <h2 id="exFiltersTitle">${t('filters')}</h2>
+          <div id="exSheetFields"></div>
+          <button type="button" class="btn primary" id="exCloseFilters">${t('filtersDone')}</button>
+        </dialog>
         <div id="exResults">${journalResults()}</div>
       </div>`;
+    if (mobileLayout.matches) root.insertBefore(byId('exJournalCard'), byId('exComposer'));
+    if (reopenFilters && mobileLayout.matches) openFilters();
+    else if (reopenEntry) openEntry(document.getElementById('quickExpense'), false);
   }
 
-  async function render(nextProfile, nextLang, target) {
+  function openFilters() {
+    const dialog = byId('exFilterSheet');
+    if (dialog.open) return;
+    const advanced = byId('exAdvancedFilters');
+    const periodField = byId('exPeriodField');
+    const periodSlot = byId('exPeriodSlot');
+    const journal = byId('exJournalCard');
+    byId('exSheetFields').append(advanced);
+    byId('exFilterFields').prepend(periodField);
+    dialog.showModal();
+    dialog.addEventListener('close', () => {
+      periodSlot.append(periodField);
+      journal.insertBefore(advanced, dialog);
+      byId('exOpenFilters')?.focus({ preventScroll: true });
+    }, { once: true });
+  }
+
+  async function render(nextProfile, nextLang, target, force = false) {
     const sameProfile = profile?.id === nextProfile.id;
     if (!sameProfile || target) {
       focus = target;
@@ -349,6 +395,7 @@ export function createExpenses(root, api) {
     try {
       const data = await api.readPeriod(profile.id, month, endMonth);
       if (token !== generation) return;
+      if (!force && !target && paintedProfile === profile && paintedLang === lang && paintedPeriod === data && byId('exResults')) return;
       if (sameProfile && byId('expenseForm')) draft = capture();
       period = data;
       categories = categoryList(profile, data.categories, lang);
@@ -359,6 +406,9 @@ export function createExpenses(root, api) {
           categories.set(row.categoryId, row.name || row.categoryId);
       if (!categories.has(filters.exFilter)) filters.exFilter = 'all';
       paint();
+      paintedProfile = profile;
+      paintedLang = lang;
+      paintedPeriod = data;
       if (target) byId('exJournal').scrollIntoView({ block: 'center' });
     } catch (error) {
       if (token !== generation) return;
@@ -460,11 +510,12 @@ export function createExpenses(root, api) {
         resetForm();
         paint();
       }
-      render(profile, lang);
+      render(profile, lang, undefined, true);
     } else if (Object.hasOwn(filters, target.id)) {
       focus = null;
       filters[target.id] = target.value;
       byId('exResults').innerHTML = journalResults();
+      byId('exOpenFilters').textContent = filterCaption();
     }
   });
 
@@ -528,13 +579,16 @@ export function createExpenses(root, api) {
       filters = defaults();
       endMonth = '';
       month = localDate().slice(0, 7);
-      render(profile, lang).then(() =>
+      render(profile, lang, undefined, true).then(() =>
         byId('exClear')?.focus({ preventScroll: true }),
       );
     }
+    if (button.id === 'exOpenFilters') openFilters();
+    if (button.id === 'exCloseFilters') byId('exFilterSheet').close();
     if (button.id === 'exNewCat' || button.id === 'exCancelCat')
       categoryEditor(button.id === 'exNewCat');
     if (button.id === 'exCancel' || button.dataset.exEdit) {
+      if (button.id === 'exCancel') byId('exComposer')?.closest('dialog')?.close();
       draft = null;
       editing = button.dataset.exEdit ?? null;
       paint();
@@ -587,8 +641,8 @@ export function createExpenses(root, api) {
     }
   });
 
-  function openEntry(trigger) {
-    const entry = root.querySelector('.expense-entry');
+  function openEntry(trigger, focus = true) {
+    const entry = byId('exComposer');
     if (!entry || root.querySelector('dialog[open]')) return;
     const dialog = document.createElement('dialog');
     dialog.className = 'arctic-dialog expense-sheet';
@@ -609,7 +663,7 @@ export function createExpenses(root, api) {
       if (trigger?.isConnected) trigger.focus({ preventScroll: true });
     }, { once: true });
     dialog.showModal();
-    byId('exAmount').focus();
+    if (focus) byId('exAmount').focus();
   }
 
   return {

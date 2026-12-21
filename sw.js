@@ -1,10 +1,11 @@
-const CACHE_NAME = 'sbo-pwa-v17';
+const CACHE_NAME = 'sbo-pwa-v18';
 const APP_SHELL = [
   './',
   './index.html',
   './app.css',
   './arctic.css',
   './premium.css',
+  './mobile.css',
   './js/app.mjs',
   './js/modules/expense-labels.mjs',
   './js/modules/expenses.mjs',
@@ -20,6 +21,7 @@ const APP_SHELL = [
   './js/modules/payroll-tax.mjs',
   './js/modules/payroll-view.mjs',
   './js/modules/arctic-view.mjs',
+  './js/modules/mobile-shell.mjs',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',

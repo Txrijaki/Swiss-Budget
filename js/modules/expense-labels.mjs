@@ -1,3 +1,7 @@
+import { BASE } from './finance.mjs';
+import { budgetName } from './i18n.mjs';
+import { RESERVE_ID } from './payroll.mjs';
+
 export const CATEGORIES = [
   ['housing', 'Wohnen', 'Жильё'],
   ['food', 'Lebensmittel', 'Продукты'],
@@ -27,6 +31,16 @@ const categorySymbols = {
 export function categorySymbol(id) {
   const key = id?.replace(/^sys-/, '');
   return Object.hasOwn(categorySymbols, key) ? categorySymbols[key] : '·';
+}
+
+export function paymentDisplayName(row, lang, profile) {
+  const id = row.scheduleId?.startsWith('budget:') ? row.scheduleId.slice(7) : null;
+  if (!id || Object.hasOwn(profile?.categoryNames ?? {}, id)) return row.name;
+  const standard = BASE.find((item) => item.id === id && item.name === row.name);
+  if (standard) return budgetName(standard, { categoryNames: {} }, lang);
+  if (id === RESERVE_ID && row.name === 'Steuerrücklage')
+    return lang === 'ru' ? 'Налоговый резерв' : row.name;
+  return row.name;
 }
 
 export const WORDS = {
@@ -105,12 +119,16 @@ export const WORDS = {
 };
 
 Object.assign(WORDS.de, {
+  filters: 'Filter',
+  filtersDone: 'Fertig',
   kicker: 'AUSGABEN',
   readError: 'Ausgaben konnten nicht geladen werden.',
   recurringHint:
     'Regelmässige Ausgaben ergänzen ab dem erfassten Monat das Budget.',
 });
 Object.assign(WORDS.ru, {
+  filters: 'Фильтры',
+  filtersDone: 'Готово',
   kicker: 'РАСХОДЫ',
   readError: 'Не удалось загрузить расходы.',
   recurringHint: 'Регулярные расходы дополняют бюджет с указанного месяца.',
