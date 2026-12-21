@@ -121,6 +121,8 @@ export const WORDS = {
 Object.assign(WORDS.de, {
   filters: 'Filter',
   filtersDone: 'Fertig',
+  searchShort: 'Suchen',
+  totalShort: 'Ausgegeben',
   kicker: 'AUSGABEN',
   readError: 'Ausgaben konnten nicht geladen werden.',
   recurringHint:
@@ -129,6 +131,8 @@ Object.assign(WORDS.de, {
 Object.assign(WORDS.ru, {
   filters: 'Фильтры',
   filtersDone: 'Готово',
+  searchShort: 'Поиск',
+  totalShort: 'Потрачено',
   kicker: 'РАСХОДЫ',
   readError: 'Не удалось загрузить расходы.',
   recurringHint: 'Регулярные расходы дополняют бюджет с указанного месяца.',

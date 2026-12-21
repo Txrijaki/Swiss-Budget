@@ -151,7 +151,7 @@
   #mobileDock .mobile > button {
     min-width: 0;
     padding: 1px 2px;
-    font-size: clamp(.58rem, 2.3vw, .75rem);
+    font-size: clamp(.65rem, 2.8vw, .75rem);
     border-radius: 12px;
     background: transparent;
     line-height: 1.12;
@@ -256,6 +256,14 @@
   #exFilterSheet #exAdvancedFilters { display: block; }
   #exCloseFilters { margin-top: 10px; }
   #exOpenFilters { min-width: 44px; font-size: .85rem; }
+  .expense-search label[for="exSearch"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  #exResults #exFiltered[data-filtered="false"] { display: none; }
   #exResults #exFiltered { font-size: .74rem; color: var(--muted); }
   #exResults .expense-scroll { overflow: visible; }
   #exResults .expense-table, #exResults .expense-table tbody { display: block; min-width: 0; width: 100%; }

@@ -116,7 +116,7 @@ export function createExpenses(root, api) {
     const formatDate = new Intl.DateTimeFormat(lang === 'ru' ? 'ru-CH' : 'de-CH', { dateStyle: 'medium', timeZone: 'UTC' });
     return `
         ${focus?.operation ? '<div class="hint">' + t('count') + ' · ' + visible.length + ' · ' + t('clear') + ' ↑</div>' : ''}
-        <p id="exFiltered" role="status">${t('filtered')} <b id="exFilteredCount">${visible.length}</b>
+        <p id="exFiltered" role="status" data-filtered="${!!(focus || query || activeFilters())}">${t('filtered')} <b id="exFilteredCount">${visible.length}</b>
           · ${t('total')} <b id="exFilteredTotal">${actual === null ? '—' : currency(actual / 100)}</b>${
             plans.length
               ? ` · ${t('scheduled')} <b id="exFilteredPlan">${currency(plans.reduce((sum, row) => sum + cents(row.amount), 0) / 100)}</b>`
@@ -211,7 +211,7 @@ export function createExpenses(root, api) {
         </div>
       </div>
       <div class="grid stats expense-stats">
-        <div class="card stat"><label>${t('total')}</label><strong id="exTotal">${display(totals.actualExpenses)}</strong><small>${month}</small></div>
+        <div class="card stat"><label>${t('totalShort')}</label><strong id="exTotal">${display(totals.actualExpenses)}</strong><small>${month}</small></div>
         <div class="card stat"><label>${t('additional')}</label><strong id="exExtra">${display(totals.additionalExpenses)}</strong></div>
         <div class="card stat"><label>${t('count')}</label><strong id="exCount">${totals.count ?? '—'}</strong><small>${t('list')}</small></div>
       </div>
@@ -313,7 +313,7 @@ export function createExpenses(root, api) {
         <h2 id="exJournal">${t('list')}</h2>
         <div class="expense-search">
           <div class="field"><label for="exSearch">${t('search')}</label>
-            <input id="exSearch" type="search" value="${esc(filters.exSearch)}"></div>
+            <input id="exSearch" type="search" placeholder="${t('searchShort')}" value="${esc(filters.exSearch)}"></div>
           <button class="btn mobile-only" id="exOpenFilters" type="button" aria-haspopup="dialog">${filterCaption()}</button>
         </div>
         <div id="exAdvancedFilters">
