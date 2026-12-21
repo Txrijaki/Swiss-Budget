@@ -117,6 +117,7 @@ test('Budget payment is unique and frozen, modes and links agree, undo restores 
   await homeMode(page, 'total');
   await expect(spend).toHaveText(chf(1333.16));
   await homeMode(page, 'actual');
+  await expect(page.locator('.dash-ring circle')).toHaveCount(1);
   await page.locator('.dash-ring circle').dispatchEvent('click');
   await expect(page.locator('#exFilter')).toHaveValue('sys-food');
   await expect(page.locator('#exFilteredCount')).toHaveText('2');

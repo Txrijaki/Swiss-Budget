@@ -509,6 +509,7 @@ async function renderDashboard(profile, isCurrent) {
   const key = profile.id + '/' + month;
   if (homeKey !== key) paintHome(null, null);
   if (homeKey !== key || displayedMode !== mode) {
+    if (homeKey === key) dash.clear();
     homeKey = key;
     displayedMode = mode;
     paintDashboard(profile, null, null, 'expenseLoading');
