@@ -20,9 +20,10 @@ async function nav(page, name) {
   const desktop = page.locator('#nav');
   const root = await desktop.isVisible() ? desktop : page.locator('#mobileNav');
   const button = root.getByRole('button', { name, exact: true });
-  if (!(await button.isVisible()) && await page.locator('#mobileNav').isVisible())
-    await page.locator('#mobileMore summary').click();
-  await button.click();
+  if (!(await button.isVisible()) && await page.locator('#mobileNav').isVisible()) {
+    if (!(await page.locator('#view-more').isVisible())) await page.locator('#mobileMore').click();
+    await page.locator('#view-more').getByRole('button', { name, exact: true }).click();
+  } else await button.click();
 }
 
 async function reveal(page, selector) {
@@ -62,6 +63,7 @@ const chf = (amount, digits = 0, locale = 'de-CH') =>
   }).format(amount);
 
 async function amount(page, selector, value) {
+  if (selector === '#gross') await page.locator('#view-dashboard.active, #view-settings.active').waitFor();
   const fromHome = selector === '#gross' && await page.locator('#view-dashboard').isVisible();
   if (fromHome) await income(page);
   await page.locator(selector).fill(String(value));
@@ -83,6 +85,7 @@ async function createExpense(
     count,
   },
 ) {
+  if (!(await page.locator('#exAmount').isVisible())) await page.locator('#quickExpense').click();
   await page.locator('#exAmount').fill(String(value));
   await page.locator('#exCategory').selectOption(category);
   await page.locator('#exType').selectOption(type);

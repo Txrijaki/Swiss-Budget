@@ -1,5 +1,5 @@
 import { validMonth } from './finance.mjs';
-import { categoryList, categorySymbol, WORDS } from './expense-labels.mjs';
+import { categoryList, categorySymbol, paymentDisplayName, WORDS } from './expense-labels.mjs';
 import { escapeHtml as esc } from './i18n.mjs';
 import { previousMonth, comparison } from './dashboard.mjs';
 import { payrollText } from './payroll-view.mjs';
@@ -323,7 +323,7 @@ export function createDashboard({ cash, tr, refresh, persist, open, openBudget }
         .map((row) =>
           link(
             row.categoryId,
-            esc(row.name || row.note || names.get(row.categoryId) || w.uncat) +
+            esc(paymentDisplayName(row, lang, profile) || row.note || names.get(row.categoryId) || w.uncat) +
               ' · ' +
               esc(row.date),
             money(row.amount),

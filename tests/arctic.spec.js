@@ -54,10 +54,11 @@ test('quick expense sheet retains a draft and a short hold cancels reset', async
 }) => {
   await start(page);
   await page.locator('#quickExpense').click();
-  await expect(page.locator('#expenseApp .expense-sheet')).toBeVisible();
+  const entry = page.locator('#expenseApp [aria-labelledby="expenseSheetTitle"]');
+  await expect(entry).toBeVisible();
   await page.locator('#exAmount').fill('12.50');
   await page.keyboard.press('Escape');
-  await expect(page.locator('#expenseApp .expense-sheet')).toHaveCount(0);
+  await expect(entry).toHaveCount(0);
   await expect(page.locator('#exAmount')).toHaveValue('12.50');
   await nav(page, 'Einstellungen');
   await page.locator('#reset').click();
