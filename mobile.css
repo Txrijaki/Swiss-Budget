@@ -339,3 +339,19 @@ input[role='switch']:checked::before { background: #fff; }
 }
 
 #theme svg, #sidebarToggle svg, #quickExpense svg { margin: auto; }
+
+/* iOS date controls otherwise retain an intrinsic width wider than the field. */
+@media (max-width: 1023px) {
+  .home-heading { flex-wrap: wrap; }
+  .home-heading .field { flex: 1 1 100%; max-width: 100%; }
+  #dashMonth, #budgetMonth {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  #dashMonth::-webkit-date-and-time-value,
+  #budgetMonth::-webkit-date-and-time-value { min-width: 0; text-align: start; }
+}
