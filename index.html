@@ -319,31 +319,8 @@
                 <span id="dashSource"></span>
                 <span><span data-i18n="obligationsLeft"></span> <b id="homeRemaining">—</b></span>
               </div>
-              <details class="balance-explain">
-                <summary data-i18n="calculationDetails"></summary>
-                <p data-i18n="balanceDifference"></p>
-              </details>
               <div id="actualExpenseSummary" role="status"></div>
             </section>
-            <details id="homeModes" class="card home-modes">
-              <summary data-i18n="analysisMode"></summary>
-              <div class="dash-controls">
-              <div class="field">
-                <label for="dashMode"></label
-                ><select id="dashMode" tabindex="-1" aria-hidden="true">
-                  <option value="actual">Aktuell</option>
-                  <option value="budget">Budget</option>
-                  <option value="total">Gesamt</option>
-                </select>
-                <div id="dashSegments" class="segmented" role="group"></div>
-              </div>
-              <details id="dashSettings">
-                <summary></summary>
-                <div id="dashOrder"></div>
-              </details>
-              <div class="notice" id="dashExplain"></div>
-              </div>
-            </details>
             <div class="card" id="dashSalary" style="margin-bottom: 14px">
               <div class="salarybox">
                 <div class="field">
@@ -413,7 +390,6 @@
                 </div>
               </div>
               <div class="card" data-block="metrics"></div>
-              <div class="card" data-block="savingsHistory" id="dashboardSavings"></div>
               <div class="card" data-block="goal"></div>
               <div class="card" data-block="structure"></div>
               <div class="card" data-block="top"></div>
@@ -471,6 +447,7 @@
               <summary data-i18n="financialDetails"></summary>
               <div id="homeExtraBlocks" class="grid"></div>
             </details>
+            <div id="homeGoalSlot"></div>
             <div class="teststatus" id="calcStatus"></div>
           </section>
           <section class="view" id="view-budget">
@@ -480,6 +457,7 @@
               Die Beträge werden aus deinem Lebensmodell abgeleitet. Passe
               einzelne Positionen bei Bedarf an.
             </p>
+            <div id="budgetSegments" class="segmented budget-segments" role="group" aria-label="Budget"><button type="button" data-budget-view="payments" aria-pressed="true">Zahlungen</button><button type="button" data-budget-view="plan" aria-pressed="false">Monatsbudget</button></div>
             <div class="card budget-summary">
               <div class="field"><label for="budgetMonth" data-i18n="budgetPeriod"></label><input id="budgetMonth" type="month" /></div>
               <div class="budget-summary-metrics">
@@ -489,9 +467,9 @@
                 <div><span data-i18n="budgetSummaryOpen"></span><strong id="budgetOpen">—</strong></div>
               </div>
               <div id="budgetProgress" class="bar" hidden><span></span></div>
-              <button class="btn mobile-only budget-payment-jump" type="button" id="budgetPaymentJump" data-i18n="managePayments"></button>
+              <button class="btn mobile-only budget-payment-jump" type="button" id="budgetPaymentJump" hidden data-i18n="managePayments"></button>
             </div>
-            <div class="card" id="budgetEdit">
+            <div class="card" id="budgetEdit" hidden>
               <div
                 style="
                   display: flex;
@@ -582,6 +560,7 @@
                 Sparpotenzial geschätzt.
               </p>
             </div>
+            <div class="card" id="dashboardSavings"></div>
             <div class="card" style="margin-bottom: 14px">
               <div id="historySavings"></div>
               <details open><summary id="historyChartTitle" data-i18n="savingsChart">
@@ -732,6 +711,25 @@
                 <div id="payrollSettings"></div>
               </details>
             </div>
+            <details id="homeModes" class="card home-modes">
+              <summary data-i18n="analysisMode"></summary>
+              <div class="dash-controls">
+              <div class="field">
+                <label for="dashMode"></label
+                ><select id="dashMode" tabindex="-1" aria-hidden="true">
+                  <option value="actual">Aktuell</option>
+                  <option value="budget">Budget</option>
+                  <option value="total">Gesamt</option>
+                </select>
+                <div id="dashSegments" class="segmented" role="group"></div>
+              </div>
+              <details id="dashSettings">
+                <summary></summary>
+                <div id="dashOrder"></div>
+              </details>
+              <div class="notice" id="dashExplain"></div>
+              </div>
+            </details>
             <div class="card appearance-settings">
               <h2 id="appearanceTitle"></h2>
               <div class="grid two">
@@ -740,6 +738,11 @@
               </div>
               <label class="swipe-setting"><input id="swipePreference" type="checkbox" role="switch"><span data-i18n="swipePreference"></span></label>
             </div>
+            <div class="card"><h2 id="informationTitle">Information</h2>              <details class="balance-explain">
+                <summary data-i18n="calculationDetails"></summary>
+                <p data-i18n="balanceDifference"></p>
+              </details>
+</div>
             <div class="card" style="margin-bottom: 14px" id="legacyDeductions">
               <h2 data-i18n="deductionBreakdown">
                 Automatische Fixabzüge vom Lohn

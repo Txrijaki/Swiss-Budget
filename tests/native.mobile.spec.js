@@ -17,6 +17,7 @@ test('compact Budget edits and confirms without changing the month-end basis', a
   await nav(page, 'Home');
   await expect(page.locator('#homeForecast')).toHaveText(before);
   await nav(page, 'Budget');
+  await page.locator('[data-budget-view="plan"]').tap();
   await page.locator('[data-edit-budget="food"]').tap();
   const long = 'Lebensmittel und Haushaltsbedarf – gemeinsamer Einkauf';
   await page.locator('#budgetRowName').fill(long);
@@ -25,6 +26,7 @@ test('compact Budget edits and confirms without changing the month-end basis', a
   await expect(page.locator('[data-edit-budget="food"]')).toContainText(long);
   await expect(page.locator('[data-edit-budget="food"]')).toContainText(chf(270.15));
   expect((await savedState(page)).expenses.filter((row) => row.type === 'recurring-payment')).toHaveLength(1);
+  await page.locator('[data-budget-view="payments"]').tap();
   page.once('dialog', (dialog) => dialog.accept());
   await page.locator('[data-budget-revoke]').tap();
   await expect(page.locator('#budgetActual')).toHaveText(chf(0));
@@ -121,4 +123,35 @@ test('horizontal swipe follows touch, cancels short drags and restores page stat
   await touch('touchEnd');
   await expect(page.locator('#view-dashboard')).toBeVisible();
   await cdp.detach();
+});
+
+
+test('month selector fits and expense action follows navigation', async ({ page }) => {
+  await start(page);
+  await page.setViewportSize({ width: 320, height: 568 });
+  const month = await page.locator('#dashMonth').boundingBox();
+  expect(month.x).toBeGreaterThanOrEqual(0);
+  expect(month.x + month.width).toBeLessThanOrEqual(320);
+  await expect(page.locator('#quickExpense')).toBeHidden();
+  await nav(page, 'Budget');
+  await expect(page.locator('#budgetPayments')).toBeVisible();
+  await expect(page.locator('#budgetEdit')).toBeHidden();
+  await page.locator('[data-budget-view="plan"]').tap();
+  await expect(page.locator('#budgetEdit')).toBeVisible();
+  await expect(page.locator('#budgetPayments')).toBeHidden();
+  await nav(page, 'Ausgaben');
+  await expect(page.locator('#quickExpense')).toBeVisible();
+  await page.locator('#quickExpense').tap();
+  await expect(page.locator('#exComposer')).toBeVisible();
+});
+
+test('balance mode in settings changes the selected balance', async ({ page }) => {
+  await start(page);
+  const actual = await page.locator('#homeActual').textContent();
+  await nav(page, 'Einstellungen');
+  await page.locator('#homeModes > summary').click();
+  await page.locator('[data-mode="total"]').click();
+  await nav(page, 'Home');
+  await expect(page.locator('#homeActual')).toHaveText(await page.locator('#homeForecast').textContent());
+  expect(await page.locator('#homeActual').textContent()).not.toBe(actual);
 });

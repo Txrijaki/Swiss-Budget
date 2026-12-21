@@ -89,7 +89,13 @@ let current = 'onboarding',
   changingData = false;
 let payrollProfile, payrollInputs, cachedPayroll, displayedMonth;
 let setupStep = 0, pendingProfile, budgetPeriod;
-let mobileShell, budgetEditor;
+let mobileShell, budgetEditor, budgetView = 'payments';
+function syncBudgetView() {
+  const planning = budgetView === 'plan';
+  $('budgetEdit').hidden = !planning || budgetPeriod !== zurichDate().slice(0, 7);
+  $('budgetPayments').hidden = planning;
+  for (const button of $('budgetSegments').children) button.setAttribute('aria-pressed', String(button.dataset.budgetView === budgetView));
+}
 const scrollPositions = new Map();
 
 const activeProfile = () =>
@@ -268,7 +274,7 @@ function renderNav(rebuild = false) {
     }
   }
   $('mobileNav').dataset.tab = String(main.includes(current) ? main.indexOf(current) : 3);
-  $('quickExpense').hidden = !state.onboarded || current === 'onboarding';
+  $('quickExpense').hidden = !state.onboarded || current !== 'expenses';
 }
 
 function show(page, remember = false) {
@@ -379,6 +385,8 @@ function translateAppearance() {
   $('budgetEntrySave').textContent = ru ? 'Добавить' : 'Hinzufügen';
   $('topProfile').setAttribute('aria-label', tr('activeProfile'));
   $('sidebarToggle').setAttribute('aria-label', ru ? 'Свернуть или развернуть навигацию' : 'Navigation ein- oder ausklappen');
+  [...$('budgetSegments').children].forEach((button, i) => button.textContent = ru ? ['Платежи', 'Бюджет месяца'][i] : ['Zahlungen', 'Monatsbudget'][i]);
+  $('informationTitle').textContent = ru ? 'Информация' : 'Information';
   $('quickExpense').setAttribute('aria-label', ru ? 'Добавить расход' : 'Ausgabe hinzufügen');
   $('appearance').replaceChildren(...(ru ? ['Светлая', 'Тёмная', 'Системная'] : ['Hell', 'Dunkel', 'System']).map((name, i) => new Option(name, ['light', 'dark', 'system'][i])));
   $('glassQuality').replaceChildren(...(ru ? ['Автоматически', 'Полные', 'Упрощённые'] : ['Automatisch', 'Full Glass', 'Lite Glass']).map((name, i) => new Option(name, ['auto', 'full', 'lite'][i])));
@@ -480,6 +488,7 @@ const dash = createDashboard({
     show('expenses', true);
   },
   openBudget(month) {
+    budgetView = 'payments';
     budgetPeriod = month;
     show('budget', true);
   },
@@ -531,7 +540,7 @@ async function renderDashboard(profile, isCurrent) {
     const rows = current ? data.rows : [...data.operations, ...data.knownRecurring];
     const report = dashboard(base, rows, mode);
     paintHome(
-      mode === 'actual' ? report : dashboard(base, rows, 'actual'),
+      report,
       mode === 'total' ? report : dashboard(base, rows, 'total'),
     );
     const previous = dashboard(
@@ -747,7 +756,7 @@ function paintBudgetPayments(profile, report, month, status) {
       const label = row.budgetId ? budgetLabel({ ...row, id: row.budgetId }, profile, month !== today.slice(0, 7)) :
         row.name || (row.paid && paymentDisplayName(row.paid, state.lang, profile)) || names.get(row.categoryId) || w.uncat;
       const amount = cash(row.paid?.amount ?? row.amount);
-      return `<div class="line budget-payment"><span><b>${esc(label)}</b><small>${amount} · ${row.paid ? w.paid + ' · ' + esc(row.paid.date) : w.unpaid}</small></span>
+      return `<div class="line budget-payment"><span><span class="category-symbol" aria-hidden="true">${categorySymbol(row.categoryId)}</span><b>${esc(label)}</b><small>${amount} · ${row.paid ? w.paid + ' · ' + esc(row.paid.date) : w.unpaid}</small></span>
         <button class="btn payment-toggle ${row.paid ? 'is-paid' : ''}" type="button"
           aria-label="${esc((row.paid ? w.undo : w.confirmPayment) + ' · ' + label)}"
           ${row.paid ? `data-budget-revoke="${esc(row.paid.id)}"` : `data-budget-pay="${esc(row.id)}"`}><span aria-hidden="true">${row.paid ? '✓' : ''}</span></button>
@@ -937,7 +946,7 @@ async function render({ rebuildBudget = true } = {}) {
     $('budgetMonth').max = today;
     if (!validMonth(budgetPeriod) || budgetPeriod > today) budgetPeriod = today;
     $('budgetMonth').value = budgetPeriod;
-    $('budgetEdit').hidden = budgetPeriod !== today;
+    syncBudgetView();
     if (budgetPeriod !== today) {
       const selected = budgetPeriod;
       paintBudgetPayments(profile, null, selected, 'expenseLoading');
@@ -1284,7 +1293,15 @@ function bind() {
   };
   $('budgetRows').addEventListener('change', budgetChange);
   $('budgetRows').addEventListener('click', deleteBudgetRow);
+  $('budgetSegments').onclick = ({ target }) => {
+    const button = target.closest('[data-budget-view]');
+    if (!button) return;
+    budgetView = button.dataset.budgetView;
+    syncBudgetView();
+  };
   $('budgetPaymentJump').onclick = () => {
+    budgetView = 'payments';
+    syncBudgetView();
     const summary = $('budgetPayments').querySelector('summary');
     if (!summary) return;
     summary.parentElement.open = true;

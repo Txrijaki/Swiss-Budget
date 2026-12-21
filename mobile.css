@@ -298,3 +298,17 @@
 @media (prefers-reduced-motion: reduce) {
   .payment-toggle.is-paid span { animation: none; }
 }
+
+/* Module 4.3A: compact controls and a full-width navigation bar. */
+.budget-segments { margin-bottom: 12px; }
+.budget-segments button { flex: 1; }
+@media (max-width: 1023px) {
+  #mobileDock { display: block; }
+  #mobileDock #quickExpense:not([hidden]) { position: fixed; z-index: 20; right: max(16px, env(safe-area-inset-right)); bottom: calc(78px + env(safe-area-inset-bottom)); width: 52px; height: 52px; border-radius: 50%; box-shadow: var(--liquid-shadow); }
+  #pageViewport #view-expenses { padding-bottom: 90px; }
+  .home-heading { align-items: center; }
+  .home-heading .field { flex: 0 1 12rem; min-width: 0; max-width: 55%; }
+  .home-heading .field input { box-sizing: border-box; width: 100%; max-width: 100%; }
+}
+
+.budget-segments button[aria-pressed="true"] { background: var(--glass); box-shadow: 0 1px 5px #0002; }
