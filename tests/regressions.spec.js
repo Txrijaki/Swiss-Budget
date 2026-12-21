@@ -109,6 +109,7 @@ test('settings survive reload and profiles isolate salary, plan, goal, expenses,
   await expect(page.locator('#net')).toHaveText(chf(4250));
 
   await nav(page, 'Budget');
+  await page.locator('[data-budget-view="plan"]').click();
   await amount(page, '[data-rowamount="food"]', 321);
   await page.locator('[data-rowname="food"]').fill('A-Lebensmittel');
   await page.locator('[data-rowname="food"]').blur();
@@ -121,15 +122,14 @@ test('settings survive reload and profiles isolate salary, plan, goal, expenses,
   await page.locator('#saveHistory').click();
   await expect(page.locator('#historyChart .history-bar')).toHaveCount(1);
 
+  await nav(page, 'Einstellungen');
+  await page.locator('#settingsCategories:not([open]) > summary').click();
+  await page.locator('#settingsCategoryName').fill('A-Kategorie');
+  await page.locator('#settingsCategoryForm button').click();
+  await expect(page.locator('#settingsCategoryList')).toContainText('A-Kategorie');
   await nav(page, 'Ausgaben');
   await page.locator('#exAmount').fill('34.67');
-  await page.locator('#exNewCat').click();
-  await page.locator('#exNewCatName').fill('A-Kategorie');
-  await page.locator('#exSaveCat').click();
-  await expect(page.locator('#exCategory option:checked')).toHaveText(
-    'A-Kategorie',
-  );
-  await expect(page.locator('#exAmount')).toHaveValue('34.67');
+  await page.locator('#exCategory').selectOption({ label: 'A-Kategorie' });
   await page.locator('#expenseForm button[type=submit]').click();
   await expect(page.locator('#exCount')).toHaveText('1');
 

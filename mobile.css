@@ -298,3 +298,44 @@
 @media (prefers-reduced-motion: reduce) {
   .payment-toggle.is-paid span { animation: none; }
 }
+
+/* Module 4.3A: compact controls and a full-width navigation bar. */
+.budget-segments { margin-bottom: 12px; }
+.budget-segments button { flex: 1; }
+@media (max-width: 1023px) {
+  #mobileDock { display: block; }
+  #mobileDock #quickExpense:not([hidden]) { position: fixed; z-index: 20; right: max(16px, env(safe-area-inset-right)); bottom: calc(78px + env(safe-area-inset-bottom)); width: 52px; height: 52px; border-radius: 50%; box-shadow: var(--liquid-shadow); }
+  #pageViewport #view-expenses { padding-bottom: 90px; }
+  .home-heading { align-items: center; }
+  .home-heading .field { flex: 0 1 12rem; min-width: 0; max-width: 55%; }
+  .home-heading .field input { box-sizing: border-box; width: 100%; max-width: 100%; }
+}
+
+.budget-segments button[aria-pressed="true"] { background: var(--glass); box-shadow: 0 1px 5px #0002; }
+
+/* Arctic Glass 3.0: restrained layers with compact iOS-style controls. */
+:root:not([data-glass="lite"]) .card {
+  background: linear-gradient(145deg, var(--glass-rim) -55%, transparent 42%), linear-gradient(160deg, var(--glass-face), var(--glass-depth));
+  box-shadow: 0 9px 24px #172d4c16, inset 0 1px 0 var(--glass-rim), inset 0 -1px 0 #172d4c0a;
+}
+.nav-icon svg, .category-symbol svg, #theme svg, #sidebarToggle svg, #quickExpense svg { display: block; width: 19px; height: 19px; }
+.nav-icon { display: inline-grid; place-items: center; }
+.settings-categories, .information-card, .appearance-settings { margin-bottom: 14px; }
+.category-add { display: flex; gap: 8px; align-items: end; margin-bottom: 10px; }
+.category-add .field { flex: 1; min-width: 0; }
+.settings-category { min-height: 50px; gap: 8px; }
+.settings-category > span { min-width: 0; overflow-wrap: anywhere; }
+.information-card details { border-top: 1px solid var(--line); }
+.information-card .balance-explain :is(summary, p) { color: var(--ink); }
+.information-card #legacyDeductions { margin: 0 0 12px !important; padding: 12px; }
+.information-card #legacyDeductions > h2 { display: none; }
+.budget-summary-details { grid-column: 1 / -1; }
+.budget-summary-details summary { color: var(--green); font-size: .85rem; }
+.budget-summary-details > div { display: flex; justify-content: space-between; gap: 12px; padding-block: 5px; }
+input[role='switch']::before { background: #fff; box-shadow: 0 1px 4px #0003; }
+input[role='switch']:checked::before { background: #fff; }
+@media (prefers-reduced-transparency: reduce) {
+  [data-glass="auto"] .card { background: var(--panel); }
+}
+
+#theme svg, #sidebarToggle svg, #quickExpense svg { margin: auto; }

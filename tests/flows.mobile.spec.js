@@ -59,6 +59,7 @@ test('touch, forms, localized views, modals and charts fit the mobile viewport',
   );
   await tapNav(page, 'Budget');
   await fit(page, 'budget');
+  await page.locator('[data-budget-view="plan"]').tap();
   await page.locator('[data-edit-budget="food"]').tap();
   await page.locator('#budgetRowAmount').fill('200.35');
   await page.locator('#budgetRowForm [type=submit]').tap();
@@ -70,6 +71,11 @@ test('touch, forms, localized views, modals and charts fit the mobile viewport',
     page.locator('#budgetMobileRows button', { hasText: 'Fahrkosten Zusatz' }),
   ).toBeVisible();
 
+  await tapNav(page, 'Einstellungen');
+  await page.locator('#settingsCategories:not([open]) > summary').click();
+  await page.locator('#settingsCategoryName').fill('Telefon Mobil');
+  await page.locator('#settingsCategoryForm button').tap();
+  await expect(page.locator('#settingsCategoryList')).toContainText('Telefon Mobil');
   await tapNav(page, 'Ausgaben');
   await fit(page, 'expenses');
   await page.locator('#quickExpense').tap();
@@ -84,13 +90,7 @@ test('touch, forms, localized views, modals and charts fit the mobile viewport',
   await page
     .locator('#exCategory')
     .selectOption({ label: 'Fahrkosten Zusatz' });
-  await page.locator('#exNewCat').tap();
-  await expect(page.locator('#exNewCatName')).toBeFocused();
-  await page.keyboard.type('Telefon Mobil');
-  await page.locator('#exSaveCat').tap();
-  await expect(page.locator('#exCategory option:checked')).toHaveText(
-    'Telefon Mobil',
-  );
+  await page.locator('#exCategory').selectOption({ label: 'Telefon Mobil' });
   await expect(page.locator('#exAmount')).toHaveValue('34.52');
   await page.locator('#expenseForm button[type=submit]').tap();
   await expect(page.locator('#exTotal')).toHaveText(chf(34.52, 2));
@@ -177,7 +177,7 @@ test('touch, forms, localized views, modals and charts fit the mobile viewport',
 
   await page.setViewportSize({ width: 320, height: 568 });
   expect(
-    await page.locator('#spend').evaluate((el) => {
+    await page.locator('#homeActual').evaluate((el) => {
       const node = el.firstChild;
       const offset = node.textContent.indexOf('CHF');
       const range = document.createRange();
@@ -370,8 +370,10 @@ test('Module 1 filters, archive and recurring confirmation are usable offline on
   await page.locator('#exFilterType').selectOption('recurring-payment');
   await expect(page.locator('#exFilteredCount')).toHaveText('1');
   await page.locator('#exCloseFilters').tap();
-  await page.locator('#exCategories summary').tap();
-  await page.locator('[data-ex-archive="sys-housing"]').tap();
+  await tapNav(page, 'Einstellungen');
+  if (!(await page.locator('#settingsCategories').evaluate((el) => el.open))) await page.locator('#settingsCategories > summary').tap();
+  await page.locator('[data-category-archive="sys-housing"]').tap();
+  await tapNav(page, 'Ausgaben');
   await expect(
     page.locator('#exCategory option[value="sys-housing"]'),
   ).toHaveCount(0);

@@ -312,38 +312,15 @@
             </div>
             <section class="balance-card" aria-label="CHF">
               <div class="balance-main" aria-live="polite">
-                <div><span data-i18n="availableNow"></span><strong id="homeActual">—</strong></div>
+                <div><span id="homeBalanceLabel" data-i18n="availableNow"></span><strong id="homeActual">—</strong></div>
                 <div class="balance-forecast"><span data-i18n="monthEnd"></span><strong id="homeForecast">—</strong><small id="homeIncomplete" data-i18n="forecastIncomplete" hidden></small></div>
               </div>
               <div class="balance-footer">
                 <span id="dashSource"></span>
                 <span><span data-i18n="obligationsLeft"></span> <b id="homeRemaining">—</b></span>
               </div>
-              <details class="balance-explain">
-                <summary data-i18n="calculationDetails"></summary>
-                <p data-i18n="balanceDifference"></p>
-              </details>
               <div id="actualExpenseSummary" role="status"></div>
             </section>
-            <details id="homeModes" class="card home-modes">
-              <summary data-i18n="analysisMode"></summary>
-              <div class="dash-controls">
-              <div class="field">
-                <label for="dashMode"></label
-                ><select id="dashMode" tabindex="-1" aria-hidden="true">
-                  <option value="actual">Aktuell</option>
-                  <option value="budget">Budget</option>
-                  <option value="total">Gesamt</option>
-                </select>
-                <div id="dashSegments" class="segmented" role="group"></div>
-              </div>
-              <details id="dashSettings">
-                <summary></summary>
-                <div id="dashOrder"></div>
-              </details>
-              <div class="notice" id="dashExplain"></div>
-              </div>
-            </details>
             <div class="card" id="dashSalary" style="margin-bottom: 14px">
               <div class="salarybox">
                 <div class="field">
@@ -413,7 +390,6 @@
                 </div>
               </div>
               <div class="card" data-block="metrics"></div>
-              <div class="card" data-block="savingsHistory" id="dashboardSavings"></div>
               <div class="card" data-block="goal"></div>
               <div class="card" data-block="structure"></div>
               <div class="card" data-block="top"></div>
@@ -471,27 +447,27 @@
               <summary data-i18n="financialDetails"></summary>
               <div id="homeExtraBlocks" class="grid"></div>
             </details>
+            <div id="homeGoalSlot"></div>
             <div class="teststatus" id="calcStatus"></div>
           </section>
           <section class="view" id="view-budget">
             <div class="kicker" data-i18n="budgetKicker">DETAILS</div>
             <h1 class="h1" data-i18n="budgetTitle">Dein Budgetplan</h1>
-            <p class="lead" data-i18n="budgetLead">
-              Die Beträge werden aus deinem Lebensmodell abgeleitet. Passe
-              einzelne Positionen bei Bedarf an.
-            </p>
+            <div id="budgetSegments" class="segmented budget-segments" role="group" aria-label="Budget"><button type="button" data-budget-view="payments" aria-pressed="true">Zahlungen</button><button type="button" data-budget-view="plan" aria-pressed="false">Monatsbudget</button></div>
             <div class="card budget-summary">
               <div class="field"><label for="budgetMonth" data-i18n="budgetPeriod"></label><input id="budgetMonth" type="month" /></div>
               <div class="budget-summary-metrics">
                 <div><span data-i18n="budgetSummaryPlan"></span><strong id="budgetTotal">—</strong></div>
                 <div><span data-i18n="budgetSummaryActual"></span><strong id="budgetActual">—</strong></div>
+                <details class="budget-summary-details"><summary id="budgetSummaryDetailsLabel"></summary>
                 <div><span data-i18n="budgetSummaryLeft"></span><strong id="budgetLeft">—</strong></div>
-                <div><span data-i18n="budgetSummaryOpen"></span><strong id="budgetOpen">—</strong></div>
+                <div><span data-i18n="budgetSummaryOpen"></span><strong id="budgetOpen">—</strong></div></details>
               </div>
               <div id="budgetProgress" class="bar" hidden><span></span></div>
-              <button class="btn mobile-only budget-payment-jump" type="button" id="budgetPaymentJump" data-i18n="managePayments"></button>
+              <div id="budgetComparison"></div>
+              <button class="btn mobile-only budget-payment-jump" type="button" id="budgetPaymentJump" hidden data-i18n="managePayments"></button>
             </div>
-            <div class="card" id="budgetEdit">
+            <div class="card" id="budgetEdit" hidden>
               <div
                 style="
                   display: flex;
@@ -582,6 +558,7 @@
                 Sparpotenzial geschätzt.
               </p>
             </div>
+            <div class="card" id="dashboardSavings"></div>
             <div class="card" style="margin-bottom: 14px">
               <div id="historySavings"></div>
               <details open><summary id="historyChartTitle" data-i18n="savingsChart">
@@ -732,6 +709,25 @@
                 <div id="payrollSettings"></div>
               </details>
             </div>
+            <details id="homeModes" class="card home-modes">
+              <summary data-i18n="analysisMode"></summary>
+              <div class="dash-controls">
+              <div class="field">
+                <label for="dashMode"></label
+                ><select id="dashMode" tabindex="-1" aria-hidden="true">
+                  <option value="actual">Aktuell</option>
+                  <option value="budget">Budget</option>
+                  <option value="total">Gesamt</option>
+                </select>
+                <div id="dashSegments" class="segmented" role="group"></div>
+              </div>
+              <details id="dashSettings">
+                <summary></summary>
+                <div id="dashOrder"></div>
+              </details>
+              <div class="notice" id="dashExplain"></div>
+              </div>
+            </details>
             <div class="card appearance-settings">
               <h2 id="appearanceTitle"></h2>
               <div class="grid two">
@@ -740,6 +736,23 @@
               </div>
               <label class="swipe-setting"><input id="swipePreference" type="checkbox" role="switch"><span data-i18n="swipePreference"></span></label>
             </div>
+            <div class="card settings-categories">
+              <h2 id="categoriesTitle"></h2>
+              <details id="settingsCategories"><summary id="settingsCategoriesSummary"></summary>
+              <form id="settingsCategoryForm" class="category-add">
+                <label class="field"><span id="settingsCategoryLabel"></span><input id="settingsCategoryName" maxlength="50" required></label>
+                <button class="btn primary" type="submit" id="settingsCategorySave"></button>
+              </form>
+              <div id="settingsCategoryList" aria-live="polite"></div>
+              </details>
+            </div>
+            <div class="card information-card"><h2 id="informationTitle">Information</h2>
+              <details><summary id="calculationMethodTitle"></summary><p id="calculationMethodText"></p></details>
+              <details><summary id="ratesTitle"></summary><p id="ratesText"></p>
+                <p><a href="https://www.ahv-iv.ch/p/2.01.d" target="_blank" rel="noopener">AHV / IV / EO · ALV</a> · <a href="https://www.bsv.admin.ch/de/beitraege-im-ueberblick" target="_blank" rel="noopener">BSV · BVG / NBU</a> · <a href="https://www.estv.admin.ch/de/quellensteuertarife-import-in-lohnbuchhaltungssysteme" target="_blank" rel="noopener">ESTV · Quellensteuer</a></p>
+              </details>
+              <details class="balance-explain"><summary data-i18n="calculationDetails"></summary><p data-i18n="balanceDifference"></p></details>
+              <details><summary data-i18n="deductionBreakdown"></summary><p id="deductionsInfo"></p>
             <div class="card" style="margin-bottom: 14px" id="legacyDeductions">
               <h2 data-i18n="deductionBreakdown">
                 Automatische Fixabzüge vom Lohn
@@ -766,6 +779,8 @@
                   >Sozialversicherungsbeiträge</a
                 >
               </p>
+            </div>
+              </details>
             </div>
             <div class="card">
               <h2 data-i18n="personalAssumptions">Persönliche Annahmen</h2>

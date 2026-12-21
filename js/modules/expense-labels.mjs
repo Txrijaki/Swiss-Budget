@@ -1,3 +1,4 @@
+import { icon } from './icons.mjs';
 import { BASE } from './finance.mjs';
 import { budgetName } from './i18n.mjs';
 import { RESERVE_ID } from './payroll.mjs';
@@ -21,16 +22,15 @@ export const CATEGORIES = [
   ['other', 'Sonstiges', 'Прочее'],
 ];
 
-const categorySymbols = {
-  housing: '⌂', food: '◒', restaurants: '♨', transport: '⇄',
-  health: '✚', insurance: '◇', communication: '⌁', leisure: '✦',
-  sport: '⚑', clothing: '♢', education: '▥', subscriptions: '↻',
-  'personal-care': '✧', gifts: '✿', taxes: '§',
+const categoryIcons = {
+  housing: 'home', food: 'food', restaurants: 'restaurants', transport: 'transport',
+  health: 'health', insurance: 'insurance', communication: 'communication', leisure: 'leisure',
+  sport: 'sport', clothing: 'clothing', education: 'education', subscriptions: 'subscriptions',
+  'personal-care': 'care', gifts: 'gifts', taxes: 'taxes',
 };
-
 export function categorySymbol(id) {
   const key = id?.replace(/^sys-/, '');
-  return Object.hasOwn(categorySymbols, key) ? categorySymbols[key] : '·';
+  return icon(categoryIcons[key] ?? 'other');
 }
 
 export function paymentDisplayName(row, lang, profile) {

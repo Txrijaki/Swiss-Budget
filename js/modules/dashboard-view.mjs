@@ -87,14 +87,14 @@ export function createDashboard({ cash, tr, refresh, persist, open, openBudget }
         ...defaults,
       ]),
     ];
-    const hidden = new Set(settings.hidden);
-    const positions = { dashBlocks: 0, homeExtraBlocks: 0 };
+    const hidden = new Set(settings.hidden ?? ['overview']);
+    const positions = { dashBlocks: 0, homeExtraBlocks: 0, homeGoalSlot: 0 };
     $('dashOrder').innerHTML =
       order
         .map((id, i) => {
           const el = block(id);
           el.hidden = hidden.has(id) || (id === 'models' && !!selected);
-          const destination = extraBlocks.has(id) ? 'homeExtraBlocks' : 'dashBlocks';
+          const destination = id === 'goal' ? 'homeGoalSlot' : extraBlocks.has(id) ? 'homeExtraBlocks' : 'dashBlocks';
           const host = $(destination);
           const next = host.children[positions[destination]++] ?? null;
           if (next !== el) host.insertBefore(el, next);
@@ -203,7 +203,7 @@ export function createDashboard({ cash, tr, refresh, persist, open, openBudget }
     });
     $('dashSettings').querySelector('summary').textContent = t('settings');
     $('dashExplain').textContent = t(mode);
-    $('dashSource').textContent = selected ? month : t('current');
+    $('dashSource').textContent = selected ? month : '';
     layout();
     if (profileChanged || month !== paintedMonth) clear();
     return { month, mode };

@@ -52,8 +52,7 @@ export function createExpenses(root, api) {
     endMonth,
     editing,
     draft,
-    pending = false,
-    categoryOpen = false;
+    pending = false;
   let paintedProfile, paintedLang, paintedPeriod;
   const t = (key) => WORDS[lang][key];
   const capture = () =>
@@ -157,7 +156,6 @@ export function createExpenses(root, api) {
     const reopenFilters = byId('exFilterSheet')?.open;
     const reopenEntry = byId('exComposer')?.closest('dialog')?.open;
     const { rows } = period;
-    categoryOpen = byId('exCategories')?.open ?? categoryOpen;
     const edit = (period.journal ?? rows).find((row) => row.id === editing);
     const type = draft?.exType ?? edit?.type ?? 'regular';
     const selection = draft?.exCategory || edit?.categoryId;
@@ -203,7 +201,6 @@ export function createExpenses(root, api) {
     root.innerHTML = `
       <div class="kicker">${t('kicker')}</div>
       <h1 class="h1">${t('title')}</h1>
-      <p class="lead">${t('lead')}</p>
       <div class="expense-period-slot" id="exPeriodSlot">
         <div class="field" id="exPeriodField">
           <label for="exMonth">${t('month')}</label>
@@ -250,28 +247,8 @@ export function createExpenses(root, api) {
           <div class="actions">
             <button class="btn primary" type="submit">${edit ? t('update') : t('add')}</button>
             ${edit ? `<button class="btn" id="exCancel" type="button">${t('cancel')}</button>` : ''}
-            <button class="btn" id="exNewCat" type="button" aria-expanded="false" aria-controls="exCategoryCreator">${t('newCat')}</button>
-          </div>
-          <div id="exCategoryCreator" class="hide">
-            <div class="field"><label for="exNewCatName">${t('catName')}</label><input id="exNewCatName" maxlength="50"></div>
-            <div class="actions">
-              <button class="btn primary" id="exSaveCat" type="button">${t('catSave')}</button>
-              <button class="btn" id="exCancelCat" type="button">${t('catCancel')}</button>
-            </div>
           </div>
         </form>
-      </div>
-      <div class="card expense-entry">
-        <details id="exCategories" ${categoryOpen ? 'open' : ''}>
-          <summary>${t('categories')}</summary>
-          ${[...categories]
-            .map(([id, label]) => {
-              const isArchived = Object.hasOwn(archived, id);
-              return `<div class="line"><span>${esc(label)} ${isArchived ? `<small class="muted">${t('archived')}</small>` : ''}</span>
-              <button class="btn" type="button" data-ex-archive="${esc(id)}">${t(isArchived ? 'restore' : 'archive')}</button></div>`;
-            })
-            .join('')}
-        </details>
       </div>
       <div class="card expense-entry">
         <h2>${t('payments')} · ${month}</h2>
@@ -384,7 +361,6 @@ export function createExpenses(root, api) {
               total: 'total',
             }[target.mode] ?? '');
       }
-      categoryOpen = false;
       resetForm();
       root.replaceChildren();
     }
@@ -532,12 +508,6 @@ export function createExpenses(root, api) {
     byId('exResults').innerHTML = journalResults();
   });
 
-  function categoryEditor(open) {
-    byId('exCategoryCreator').classList.toggle('hide', !open);
-    byId('exNewCat').setAttribute('aria-expanded', String(open));
-    byId(open ? 'exNewCatName' : 'exNewCat').focus();
-  }
-
   root.addEventListener('click', (event) => {
     const button = event.target.closest('button');
     if (!button || pending || root.getAttribute('aria-busy') === 'true') return;
@@ -566,14 +536,6 @@ export function createExpenses(root, api) {
         'paymentSaved',
       );
     }
-    if (button.dataset.exArchive) {
-      const id = button.dataset.exArchive;
-      formAction(
-        root,
-        (profileId) => api.archiveCategory(profileId, id, categories.get(id)),
-        'categorySaved',
-      );
-    }
     if (button.id === 'exClear') {
       focus = null;
       filters = defaults();
@@ -585,8 +547,6 @@ export function createExpenses(root, api) {
     }
     if (button.id === 'exOpenFilters') openFilters();
     if (button.id === 'exCloseFilters') byId('exFilterSheet').close();
-    if (button.id === 'exNewCat' || button.id === 'exCancelCat')
-      categoryEditor(button.id === 'exNewCat');
     if (button.id === 'exCancel' || button.dataset.exEdit) {
       if (button.id === 'exCancel') byId('exComposer')?.closest('dialog')?.close();
       draft = null;
@@ -594,36 +554,6 @@ export function createExpenses(root, api) {
       paint();
       if (editing) openEntry(button);
       else byId('exAmount').focus();
-    }
-    if (button.id === 'exSaveCat') {
-      const name = byId('exNewCatName').value.trim();
-      if (!name) return;
-      const norm = name.toLocaleLowerCase();
-      if (
-        [...categories.values()].some(
-          (value) => value.toLocaleLowerCase() === norm,
-        )
-      ) {
-        api.notify(t('catExists'));
-        return;
-      }
-      formAction(
-        byId('expenseForm'),
-        async (profileId) => {
-          const id = 'cat-' + crypto.randomUUID();
-          await api.saveCategory({
-            id,
-            profileId,
-            name,
-            createdAt: new Date().toISOString(),
-          });
-          if (profile.id === profileId) {
-            const option = new Option(name, id, false, true);
-            byId('exCategory').add(option);
-          }
-        },
-        'catAdded',
-      );
     }
     if (button.dataset.exDel && confirm(t('confirm'))) {
       const id = button.dataset.exDel;

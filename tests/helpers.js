@@ -39,8 +39,11 @@ async function income(page) {
 }
 
 async function homeMode(page, mode) {
+  const ru = await page.locator('html').getAttribute('lang') === 'ru';
+  await nav(page, ru ? 'Настройки' : 'Einstellungen');
   await reveal(page, '#homeModes');
   await page.locator(`#dashSegments [data-mode="${mode}"]`).click();
+  await nav(page, ru ? 'Главная' : 'Home');
 }
 
 async function payment(page, selector, undo = false) {
