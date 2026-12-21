@@ -8,8 +8,10 @@ const { FIXED_TIME, chf } = require('./helpers');
 const tapNav = async (page, name) => {
   const nav = page.locator('#mobileNav');
   const button = nav.getByRole('button', { name, exact: true });
-  if (!(await button.isVisible())) await nav.locator('#mobileMore summary').tap();
-  await button.tap();
+  if (!(await button.isVisible())) {
+    if (!(await page.locator('#view-more').isVisible())) await nav.locator('#mobileMore').tap();
+    await page.locator('#view-more').getByRole('button', { name, exact: true }).tap();
+  } else await button.tap();
 };
 
 async function fit(page, section) {
@@ -57,18 +59,20 @@ test('touch, forms, localized views, modals and charts fit the mobile viewport',
   );
   await tapNav(page, 'Budget');
   await fit(page, 'budget');
-  await page.locator('[data-rowamount="food"]').tap();
-  await page.locator('[data-rowamount="food"]').fill('200.35');
+  await page.locator('[data-edit-budget="food"]').tap();
+  await page.locator('#budgetRowAmount').fill('200.35');
+  await page.locator('#budgetRowForm [type=submit]').tap();
   await page.locator('#addCategory').tap();
   await page.locator('#budgetEntryName').fill('Fahrkosten Zusatz');
   await page.locator('#budgetEntrySave').tap();
-  await expect(page.locator('[data-rowamount="food"]')).toHaveValue('200.35');
+  await expect(page.locator('[data-edit-budget="food"]')).toContainText(chf(200.35));
   await expect(
-    page.locator('#budgetRows input[value="Fahrkosten Zusatz"]'),
+    page.locator('#budgetMobileRows button', { hasText: 'Fahrkosten Zusatz' }),
   ).toBeVisible();
 
   await tapNav(page, 'Ausgaben');
   await fit(page, 'expenses');
+  await page.locator('#quickExpense').tap();
   await page.locator('#exAmount').tap();
   await expect(page.locator('#exAmount')).toBeFocused();
   await expect(page.locator('#exAmount')).toHaveAttribute(
@@ -90,16 +94,18 @@ test('touch, forms, localized views, modals and charts fit the mobile viewport',
   await expect(page.locator('#exAmount')).toHaveValue('34.52');
   await page.locator('#expenseForm button[type=submit]').tap();
   await expect(page.locator('#exTotal')).toHaveText(chf(34.52, 2));
+  await page.locator('#exOpenFilters').tap();
   await page.locator('#exFilter').selectOption({ label: 'Lebensmittel' });
   await expect(page.locator('[data-ex-del]')).toHaveCount(0);
   await page.locator('#exFilter').selectOption('all');
+  await page.locator('#exCloseFilters').tap();
   await expect(page.locator('[data-ex-del]')).toHaveCount(1);
 
   const scroller = page.locator('.expense-scroll');
   await scroller.evaluate((el) => {
     el.scrollLeft = el.scrollWidth;
   });
-  expect(await scroller.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  expect(await scroller.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await page.locator('[data-ex-edit]').tap();
   await expect(page.locator('#exAmount')).toHaveValue('34.52');
   await page.locator('#exCancel').tap();
@@ -284,6 +290,7 @@ test('PWA loads and saves offline, then upgrades its shell with profile data int
     await page.reload();
     await expect(page.locator('#view-dashboard')).toBeVisible();
     await tapNav(page, 'Ausgaben');
+    await page.locator('#quickExpense').tap();
     await page.locator('#exAmount').fill('42.75');
     await page.locator('#expenseForm button[type=submit]').tap();
     await expect(page.locator('#exTotal')).toHaveText(chf(42.75, 2));
@@ -332,6 +339,7 @@ test('Module 1 filters, archive and recurring confirmation are usable offline on
   await page.setViewportSize({ width: 320, height: 568 });
   await tapNav(page, 'Ausgaben');
   await fit(page, 'expenses');
+  await page.locator('#quickExpense').tap();
   await page.locator('#exName').fill('Mobil Abo');
   await page.locator('#exAmount').fill('17.90');
   await page.locator('#exType').selectOption('recurring');
@@ -358,8 +366,10 @@ test('Module 1 filters, archive and recurring confirmation are usable offline on
   await expect(page.locator('#spend')).toHaveText(before);
   await tapNav(page, 'Ausgaben');
   await page.locator('#exSearch').fill('Mobil');
+  await page.locator('#exOpenFilters').tap();
   await page.locator('#exFilterType').selectOption('recurring-payment');
   await expect(page.locator('#exFilteredCount')).toHaveText('1');
+  await page.locator('#exCloseFilters').tap();
   await page.locator('#exCategories summary').tap();
   await page.locator('[data-ex-archive="sys-housing"]').tap();
   await expect(

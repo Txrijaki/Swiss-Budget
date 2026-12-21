@@ -20,9 +20,10 @@ async function nav(page, name) {
   const desktop = page.locator('#nav');
   const root = await desktop.isVisible() ? desktop : page.locator('#mobileNav');
   const button = root.getByRole('button', { name, exact: true });
-  if (!(await button.isVisible()) && await page.locator('#mobileNav').isVisible())
-    await page.locator('#mobileMore summary').click();
-  await button.click();
+  if (!(await button.isVisible()) && await page.locator('#mobileNav').isVisible()) {
+    if (!(await page.locator('#view-more').isVisible())) await page.locator('#mobileMore').click();
+    await page.locator('#view-more').getByRole('button', { name, exact: true }).click();
+  } else await button.click();
 }
 
 async function reveal(page, selector) {
@@ -83,6 +84,7 @@ async function createExpense(
     count,
   },
 ) {
+  if (!(await page.locator('#exAmount').isVisible())) await page.locator('#quickExpense').click();
   await page.locator('#exAmount').fill(String(value));
   await page.locator('#exCategory').selectOption(category);
   await page.locator('#exType').selectOption(type);
