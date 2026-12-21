@@ -77,8 +77,9 @@
   .wrap {
     display: flex;
     flex-direction: column;
+    height: 100vh;
     height: 100dvh;
-    height: var(--visible-height, 100dvh);
+    height: min(100dvh, var(--visible-height, 100dvh));
     width: 100%;
     padding: 0;
     overflow: hidden;

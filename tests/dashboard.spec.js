@@ -137,6 +137,7 @@ test('January snapshot keeps carried data, historical confirmations and year com
   await start(page);
   await page.clock.setFixedTime(new Date('2027-02-01T12:00:00Z'));
   await page.reload();
+  await expect(page.locator('#view-dashboard')).toBeVisible();
   await amount(page, '#gross', 5000);
   await page.locator('#dashMonth').fill('2027-01');
   await expect(page.locator('#dashSource')).toContainText('2026-12');

@@ -30,6 +30,15 @@ const APP_SHELL = [
 const urls = new Set(
   APP_SHELL.map((path) => new URL(path, self.registration.scope).href),
 );
+let retiredOnNavigation = false;
+
+async function retireOldCaches() {
+  const keys = await caches.keys();
+  await Promise.all(
+    keys.filter((key) => key.startsWith('sbo-pwa-') && key !== CACHE_NAME)
+      .map((key) => caches.delete(key)),
+  );
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -46,13 +55,10 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      const keys = await caches.keys();
-      await Promise.all(
-        keys
-          .filter((key) => key.startsWith('sbo-pwa-') && key !== CACHE_NAME)
-          .map((key) => caches.delete(key)),
-      );
+      // Stop routing new requests through the old worker before retiring
+      // its cache. The previous fetch handler calls caches.open on misses.
       await self.clients.claim();
+      await retireOldCaches();
     })(),
   );
 });
@@ -65,6 +71,10 @@ self.addEventListener('fetch', (event) => {
   const key =
     request.mode === 'navigate' && urls.has(appHome) ? appHome : url.href;
   if (!urls.has(key)) return;
+  if (request.mode === 'navigate' && !retiredOnNavigation) {
+    retiredOnNavigation = true;
+    event.waitUntil(retireOldCaches());
+  }
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE_NAME);

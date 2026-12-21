@@ -2,7 +2,7 @@ const pageOrder = ['dashboard', 'budget', 'expenses', 'more'];
 const excluded = [
   'input', 'select', 'textarea', 'button', 'a', 'summary', 'label', 'dialog',
   '[contenteditable]', '[draggable]', '[data-order-item]', '[data-no-swipe]',
-  'svg', '.dash-ring', '.savings-plot', '.expense-scroll', '.history-chart',
+  'svg', '.dash-ring', '.savings-plot', '.history-chart',
 ].join(',');
 
 export const mobileLayout = matchMedia('(max-width: 1023px)');
@@ -17,6 +17,13 @@ export function bindMobileShell(viewport, { current, navigate, enabled, scrollPo
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let pointer, transition, frame;
   const section = (id) => document.getElementById('view-' + id);
+  function horizontallyScrollable(target) {
+    for (let element = target; element && element !== viewport; element = element.parentElement) {
+      if (element.scrollWidth > element.clientWidth + 1 &&
+          ['auto', 'scroll'].includes(getComputedStyle(element).overflowX)) return true;
+    }
+    return false;
+  }
 
   function clear(gesture) {
     for (const view of [gesture?.front, gesture?.back]) {
@@ -53,7 +60,7 @@ export function bindMobileShell(viewport, { current, navigate, enabled, scrollPo
 
   viewport.addEventListener('pointerdown', (event) => {
     if (!mobileLayout.matches || !enabled() || transition || !event.isPrimary ||
-        event.pointerType !== 'touch' || event.target.closest(excluded) ||
+        event.pointerType !== 'touch' || event.target.closest(excluded) || horizontallyScrollable(event.target) ||
         document.querySelector('dialog[open]') || document.activeElement?.matches('input, textarea, select, [contenteditable]') ||
         document.getSelection()?.type === 'Range') return;
     const index = pageOrder.indexOf(current());
