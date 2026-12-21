@@ -21,7 +21,7 @@ import {
   summarizeMonth,
   validMonth,
 } from './modules/finance.mjs';
-import { categoryList, categorySymbol, paymentDisplayName, WORDS } from './modules/expense-labels.mjs';
+import { categoryList, categorySymbol, paymentDisplayName, WORDS, INCOME, incomeCategory } from './modules/expense-labels.mjs';
 import {
   I18N,
   budgetName,
@@ -392,6 +392,9 @@ function translateAppearance() {
   $('settingsCategoriesSummary').textContent = WORDS[state.lang].categories;
   $('settingsCategoryLabel').textContent = WORDS[state.lang].catName;
   $('settingsCategorySave').textContent = WORDS[state.lang].catSave;
+  $('categoryDirectionLabel').textContent = INCOME[state.lang].direction;
+  for (const option of $('categoryDirection').options)
+    option.textContent = INCOME[state.lang][option.value];
   $('budgetSummaryDetailsLabel').textContent = ru ? 'Подробнее' : 'Details';
   $('calculationMethodTitle').textContent = ru ? 'Методика расчётов' : 'Berechnungsmethode';
   $('calculationMethodText').textContent = ru
@@ -1086,11 +1089,10 @@ async function saveCategory(item) {
   changingData = true;
   try {
     const next = structuredClone(state);
-    next.profiles
-      .find((candidate) => candidate.id === item.profileId)
-      .custom.push(row);
+    if (!incomeCategory(item.id))
+      next.profiles.find((candidate) => candidate.id === item.profileId).custom.push(row);
     await write((db) => db.saveCategory(item, next));
-    profile.custom.push(row);
+    if (!incomeCategory(item.id)) profile.custom.push(row);
   } finally {
     changingData = false;
   }
@@ -1253,16 +1255,17 @@ function bind() {
     event.preventDefault();
     const form = event.currentTarget, input = $('settingsCategoryName');
     const name = input.value.trim(), profile = activeProfile(), profileId = profile.id;
+    const income = $('categoryDirection').value === 'income';
     if (!name || changingData || blocked) return;
     form.inert = true;
     try {
       const data = await readPeriod(profileId, monthNow());
       if (profileId !== state.activeProfileId || current !== 'settings') return;
       const names = categoryList(profile, data.categories, state.lang);
-      if ([...names.values()].some((value) => value.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+      if ([...names].some(([id, value]) => incomeCategory(id) === income && value.toLocaleLowerCase() === name.toLocaleLowerCase())) {
         notify(WORDS[state.lang].catExists); return;
       }
-      await saveCategory({ id: 'cat-' + crypto.randomUUID(), profileId, name, createdAt: new Date().toISOString() });
+      await saveCategory({ id: (income ? 'income-cat-' : 'cat-') + crypto.randomUUID(), profileId, name, createdAt: new Date().toISOString() });
       periods.clear(); input.value = ''; notify(WORDS[state.lang].catAdded);
       if (profileId === state.activeProfileId && current === 'settings') await render();
     } catch (error) { writeError(error); }

@@ -355,3 +355,6 @@ input[role='switch']:checked::before { background: #fff; }
   #dashMonth::-webkit-date-and-time-value,
   #budgetMonth::-webkit-date-and-time-value { min-width: 0; text-align: start; }
 }
+
+.income-amount { color: var(--positive); }
+.category-add { flex-wrap: wrap; }

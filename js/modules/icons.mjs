@@ -1,5 +1,6 @@
 // Small local outline icon set, shared by navigation and categories.
 const paths = {
+  income: '<path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4"/>',
   theme: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',

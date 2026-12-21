@@ -1,7 +1,7 @@
-import { categoryList } from './expense-labels.mjs';
+import { categoryList, incomeCategory, INCOME } from './expense-labels.mjs';
 import { BASE, cents, MAX_CHF, validMonth } from './finance.mjs';
 import { budgetName, escapeHtml as esc, money } from './i18n.mjs';
-import { payrollKeys, zurichDate } from './months.mjs';
+import { payrollKeys, zurichDate, isIncome } from './months.mjs';
 import { payrollSummary } from './payroll-view.mjs';
 import { RESERVE_ID } from './payroll.mjs';
 
@@ -73,7 +73,7 @@ const WORDS = {
 export function createMonthView(root, api) {
   let generation = 0;
   let data, profile, month, lang, categories;
-  const t = (key) => WORDS[lang][key];
+  const t = (key) => WORDS[lang][key] ?? INCOME[lang][key];
   const showMoney = (value) =>
     value === null || value === undefined ? '—' : money(value / 100, lang, 2);
   const field = (
@@ -126,12 +126,13 @@ export function createMonthView(root, api) {
       ${payrollSummary(base?.payrollDetails, lang, base?.payrollCarried === true)}
       ${line('deductions', deductions.every(Number.isSafeInteger) ? deductions.reduce((a, b) => a + b, 0) : null)}
       ${['planned', 'plannedRecurring', 'confirmedRecurring', 'additionalExpenses', 'actualExpenses', 'plannedSavings', 'actualSavings'].map((key) => line(key, data[key])).join('')}
+      ${line('received', data.receivedIncome)}${line('forecast', data.forecastIncome)}
       <details><summary>${t('edit')}</summary>
         <form id="historySnapshotForm">
           <div class="grid three">${payrollKeys.map((key) => field(key, t(key), payroll[key] == null ? null : payroll[key] / 100, { min: base?.payrollDetails && key === 'net' ? -MAX_CHF : 0 })).join('')}</div>
           <h3>${t('budget')}</h3><div id="historyBudgetLines">${(base?.budget ?? []).map(budgetLine).join('')}</div>
           <button class="btn" type="button" id="historyAddBudget">${t('addBudget')}</button>
-          <h3>${t('recurring')}</h3><div id="historyScheduleLines">${recurring.map(recurringLine).join('')}</div>
+          <h3>${t('recurring')}</h3><div id="historyScheduleLines">${recurring.filter((row) => !isIncome(row)).map(recurringLine).join('')}</div>
           <button class="btn" type="button" id="historyAddRecurring">${t('addRecurring')}</button>
           <button class="btn primary" type="submit">${t('save')}</button>
         </form>
@@ -248,7 +249,7 @@ export function createMonthView(root, api) {
       ),
       payroll,
       budget: budget.length || data.base?.budget ? budget : null,
-      recurring,
+      recurring: [...previous.filter(isIncome), ...recurring],
       categories: data.base?.categories ?? data.categories,
     };
     form.inert = true;
@@ -278,7 +279,9 @@ export function createMonthView(root, api) {
         data.base?.categories ?? data.categories,
         lang,
       );
+      for (const id of categories.keys()) if (incomeCategory(id)) categories.delete(id);
       for (const row of data.base?.recurring ?? data.knownRecurring) {
+        if (isIncome(row)) continue;
         if (!categories.has(row.categoryId))
           categories.set(row.categoryId, row.categoryId);
       }

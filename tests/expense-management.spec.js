@@ -198,6 +198,7 @@ test('Zurich year boundary and skipped months preserve profile snapshots, real f
   await page.reload();
   await amount(page, '#gross', 5000);
   await nav(page, 'Budget');
+  await page.locator('[data-budget-view="plan"]').click();
   await amount(page, '[data-rowamount="food"]', 222);
   await nav(page, 'Ausgaben');
   await add(page, 'Dezember', 15, '2026-12-31');
@@ -270,7 +271,7 @@ test('Zurich year boundary and skipped months preserve profile snapshots, real f
   );
 
   const data = await backup(page);
-  expect(data.version).toBe(3);
+  expect(data.version).toBe(4);
   expect(data.observedMonth).toBe('2027-03');
   const months = data.months.filter((row) => row.month >= '2026-12');
   expect(months.map((row) => [row.profileId, row.month])).toEqual([
@@ -322,7 +323,7 @@ test('v2 backup restores unnamed operations without manufacturing old snapshots'
   });
   await expect(page.locator('#view-dashboard')).toBeVisible();
   const exported = await backup(page);
-  expect(exported.version).toBe(3);
+  expect(exported.version).toBe(4);
   expect(exported.months).toEqual([]);
   expect(exported.expenseData).toEqual(expenseData);
   await nav(page, 'Historie');
@@ -409,6 +410,7 @@ test('skipped months inherit a frozen plan from each previous month and distingu
   await amount(page, '#gross', 6000);
   await expect(page.locator('#net')).toHaveText(chf(5346));
   await nav(page, 'Budget');
+  await page.locator('[data-budget-view="plan"]').click();
   await amount(page, '[data-rowamount="food"]', 210);
   await nav(page, 'Ausgaben');
   await add(

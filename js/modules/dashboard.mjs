@@ -1,5 +1,5 @@
 import { cents } from './finance.mjs';
-import { monthTotals, budgetCategory } from './months.mjs';
+import { monthTotals, budgetCategory, isIncome } from './months.mjs';
 
 export function previousMonth(month) {
   const [year, m] = month.split('-').map(Number);
@@ -31,7 +31,10 @@ export function dashboard(base, rows, mode) {
       : planned === null
         ? null
         : planned + (mode === 'total' ? additionalExpenses : 0);
-  const balance = net === null || spending === null ? null : net - spending;
+  const income = mode === 'actual' ? totals.receivedIncome : totals.forecastIncome;
+  const balance = net === null || spending === null || income === null
+    ? null
+    : net + income - spending;
   const schedule = [
     ...(base?.budget ?? []).map((row) => ({
       ...row,
@@ -39,9 +42,9 @@ export function dashboard(base, rows, mode) {
       budgetId: row.id,
       categoryId: budgetCategory(row),
     })),
-    ...(base?.recurring ?? rows.filter((row) => row.type === 'recurring')).map(
-      (row) => ({ ...row, amount: cents(row.amount) }),
-    ),
+    ...(base?.recurring ?? rows.filter((row) => row.type === 'recurring'))
+      .filter((row) => !isIncome(row))
+      .map((row) => ({ ...row, amount: cents(row.amount) })),
   ];
   const payments = new Map();
   const categories = new Map();
