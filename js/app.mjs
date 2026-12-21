@@ -278,7 +278,7 @@ function show(page, remember = false) {
   mobileShell?.cancel();
   const profileId = state.activeProfileId;
   const currentView = $('view-' + current);
-  if (changed && mobileLayout.matches && currentView)
+  if (changed && mobileLayout.matches && currentView && current !== 'onboarding')
     scrollPositions.set(profileId + '/' + current, currentView.scrollTop);
   if (changed && remember) history.pushState({ page }, '', '#' + page);
   if (changed && current === 'dashboard' && page === 'history' && validMonth($('dashMonth').value)) {
@@ -311,7 +311,7 @@ function show(page, remember = false) {
   if (restore) view.scrollTop = position;
   if (changed && !mobileLayout.matches) window.scrollTo(0, 0);
   return render().then(() => {
-    if (restore && current === page && state.activeProfileId === profileId && view.scrollTop < position)
+    if (restore && position > 0 && current === page && state.activeProfileId === profileId && view.scrollTop < position)
       view.scrollTop = position;
   });
 }
@@ -400,8 +400,8 @@ function translate() {
   $('brandSub').textContent = tr('brandSub');
   $('localNote').textContent = tr('localNote');
   $('language').textContent = state.lang === 'de' ? 'RU' : 'DE';
-  for (const id of ['language', 'theme'])
-    $(id).setAttribute('aria-label', tr(id));
+  $('language').setAttribute('aria-label', $('language').textContent + ' · ' + tr('language'));
+  $('theme').setAttribute('aria-label', tr('theme'));
   $('historyMonth').placeholder = tr('monthFormat');
   syncSalaryLabel();
   storageMessage(statusKey);
