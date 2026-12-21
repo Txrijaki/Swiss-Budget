@@ -1,3 +1,4 @@
+import { icon as svgIcon } from './modules/icons.mjs';
 import { createDashboard } from './modules/dashboard-view.mjs';
 import { holdConfirmation, renderSavings } from './modules/arctic-view.mjs';
 import { bindMobileShell, feedback, mobileLayout } from './modules/mobile-shell.mjs';
@@ -38,12 +39,12 @@ import { ConflictError, openStore, readLegacy } from './modules/storage.mjs';
 
 const $ = (id) => document.getElementById(id);
 const NAV = [
-  ['dashboard', 'navDash', '⌂'],
-  ['budget', 'navBudget', '▤'],
-  ['expenses', 'navExpenses', '≡'],
-  ['history', 'navHistory', '◷'],
-  ['goals', 'navGoals', '◎'],
-  ['settings', 'navSettings', '⚙︎'],
+  ['dashboard', 'navDash'],
+  ['budget', 'navBudget'],
+  ['expenses', 'navExpenses'],
+  ['history', 'navHistory'],
+  ['goals', 'navGoals'],
+  ['settings', 'navSettings'],
 ];
 const PROFILE_FIELDS = {
   profileName: 'name',
@@ -89,7 +90,7 @@ let current = 'onboarding',
   changingData = false;
 let payrollProfile, payrollInputs, cachedPayroll, displayedMonth;
 let setupStep = 0, pendingProfile, budgetPeriod;
-let mobileShell, budgetEditor, budgetView = 'payments';
+let mobileShell, budgetEditor, budgetView = 'payments', budgetComparisonOpen = false;
 function syncBudgetView() {
   const planning = budgetView === 'plan';
   $('budgetEdit').hidden = !planning || budgetPeriod !== zurichDate().slice(0, 7);
@@ -238,7 +239,7 @@ function renderProfileSelector() {
 
 function renderNav(rebuild = false) {
   const main = ['dashboard', 'budget', 'expenses'];
-  const makeButton = ([page, key, glyph]) => {
+  const makeButton = ([page, key]) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.view = page;
@@ -247,7 +248,7 @@ function renderNav(rebuild = false) {
     const icon = document.createElement('span');
     icon.setAttribute('aria-hidden', 'true');
     icon.className = 'nav-icon';
-    icon.textContent = glyph;
+    icon.innerHTML = svgIcon(({ dashboard: 'home', budget: 'budget', expenses: 'expenses', history: 'history', goals: 'goals', settings: 'settings', more: 'more' })[page]);
     const caption = document.createElement('span');
     caption.className = 'nav-caption';
     caption.textContent = text;
@@ -260,7 +261,7 @@ function renderNav(rebuild = false) {
   };
   if (rebuild || !$('nav').children.length) {
     $('nav').replaceChildren(...NAV.map((item) => makeButton(item)));
-    const more = makeButton(['more', 'navMore', '···']);
+    const more = makeButton(['more', 'navMore']);
     more.id = 'mobileMore';
     $('moreLinks').replaceChildren(...NAV.filter(([page]) => !main.includes(page)).map(makeButton));
     $('mobileNav').replaceChildren(...main.map((page) => makeButton(NAV.find(([id]) => page === id))), more);
@@ -387,6 +388,23 @@ function translateAppearance() {
   $('sidebarToggle').setAttribute('aria-label', ru ? 'Свернуть или развернуть навигацию' : 'Navigation ein- oder ausklappen');
   [...$('budgetSegments').children].forEach((button, i) => button.textContent = ru ? ['Платежи', 'Бюджет месяца'][i] : ['Zahlungen', 'Monatsbudget'][i]);
   $('informationTitle').textContent = ru ? 'Информация' : 'Information';
+  $('categoriesTitle').textContent = ru ? 'Категории' : 'Kategorien';
+  $('settingsCategoriesSummary').textContent = WORDS[state.lang].categories;
+  $('settingsCategoryLabel').textContent = WORDS[state.lang].catName;
+  $('settingsCategorySave').textContent = WORDS[state.lang].catSave;
+  $('budgetSummaryDetailsLabel').textContent = ru ? 'Подробнее' : 'Details';
+  $('calculationMethodTitle').textContent = ru ? 'Методика расчётов' : 'Berechnungsmethode';
+  $('calculationMethodText').textContent = ru
+    ? 'Месячное брутто учитывает 12 или 13 выплат. Нетто рассчитывается после удержаний и налогов. План включает регулярные платежи и бюджетные позиции; накопления для цели рассчитаны по плановому остатку.'
+    : 'Das Monatsbrutto berücksichtigt 12 oder 13 Zahlungen. Netto entsteht nach Abzügen und Steuern. Der Plan umfasst regelmässige Zahlungen und Budgetpositionen; das Sparziel basiert auf dem geplanten Rest.';
+  $('deductionsInfo').textContent = ru ? 'Автоматические удержания учитывают параметры профиля и выбранный год. NBU обычно оплачивает работник; BUV — работодатель.' : 'Automatische Abzüge berücksichtigen Profil und gewähltes Jahr. NBU trägt üblicherweise der Arbeitnehmer, BUV der Arbeitgeber.';
+  $('ratesTitle').textContent = ru ? 'Источники ставок' : 'Quellen der Ansätze';
+  $('ratesText').textContent = ru
+    ? 'Социальные взносы рассчитываются по локальным правилам за выбранный год. Налоговые суммы вводятся вручную, если автоматический расчёт недоступен.'
+    : 'Sozialbeiträge folgen den lokalen Regeln des gewählten Jahres. Steuerbeträge werden manuell erfasst, wenn keine automatische Berechnung verfügbar ist.';
+  $('theme').innerHTML = svgIcon('theme');
+  $('sidebarToggle').innerHTML = svgIcon('menu');
+  $('quickExpense').innerHTML = svgIcon('plus');
   $('quickExpense').setAttribute('aria-label', ru ? 'Добавить расход' : 'Ausgabe hinzufügen');
   $('appearance').replaceChildren(...(ru ? ['Светлая', 'Тёмная', 'Системная'] : ['Hell', 'Dunkel', 'System']).map((name, i) => new Option(name, ['light', 'dark', 'system'][i])));
   $('glassQuality').replaceChildren(...(ru ? ['Автоматически', 'Полные', 'Упрощённые'] : ['Automatisch', 'Full Glass', 'Lite Glass']).map((name, i) => new Option(name, ['auto', 'full', 'lite'][i])));
@@ -514,6 +532,9 @@ function paintHome(actual, total) {
 async function renderDashboard(profile, isCurrent) {
   const today = zurichDate().slice(0, 7);
   const { month, mode } = dash.prepare(profile, state.lang, today);
+  $('homeBalanceLabel').textContent = mode === 'actual' ? tr('availableNow') :
+    mode === 'budget' ? (state.lang === 'ru' ? 'Остаток по бюджету' : 'Rest nach Budget') :
+      (state.lang === 'ru' ? 'Остаток с расходами' : 'Rest mit Ausgaben');
   renderSavings($('dashboardSavings'), activeHistory(), month, state.lang, (value) => money(value, 2), tr('noHistory'));
   const key = profile.id + '/' + month;
   if (homeKey !== key) paintHome(null, null);
@@ -701,8 +722,6 @@ function paintBudgetTotals(profile, summary, data, status, report) {
     groups.append(note);
   } else {
     const names = categoryList(profile, categories, state.lang);
-    const w = WORDS[state.lang];
-    const amount = (value) => value === null ? '—' : cash(value);
     groups.innerHTML =
       (summary.reserve?.amount === null
         ? `<p class="notice warn">${payrollText(state.lang, 'incomplete')}</p>`
@@ -713,8 +732,17 @@ function paintBudgetTotals(profile, summary, data, status, report) {
           (row) =>
             `<div class="line"><span>${esc(names.get(row.categoryId) ?? WORDS[state.lang].uncat)}</span><b>${money(row.amount / 100, 2)}</b></div>`,
         )
-        .join('') +
-      `<details><summary>${state.lang === 'ru' ? 'Категории и оплаты' : 'Kategorien und Zahlungen'}</summary>
+        .join('');
+
+  }
+}
+
+function paintBudgetComparison(profile, report) {
+  const names = categoryList(profile, report.base?.categories ?? [], state.lang);
+  const w = WORDS[state.lang];
+  const amount = (value) => value === null ? '—' : cash(value);
+  $('budgetComparison').innerHTML =
+      `<details ${budgetComparisonOpen ? 'open' : ''}><summary>${state.lang === 'ru' ? 'Категории и оплаты' : 'Kategorien und Zahlungen'}</summary>
         <div class="budget-categories">${[...report.categories.values()].map((item) =>
           `<div class="notice"><b>${esc(names.get(item.id) ?? w.uncat)}</b>
             <div class="line"><span>Budget</span><b>${amount(item.plan)}</b></div>
@@ -723,16 +751,17 @@ function paintBudgetTotals(profile, summary, data, status, report) {
             ${item.plan > 0 && item.actual !== null ? `<progress aria-label="${esc(names.get(item.id) ?? w.uncat)}" max="${item.plan}" value="${Math.min(item.plan, item.actual)}"></progress>` : ''}
           </div>`).join('')}</div>
         </details>`;
-  }
 }
 
 function paintBudgetPayments(profile, report, month, status) {
   paintBudgetOverview(report);
   const panel = $('budgetPayments');
   if (status) {
+    $('budgetComparison').replaceChildren();
     panel.textContent = tr(status);
     return;
   }
+  paintBudgetComparison(profile, report);
   const open = panel.querySelector('details')?.open ?? true;
   const previousDate = $('budgetDate')?.value;
   const today = zurichDate();
@@ -895,6 +924,7 @@ async function render({ rebuildBudget = true } = {}) {
     $('dashSalary').hidden = !!profile.payroll?.enabled;
     renderPayrollSettings(profile, state.lang, zurichDate().slice(0, 7));
     renderDeductions('deductionRows', profile, payroll(profile));
+    await renderSettingsCategories(profile, isCurrent);
     return;
   }
   if (page === 'history') {
@@ -999,6 +1029,25 @@ async function render({ rebuildBudget = true } = {}) {
     if (!isCurrent()) return;
     readError(error);
     paint(null, 'expenseUnavailable');
+  }
+}
+
+async function renderSettingsCategories(profile, isCurrent) {
+  const root = $('settingsCategoryList');
+  root.setAttribute('aria-busy', 'true');
+  try {
+    const data = await readPeriod(profile.id, monthNow());
+    if (!isCurrent()) return;
+    const categories = categoryList(profile, data.categories, state.lang);
+    const words = WORDS[state.lang];
+    root.innerHTML = [...categories].map(([id, name]) => {
+      const archived = Object.hasOwn(profile.archivedCategories ?? {}, id);
+      return `<div class="line settings-category"><span><span class="category-symbol" aria-hidden="true">${categorySymbol(id)}</span>${esc(name)}</span><button class="btn" type="button" data-category-archive="${esc(id)}" data-category-name="${esc(name)}">${archived ? words.restore : words.archive}</button></div>`;
+    }).join('');
+  } catch (error) {
+    if (isCurrent()) { root.textContent = WORDS[state.lang].readError; readError(error); }
+  } finally {
+    if (isCurrent()) root.setAttribute('aria-busy', 'false');
   }
 }
 
@@ -1197,6 +1246,41 @@ async function importJson(file) {
 }
 
 function bind() {
+  $('budgetComparison').addEventListener('toggle', (event) => {
+    if (event.target.matches('details')) budgetComparisonOpen = event.target.open;
+  }, true);
+  $('settingsCategoryForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget, input = $('settingsCategoryName');
+    const name = input.value.trim(), profile = activeProfile(), profileId = profile.id;
+    if (!name || changingData || blocked) return;
+    form.inert = true;
+    try {
+      const data = await readPeriod(profileId, monthNow());
+      if (profileId !== state.activeProfileId || current !== 'settings') return;
+      const names = categoryList(profile, data.categories, state.lang);
+      if ([...names.values()].some((value) => value.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+        notify(WORDS[state.lang].catExists); return;
+      }
+      await saveCategory({ id: 'cat-' + crypto.randomUUID(), profileId, name, createdAt: new Date().toISOString() });
+      periods.clear(); input.value = ''; notify(WORDS[state.lang].catAdded);
+      if (profileId === state.activeProfileId && current === 'settings') await render();
+    } catch (error) { writeError(error); }
+    finally { form.inert = false; }
+  });
+  $('settingsCategoryList').addEventListener('click', async ({ target }) => {
+    const button = target.closest('[data-category-archive]');
+    if (!button || blocked || changingData) return;
+    const profileId = state.activeProfileId;
+    button.disabled = true;
+    try {
+      await archiveCategory(profileId, button.dataset.categoryArchive, button.dataset.categoryName);
+      periods.clear(); notify(WORDS[state.lang].categorySaved);
+      if (profileId === state.activeProfileId && current === 'settings') await render();
+    } catch (error) { writeError(error); }
+    finally { button.disabled = false; }
+  });
+
   const preference = $('swipePreference');
   preference.checked = readUi('swipe') !== 'off';
   preference.onchange = () => saveUi('swipe', preference.checked ? 'on' : 'off');

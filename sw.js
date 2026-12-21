@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sbo-pwa-v19';
+const CACHE_NAME = 'sbo-pwa-v20';
 const APP_SHELL = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const APP_SHELL = [
   './mobile.css',
   './js/app.mjs',
   './js/modules/expense-labels.mjs',
+  './js/modules/icons.mjs',
   './js/modules/expenses.mjs',
   './js/modules/finance.mjs',
   './js/modules/i18n.mjs',

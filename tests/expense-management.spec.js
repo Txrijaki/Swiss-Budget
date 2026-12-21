@@ -85,17 +85,18 @@ test('archived categories retain IDs and history, allow legacy edits and can be 
   page,
 }) => {
   await start(page);
+  await nav(page, 'Einstellungen');
+  await page.locator('#settingsCategories:not([open]) > summary').click();
+  await page.locator('#settingsCategoryName').fill('Archivtest');
+  await page.locator('#settingsCategoryForm button').click();
+  await expect(page.locator('#settingsCategoryList')).toContainText('Archivtest');
+  const id = await page.locator('[data-category-name="Archivtest"]').getAttribute('data-category-archive');
   await nav(page, 'Ausgaben');
-  await page.locator('#exNewCat').click();
-  await page.locator('#exNewCatName').fill('Archivtest');
-  await page.locator('#exSaveCat').click();
-  await expect(page.locator('#exCategory option:checked')).toHaveText(
-    'Archivtest',
-  );
-  const id = await page.locator('#exCategory').inputValue();
   await add(page, 'Beleg', 21.25, '2026-07-01', id);
-  await page.locator('#exCategories summary').click();
-  await page.locator('[data-ex-archive="' + id + '"]').click();
+  await nav(page, 'Einstellungen');
+  if (!(await page.locator('#settingsCategories').evaluate((el) => el.open))) await page.locator('#settingsCategories > summary').click();
+  await page.locator('[data-category-archive="' + id + '"]').click();
+  await nav(page, 'Ausgaben');
   await expect(
     page.locator('#exCategory option[value="' + id + '"]'),
   ).toHaveCount(0);
@@ -111,8 +112,10 @@ test('archived categories retain IDs and history, allow legacy edits and can be 
     page.locator('#exCategory option[value="' + id + '"]'),
   ).toHaveCount(0);
   await expect(page.locator('.expense-table')).toContainText('Archivtest');
-  await page.locator('#exCategories summary').click();
-  await page.locator('[data-ex-archive="' + id + '"]').click();
+  await nav(page, 'Einstellungen');
+  if (!(await page.locator('#settingsCategories').evaluate((el) => el.open))) await page.locator('#settingsCategories > summary').click();
+  await page.locator('[data-category-archive="' + id + '"]').click();
+  await nav(page, 'Ausgaben');
   await expect(
     page.locator('#exCategory option[value="' + id + '"]'),
   ).toHaveCount(1);

@@ -87,7 +87,7 @@ export function createDashboard({ cash, tr, refresh, persist, open, openBudget }
         ...defaults,
       ]),
     ];
-    const hidden = new Set(settings.hidden);
+    const hidden = new Set(settings.hidden ?? ['overview']);
     const positions = { dashBlocks: 0, homeExtraBlocks: 0, homeGoalSlot: 0 };
     $('dashOrder').innerHTML =
       order
