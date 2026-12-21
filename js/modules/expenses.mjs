@@ -1,5 +1,5 @@
-import { expenseTotals, zurichDate } from './months.mjs';
-import { categoryList, categorySymbol, paymentDisplayName, WORDS } from './expense-labels.mjs';
+import { expenseTotals, incomeTotals, isIncome, zurichDate } from './months.mjs';
+import { categoryList, categorySymbol, paymentDisplayName, WORDS, INCOME, incomeCategory } from './expense-labels.mjs';
 import {
   cents,
   localDate,
@@ -16,6 +16,7 @@ const TYPES = {
   'one-time': 'once',
 };
 const fields = [
+  'exDirection',
   'exName',
   'exAmount',
   'exCategory',
@@ -65,6 +66,7 @@ export function createExpenses(root, api) {
 
   const defaults = () => ({
     exFilter: 'all',
+    exDirectionFilter: 'all',
     exSearch: '',
     exMin: '',
     exMax: '',
@@ -73,7 +75,7 @@ export function createExpenses(root, api) {
   });
 
   const activeFilters = () => [
-    month !== localDate().slice(0, 7), endMonth, filters.exFilter !== 'all',
+    month !== localDate().slice(0, 7), endMonth, filters.exFilter !== 'all', filters.exDirectionFilter !== 'all',
     filters.exMin !== '', filters.exMax !== '', filters.exFilterType,
     filters.exSort !== 'newest',
   ].filter(Boolean).length;
@@ -87,6 +89,7 @@ export function createExpenses(root, api) {
         (row) =>
           (!focus?.operation || focus.operation === row.id) &&
           (filters.exFilter === 'all' || row.categoryId === filters.exFilter) &&
+          (filters.exDirectionFilter === 'all' || isIncome(row) === (filters.exDirectionFilter === 'income')) &&
           matchesType(row, filters.exFilterType) &&
           (filters.exMin === '' || cents(row.amount) >= cents(filters.exMin)) &&
           (filters.exMax === '' || cents(row.amount) <= cents(filters.exMax)) &&
@@ -110,12 +113,15 @@ export function createExpenses(root, api) {
     const source = period.journal ?? period.rows;
     const known = period.journalKnown || expenseTotals(source).count !== null;
     const actual = expenseTotals(visible, known).actualExpenses;
-    const plans = visible.filter((row) => row.type === 'recurring');
+    const plans = visible.filter((row) => !isIncome(row) && row.type === 'recurring');
+    const knownIncome = period.journalKnown || incomeTotals(source, [], false).receivedIncome !== null;
+    const income = incomeTotals(visible, [], knownIncome).receivedIncome;
+    const labels = INCOME[lang];
     const chronological = ['newest', 'oldest'].includes(filters.exSort);
     const formatDate = new Intl.DateTimeFormat(lang === 'ru' ? 'ru-CH' : 'de-CH', { dateStyle: 'medium', timeZone: 'UTC' });
     return `
         ${focus?.operation ? '<div class="hint">' + t('count') + ' · ' + visible.length + ' · ' + t('clear') + ' ↑</div>' : ''}
-        <p id="exFiltered" role="status" data-filtered="${!!(focus || query || activeFilters())}">${t('filtered')} <b id="exFilteredCount">${visible.length}</b>
+        <p id="exFiltered" role="status" data-filtered="${!!(focus || query || activeFilters())}">${t('filtered')} <b id="exFilteredCount">${visible.length}</b> · ${labels.received} <b>${income === null ? '—' : currency(income / 100)}</b>
           · ${t('total')} <b id="exFilteredTotal">${actual === null ? '—' : currency(actual / 100)}</b>${
             plans.length
               ? ` · ${t('scheduled')} <b id="exFilteredPlan">${currency(plans.reduce((sum, row) => sum + cents(row.amount), 0) / 100)}</b>`
@@ -135,11 +141,11 @@ export function createExpenses(root, api) {
                   ${row.name ? `<div class="hint">${esc(categories.get(row.categoryId) ?? t('uncat'))}</div>` : ''}
                   ${row.note ? `<div class="hint">${esc(row.note)}</div>` : ''}
                 </td>
-                <td>${currency(row.amount)}</td>
-                <td><span class="pill">${t(row.type === 'recurring-payment' ? 'paid' : (TYPES[row.type] ?? 'regular'))}</span></td>
+                <td class="${isIncome(row) ? 'income-amount' : ''}">${row.type === 'recurring' ? '' : isIncome(row) ? '+' : '−'}${currency(row.amount)}</td>
+                <td><span class="pill">${isIncome(row) ? labels[row.type === 'recurring-payment' ? 'confirmed' : row.type === 'recurring' ? 'planned' : 'income'] : t(row.type === 'recurring-payment' ? 'paid' : (TYPES[row.type] ?? 'regular'))}</span></td>
                 <td>${
                   row.type === 'recurring-payment'
-                    ? `<button class="btn" type="button" data-undo-payment="${esc(row.id)}">${t('undo')}</button>`
+                    ? `<button class="btn" type="button" data-undo-payment="${esc(row.id)}"> ${isIncome(row) ? labels.undo : t('undo')}</button>`
                     : `<button class="btn" type="button" data-ex-edit="${esc(row.id)}">${t('edit')}</button>
                      <button class="btn" type="button" data-ex-del="${esc(row.id)}">${t('del')}</button>`
                 }</td>
@@ -158,11 +164,14 @@ export function createExpenses(root, api) {
     const { rows } = period;
     const edit = (period.journal ?? rows).find((row) => row.id === editing);
     const type = draft?.exType ?? edit?.type ?? 'regular';
+    const direction = draft?.exDirection || (edit && isIncome(edit) ? 'income' : 'expense');
+    const labels = INCOME[lang];
     const selection = draft?.exCategory || edit?.categoryId;
     const archived = profile.archivedCategories ?? {};
     const categoryOptions = new Map(
       [...categories].filter(
-        ([id]) => !Object.hasOwn(archived, id) || id === edit?.categoryId,
+        ([id]) => (incomeCategory(id) === (direction === 'income') || id === edit?.categoryId && direction === (isIncome(edit) ? 'income' : 'expense')) &&
+          (!Object.hasOwn(archived, id) || id === edit?.categoryId),
       ),
     );
     if (
@@ -194,13 +203,15 @@ export function createExpenses(root, api) {
     const paymentName = (row) =>
       esc(paymentDisplayName(row, lang, profile) || categories.get(row.categoryId) || t('uncat'));
     const totals = expenseTotals(rows, period.known);
+    const income = incomeTotals(rows, planned, period.known);
+    const expensePlans = planned.filter((row) => !isIncome(row));
     const display = (amount) =>
       amount === null ? '—' : currency(amount / 100);
     const plannedAmount = (entries) =>
       period.known || planned.length ? sum(entries) : '—';
     root.innerHTML = `
       <div class="kicker">${t('kicker')}</div>
-      <h1 class="h1">${t('title')}</h1>
+      <h1 class="h1">${labels.journal}</h1>
       <div class="expense-period-slot" id="exPeriodSlot">
         <div class="field" id="exPeriodField">
           <label for="exMonth">${t('month')}</label>
@@ -209,12 +220,15 @@ export function createExpenses(root, api) {
       </div>
       <div class="grid stats expense-stats">
         <div class="card stat"><label>${t('totalShort')}</label><strong id="exTotal">${display(totals.actualExpenses)}</strong><small>${month}</small></div>
+        <div class="card stat"><label>${labels.received}</label><strong class="income-amount" id="exIncome">${display(income.receivedIncome)}</strong></div>
         <div class="card stat"><label>${t('additional')}</label><strong id="exExtra">${display(totals.additionalExpenses)}</strong></div>
-        <div class="card stat"><label>${t('count')}</label><strong id="exCount">${totals.count ?? '—'}</strong><small>${t('list')}</small></div>
+        <div class="card stat"><label>${t('count')}</label><strong id="exCount">${totals.count ?? '—'}</strong><small>${labels.journal}</small></div>
       </div>
       <div class="card expense-entry" id="exComposer">
-        <h2>${edit ? t('update') : t('title')}</h2>
+        <h2>${edit ? t('update') : labels[direction]}</h2>
         <form id="expenseForm">
+          <div class="field"><label for="exDirection">${labels.direction}</label>
+            <select id="exDirection" ${edit ? 'disabled' : ''}>${options(new Map([['expense', labels.expense], ['income', labels.income]]), direction)}</select></div>
           <div class="grid three">
             <div class="field">
               <label for="exName">${t('name')}</label>
@@ -235,9 +249,9 @@ export function createExpenses(root, api) {
             <div class="field">
               <label for="exType">${t('type')}</label>
               <select id="exType" aria-describedby="exRecurringHint">
-                ${options(new Map(Object.entries(TYPES).map(([id, key]) => [id, t(key)])), type)}
+                ${options(new Map(Object.entries(TYPES).map(([id, key]) => [id, direction === 'income' ? labels[key] ?? t(key) : t(key)])), type)}
               </select>
-              <div class="hint ${type === 'recurring' ? '' : 'hide'}" id="exRecurringHint">${t('recurringHint')}</div>
+              <div class="hint ${type === 'recurring' ? '' : 'hide'}" id="exRecurringHint">${direction === 'income' ? labels.recurring : t('recurringHint')}</div>
             </div>
             <div class="field expense-note">
               <label for="exNote">${t('note')}</label>
@@ -245,20 +259,20 @@ export function createExpenses(root, api) {
             </div>
           </div>
           <div class="actions">
-            <button class="btn primary" type="submit">${edit ? t('update') : t('add')}</button>
+            <button class="btn primary" type="submit">${edit ? t('update') : direction === 'income' ? labels.save : t('add')}</button>
             ${edit ? `<button class="btn" id="exCancel" type="button">${t('cancel')}</button>` : ''}
           </div>
         </form>
       </div>
       <div class="card expense-entry">
-        <h2>${t('payments')} · ${month}</h2>
-        <div class="line"><span>${t('scheduled')}</span><b id="exScheduled">${plannedAmount(planned)}</b></div>
+        <h2>${paymentRows.some(isIncome) ? labels.paymentTitle : t('payments')} · ${month}</h2>
+        <div class="line"><span>${t('scheduled')}</span><b id="exScheduled">${plannedAmount(expensePlans)}</b></div>
         <div class="line"><span>${t('paid')}</span><b id="exPaid">${display(totals.confirmedRecurring)}</b></div>
-        <div class="line"><span>${t('remaining')}</span><b id="exRemaining">${plannedAmount(planned.filter((row) => !paid.has(row.id)))}</b></div>
+        <div class="line"><span>${t('remaining')}</span><b id="exRemaining">${plannedAmount(expensePlans.filter((row) => !paid.has(row.id)))}</b></div>
         ${
           planned.some((row) => !paid.has(row.id)) && month <= today.slice(0, 7)
             ? `<div class="field">
-          <label for="exPaymentDate">${t('paymentDate')}</label>
+          <label for="exPaymentDate">${paymentRows.some(isIncome) ? labels.paymentDate : t('paymentDate')}</label>
           <input id="exPaymentDate" type="date" min="${month}-01" max="${today}" value="${
             paymentDate?.startsWith(month + '-')
               ? esc(paymentDate)
@@ -274,12 +288,12 @@ export function createExpenses(root, api) {
             const actual =
               row.type === 'recurring-payment' ? row : paid.get(row.id);
             return `<div class="line payment-line">
-            <span><b>${paymentName(actual ?? row)}</b><br>${t(actual ? 'paid' : 'unpaid')} · ${currency((actual ?? row).amount)}${actual ? ' · ' + esc(actual.date) : ''}</span>
+            <span><b>${paymentName(actual ?? row)}</b><br>${isIncome(row) ? labels[actual ? 'confirmed' : 'planned'] : t(actual ? 'paid' : 'unpaid')} · ${currency((actual ?? row).amount)}${actual ? ' · ' + esc(actual.date) : ''}</span>
             ${
               actual
-                ? `<button class="btn" type="button" data-undo-payment="${esc(actual.id)}">${t('undo')}</button>`
+                ? `<button class="btn" type="button" data-undo-payment="${esc(actual.id)}">${isIncome(row) ? labels.undo : t('undo')}</button>`
                 : month <= today.slice(0, 7)
-                  ? `<button class="btn" type="button" data-confirm-payment="${esc(row.id)}">${t('confirmPayment')}</button>`
+                  ? `<button class="btn" type="button" data-confirm-payment="${esc(row.id)}">${isIncome(row) ? labels.confirm : t('confirmPayment')}</button>`
                   : ''
             }
           </div>`;
@@ -295,6 +309,7 @@ export function createExpenses(root, api) {
         </div>
         <div id="exAdvancedFilters">
           <div class="grid expense-filters" id="exFilterFields">
+          <div class="field"><label for="exDirectionFilter">${labels.direction}</label><select id="exDirectionFilter">${options(new Map([['all', t('all')], ['expense', labels.expense], ['income', labels.income]]), filters.exDirectionFilter)}</select></div>
           <div class="field"><label for="exEndMonth">${t('endMonth')}</label>
             <input id="exEndMonth" type="month" value="${endMonth}" placeholder="YYYY-MM"></div>
           <div class="field">
@@ -353,6 +368,7 @@ export function createExpenses(root, api) {
       if (target) {
         month = target.month;
         filters.exFilter = target.category;
+        filters.exDirectionFilter = 'expense';
         filters.exFilterType = target.operation
           ? 'actual'
           : ({
@@ -435,6 +451,7 @@ export function createExpenses(root, api) {
             id: editing ?? 'exp-' + crypto.randomUUID(),
             profileId,
             amount,
+            ...(input.exDirection === 'income' ? { direction: 'income' } : {}),
             date: input.exDate,
             categoryId: input.exCategory,
             name: input.exName.trim(),
@@ -466,7 +483,11 @@ export function createExpenses(root, api) {
   });
 
   root.addEventListener('change', ({ target }) => {
-    if (target.id === 'exType') {
+    if (target.id === 'exDirection') {
+      draft = { ...capture(), exCategory: '' };
+      paint();
+      byId('exDirection').focus({ preventScroll: true });
+    } else if (target.id === 'exType') {
       byId('exRecurringHint').classList.toggle(
         'hide',
         target.value !== 'recurring',
@@ -528,8 +549,10 @@ export function createExpenses(root, api) {
         'paymentSaved',
       );
     }
-    if (button.dataset.undoPayment && confirm(t('confirmUndo'))) {
+    if (button.dataset.undoPayment) {
       const id = button.dataset.undoPayment;
+      const receipt = (period.journal ?? period.rows).find((row) => row.id === id);
+      if (!receipt || !confirm(isIncome(receipt) ? INCOME[lang].undo + '?' : t('confirmUndo'))) return;
       formAction(
         root,
         (profileId) => api.undoPayment(profileId, id),

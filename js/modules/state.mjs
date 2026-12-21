@@ -16,7 +16,7 @@ import {
   validPayrollSnapshot,
 } from './payroll.mjs';
 
-export const BACKUP_VERSION = 3;
+export const BACKUP_VERSION = 4;
 export const LEGACY_KEY = 'sbo_v2';
 
 const defaults = {
@@ -356,9 +356,12 @@ export function migrateLegacy(raw, expenseData) {
 export function decodeBackup(backup) {
   requireData(isObject(backup));
   const strict = Object.hasOwn(backup, 'version');
+  const hasSnapshots = [3, BACKUP_VERSION].includes(backup.version);
+  const validDirection = (row) => row.direction === undefined || row.direction === 'expense' ||
+    (backup.version === BACKUP_VERSION && row.direction === 'income' && !(typeof row.scheduleId === 'string' && row.scheduleId.startsWith('budget:')));
   if (strict)
     requireData(
-      [2, BACKUP_VERSION].includes(backup.version) && isObject(backup.state),
+      [2, 3, BACKUP_VERSION].includes(backup.version) && isObject(backup.state),
     );
   else {
     const raw = backup.state ?? backup;
@@ -405,12 +408,13 @@ export function decodeBackup(backup) {
     data.expenses,
     (x) => {
       return (
+        validDirection(x) &&
         validDate(x.date) &&
         id(x.categoryId) &&
         finiteMoney(strict ? x.amount : Number(x.amount)) &&
         Number(x.amount) > 0 &&
         (['regular', 'recurring', 'one-time'].includes(x.type ?? 'regular') ||
-          (backup.version === BACKUP_VERSION &&
+          (hasSnapshots &&
             x.type === 'recurring-payment' &&
             id(x.scheduleId) &&
             validMonth(x.paymentMonth) &&
@@ -423,6 +427,7 @@ export function decodeBackup(backup) {
       date: x.date,
       categoryId: x.categoryId,
       amount: Number(x.amount),
+      ...(x.direction === 'income' ? { direction: x.direction } : {}),
       ...(typeof x.name === 'string' ? { name: x.name } : {}),
       ...(x.type === 'recurring-payment'
         ? { scheduleId: x.scheduleId, paymentMonth: x.paymentMonth }
@@ -436,13 +441,13 @@ export function decodeBackup(backup) {
   const expenseData = { expenses, categories };
   const state = normalizeState(backup.state ?? backup, expenseData, strict);
   const observedMonth =
-    backup.version === BACKUP_VERSION
+    hasSnapshots
       ? backup.observedMonth
       : zurichDate().slice(0, 7);
   requireData(
     validMonth(observedMonth) && observedMonth <= zurichDate().slice(0, 7),
   );
-  const months = backup.version === BACKUP_VERSION ? backup.months : [];
+  const months = hasSnapshots ? backup.months : [];
   requireData(Array.isArray(months));
   const monthKeys = new Set();
   const profileIds = new Set(state.profiles.map((profile) => profile.id));
@@ -501,6 +506,7 @@ export function decodeBackup(backup) {
         uniqueRows(
           entry.recurring,
           (row) =>
+            validDirection(row) &&
             row.type === 'recurring' &&
             row.profileId === entry.profileId &&
             id(row.categoryId) &&

@@ -1,5 +1,5 @@
 import { validMonth } from './finance.mjs';
-import { categoryList, categorySymbol, paymentDisplayName, WORDS } from './expense-labels.mjs';
+import { categoryList, categorySymbol, paymentDisplayName, WORDS, INCOME } from './expense-labels.mjs';
 import { escapeHtml as esc } from './i18n.mjs';
 import { previousMonth, comparison } from './dashboard.mjs';
 import { payrollText } from './payroll-view.mjs';
@@ -9,13 +9,13 @@ const labels = {
   mode: ['Ansicht', 'Режим'],
   settings: ['Home anpassen', 'Настроить Home'],
   actual: [
-    'Netto − gebuchte Ausgaben. Rechnerischer Rest, kein Bankkontostand.',
-    'Нетто − зарегистрированные расходы. Расчётный остаток, не банковский баланс.',
+    'Netto + erhaltene Einnahmen − gebuchte Ausgaben. Rechnerischer Rest, kein Bankkontostand.',
+    'Нетто + полученные доходы − зарегистрированные расходы. Расчётный остаток, не банковский баланс.',
   ],
-  budget: ['Netto − Budget', 'Нетто − бюджет'],
+  budget: ['Netto + erwartete Einnahmen − Budget', 'Нетто + ожидаемые доходы − бюджет'],
   total: [
-    'Netto − Budget − zusätzliche Ausgaben',
-    'Нетто − бюджет − дополнительные расходы',
+    'Netto + erwartete Einnahmen − Budget − zusätzliche Ausgaben',
+    'Нетто + ожидаемые доходы − бюджет − дополнительные расходы',
   ],
   current: [
     'Laufender Monat · noch nicht abgeschlossen',
@@ -262,6 +262,7 @@ export function createDashboard({ cash, tr, refresh, persist, open, openBudget }
     set(
       'metrics',
       line(t('net'), money(p?.net)) +
+        (report.receivedIncome ? line(INCOME[lang].received, money(report.receivedIncome)) : '') +
         line(w.total, money(report.actualExpenses)) +
         `<details ${metricsExpanded ? 'open' : ''}><summary>${t('detail')}</summary>` +
         line(t('gross'), money(p?.gross)) +

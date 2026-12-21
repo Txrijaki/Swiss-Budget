@@ -3,6 +3,7 @@ import {
   budgetCategory,
   carrySnapshot,
   expenseTotals,
+  isIncome,
   monthTotals,
   nextMonth,
   snapshot,
@@ -349,6 +350,7 @@ export async function openStore() {
       }));
       const groups = new Map();
       for (const row of recurring) {
+        if (isIncome(row)) continue;
         groups.set(
           row.categoryId,
           (groups.get(row.categoryId) ?? 0) + cents(row.amount),
@@ -391,6 +393,7 @@ export async function openStore() {
           if (
             previous?.profileId !== item.profileId ||
             previous.type === 'recurring-payment' ||
+            isIncome(previous) !== isIncome(item) ||
             (previous.categoryId !== item.categoryId &&
               Object.hasOwn(archived, item.categoryId))
           )
@@ -429,6 +432,7 @@ export async function openStore() {
                 profileId,
                 scheduleId,
                 paymentMonth: month,
+                ...(isIncome(schedule) ? { direction: 'income' } : {}),
                 name: schedule.name ?? '',
                 categoryId: schedule.categoryId,
                 amount: schedule.amount,
@@ -560,6 +564,7 @@ export async function openStore() {
         categories,
         knownRecurring: rows.filter((row) => row.type === 'recurring'),
         ...monthTotals(base, rows, history),
+        operations: rows.filter((row) => row.type !== 'recurring'),
       };
     },
     saveMonth(base) {

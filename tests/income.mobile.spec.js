@@ -1,0 +1,38 @@
+const { test, expect } = require('@playwright/test');
+const { start, nav, chf } = require('./helpers');
+
+test('journal creates, edits, filters and deletes income', async ({ page, context }) => {
+  await start(page);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await nav(page, 'Einstellungen');
+  await page.locator('#settingsCategories > summary').click();
+  await page.locator('#categoryDirection').selectOption('income');
+  await page.locator('#settingsCategoryName').fill('Verkauf');
+  await page.locator('#settingsCategorySave').click();
+  await expect(page.locator('[data-category-name="Verkauf"]')).toBeVisible();
+  await nav(page, 'Ausgaben');
+  await page.locator('#quickExpense').click();
+  await page.locator('#exDirection').selectOption('income');
+  await page.locator('#exCategory').selectOption({ label: 'Verkauf' });
+  await page.locator('#exName').fill('Flohmarkt');
+  await page.locator('#exAmount').fill('25.17');
+  await page.locator('#expenseForm button[type=submit]').click();
+  await expect(page.locator('#exIncome')).toHaveText(chf(25.17, 2));
+  await expect(page.locator('#exTotal')).toHaveText(chf(0, 2));
+  await page.locator('#exOpenFilters').click();
+  await page.locator('#exDirectionFilter').selectOption('income');
+  await page.locator('#exCloseFilters').click();
+  await expect(page.locator('#exResults')).toContainText('Flohmarkt');
+  await page.locator('[data-ex-edit]').click();
+  await page.locator('#exAmount').fill('26.18');
+  await page.locator('#expenseForm button[type=submit]').click();
+  await expect(page.locator('#exIncome')).toHaveText(chf(26.18, 2));
+  await context.setOffline(true);
+  await page.reload();
+  await nav(page, 'Ausgaben');
+  await expect(page.locator('#exIncome')).toHaveText(chf(26.18, 2));
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.locator('[data-ex-del]').click();
+  await expect(page.locator('#exIncome')).toHaveText(chf(0, 2));
+  await expect(page.locator('#exResults')).not.toContainText('Flohmarkt');
+});

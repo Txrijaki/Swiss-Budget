@@ -143,12 +143,27 @@ export function carrySnapshot(prior, month, profile) {
   };
 }
 
+export const isIncome = (row) => row.direction === 'income';
+
+// A receipt replaces its planned occurrence. Orphan receipts remain actual.
+export function incomeTotals(rows, schedule, known) {
+  const actual = rows.filter((row) => isIncome(row) && row.type !== 'recurring');
+  const received = actual.reduce((sum, row) => sum + cents(row.amount), 0);
+  const confirmed = new Set(actual.filter((row) => row.type === 'recurring-payment').map((row) => row.scheduleId));
+  const pending = schedule.filter((row) => isIncome(row) && !confirmed.has(row.id));
+  return {
+    receivedIncome: known || actual.length ? received : null,
+    forecastIncome: known ? received + pending.reduce((sum, row) => sum + cents(row.amount), 0) : null,
+  };
+}
+
 // Expense totals are in rappen. A persisted operation also establishes known facts.
 export function expenseTotals(rows, known = false) {
   let additionalExpenses = 0;
   let confirmedRecurring = 0;
   let count = 0;
   for (const row of rows) {
+    if (isIncome(row)) continue;
     if (row.type === 'recurring-payment')
       confirmedRecurring += cents(row.amount);
     else if (row.type === 'regular' || row.type === 'one-time')
@@ -173,12 +188,13 @@ export function expenseTotals(rows, known = false) {
 }
 
 export function monthTotals(base, operations, history) {
-  const expenses = operations.filter((row) => row.type !== 'recurring');
+  const expenses = operations.filter((row) => !isIncome(row) && row.type !== 'recurring');
   const schedule =
     base?.recurring ?? operations.filter((row) => row.type === 'recurring');
+  const expenseSchedule = schedule.filter((row) => !isIncome(row));
   const plannedRecurring =
-    base || schedule.length
-      ? schedule.reduce((sum, row) => sum + cents(row.amount), 0)
+    base || expenseSchedule.length
+      ? expenseSchedule.reduce((sum, row) => sum + cents(row.amount), 0)
       : null;
   const planned =
     base?.budget && base.payrollDetails?.reserve.amount !== null
@@ -188,6 +204,7 @@ export function monthTotals(base, operations, history) {
   return {
     planned,
     plannedRecurring,
+    ...incomeTotals(operations, schedule, Boolean(base)),
     ...expenseTotals(expenses, Boolean(base)),
     plannedSavings:
       planned === null || net === null ? null : Math.max(0, net - planned),

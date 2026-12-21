@@ -22,6 +22,19 @@ export const CATEGORIES = [
   ['other', 'Sonstiges', 'Прочее'],
 ];
 
+export const incomeCategory = (id) => id.startsWith('income-');
+
+export const INCOME = {
+  de: { direction: 'Richtung', expense: 'Ausgabe', income: 'Einnahme', received: 'Erhaltene Einnahmen',
+    forecast: 'Erwartete Einnahmen', planned: 'Geplante Einnahme', confirmed: 'Erhalten',
+    confirm: 'Erhalt bestätigen', undo: 'Erhalt zurücknehmen', recurring: 'Monatlicher Einnahmeplan. Bestätige den Erhalt pro Monat.',
+    regular: 'Einzelne Buchung', once: 'Sonderbuchung', save: 'Buchung speichern', journal: 'Buchungen', paymentTitle: 'Regelmässige Zahlungen und Einnahmen', paymentDate: 'Zahlungs- oder Empfangsdatum' },
+  ru: { direction: 'Направление', expense: 'Расход', income: 'Доход', received: 'Полученные доходы',
+    forecast: 'Ожидаемые доходы', planned: 'Запланированный доход', confirmed: 'Получено',
+    confirm: 'Подтвердить получение', undo: 'Отменить получение', recurring: 'Ежемесячный план дохода. Подтверждай получение за каждый месяц.',
+    regular: 'Отдельная операция', once: 'Разовая операция', save: 'Сохранить операцию', journal: 'Операции', paymentTitle: 'Регулярные платежи и доходы', paymentDate: 'Дата оплаты или получения' },
+};
+
 const categoryIcons = {
   housing: 'home', food: 'food', restaurants: 'restaurants', transport: 'transport',
   health: 'health', insurance: 'insurance', communication: 'communication', leisure: 'leisure',
@@ -29,6 +42,7 @@ const categoryIcons = {
   'personal-care': 'care', gifts: 'gifts', taxes: 'taxes',
 };
 export function categorySymbol(id) {
+  if (id && incomeCategory(id)) return icon('income');
   const key = id?.replace(/^sys-/, '');
   return icon(categoryIcons[key] ?? 'other');
 }
@@ -142,6 +156,7 @@ export function categoryList(profile, custom, lang) {
   const categories = new Map(
     CATEGORIES.map(([id, de, ru]) => ['sys-' + id, lang === 'ru' ? ru : de]),
   );
+  categories.set('income-default', lang === 'ru' ? 'Дополнительный доход' : 'Zusätzliche Einnahme');
   for (const [id, name] of Object.entries(profile.retainedCategories ?? {})) {
     if (!categories.has(id)) categories.set(id, name);
   }
