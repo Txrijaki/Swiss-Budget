@@ -7,6 +7,15 @@ const excluded = [
 
 export const mobileLayout = matchMedia('(max-width: 1023px)');
 
+// Sample a critically damped spring so release stays on the compositor and
+// settles without showing empty space beyond the edge of either page.
+const settleDuration = 260;
+const springRest = 1 - 9 * Math.exp(-8);
+const settleProgress = Array.from({ length: 17 }, (_, step) => {
+  const time = step / 2;
+  return (1 - (1 + time) * Math.exp(-time)) / springRest;
+});
+
 export function feedback() {
   // WebKit does not implement Vibration. A native adapter can replace this.
   navigator.vibrate?.(12);
@@ -14,6 +23,9 @@ export function feedback() {
 
 export function bindMobileShell(viewport, { current, navigate, enabled, scrollPosition }) {
   const nav = document.getElementById('mobileNav');
+  const curve = `linear(${settleProgress.map((progress) => progress.toFixed(5)).join(', ')})`;
+  if (CSS.supports('transition-timing-function', curve)) nav.style.setProperty('--swipe-curve', curve);
+  nav.style.setProperty('--swipe-duration', settleDuration + 'ms');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let pointer, transition, frame;
   const section = (id) => document.getElementById('view-' + id);
@@ -36,7 +48,7 @@ export function bindMobileShell(viewport, { current, navigate, enabled, scrollPo
       }
     }
     nav.style.removeProperty('--gesture-tab');
-    viewport.classList.remove('swiping');
+    viewport.classList.remove('swiping', 'swipe-settling');
   }
 
   function cancel() {
@@ -113,13 +125,13 @@ export function bindMobileShell(viewport, { current, navigate, enabled, scrollPo
     apply(gesture, gesture.distance);
     const end = commit ? -gesture.direction * gesture.width : 0;
     const offset = gesture.direction * gesture.width;
-    const spring = { duration: 230, easing: 'cubic-bezier(.24,.92,.22,1)', fill: 'forwards' };
-    const animate = (element, from, to) => element.animate([
-      { transform: `translate3d(${from}px,0,0)` }, { transform: `translate3d(${to}px,0,0)` },
-    ], spring);
+    const animate = (element, from, to) => element.animate(
+      settleProgress.map((progress) => ({ transform: `translate3d(${from + (to - from) * progress}px,0,0)` })),
+      { duration: settleDuration, fill: 'forwards' },
+    );
     const animation = [animate(gesture.front, gesture.distance, end), animate(gesture.back, gesture.distance + offset, end + offset)];
     nav.style.setProperty('--gesture-tab', gesture.index + (commit ? gesture.direction : 0));
-    viewport.classList.remove('swiping');
+    viewport.classList.replace('swiping', 'swipe-settling');
     const active = transition = { animation, gesture };
     animation[0].finished.then(() => {
       if (transition !== active) return;

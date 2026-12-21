@@ -148,6 +148,9 @@
     transform: translateX(calc(var(--gesture-tab, var(--tab, 0)) * 100%));
   }
   body:has(#pageViewport.swiping) #mobileDock .mobile::before { transition: none; }
+  body:has(#pageViewport.swipe-settling) #mobileDock .mobile::before {
+    transition: transform var(--swipe-duration, 260ms) var(--swipe-curve, ease-out);
+  }
   #mobileDock .mobile > button {
     min-width: 0;
     padding: 1px 2px;
