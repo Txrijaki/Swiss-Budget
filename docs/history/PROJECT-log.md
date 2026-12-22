@@ -240,3 +240,7 @@ Aktuell показывает расчётный остаток по журнал
 ## Прежняя запись диагностики Playwright
 
 Ошибка await в обработчике журнала исправлена; обработчик асинхронный.
+
+## Module 4.5A · Прогноз и оплаченные планы
+
+22.12.2026. Gesamt: факт плюс неоплаченные обязательства ([решение 0005](../decisions/0005-forecast-paid-amounts.md)). [Регрессии](../../tests/forecast.spec.js); вместе с `income.spec.js` на desktop Chromium проходят. В `dashboard.spec.js` и `dashboard.mobile.spec.js` четыре сценария падают так же, как на main 584fcb2.

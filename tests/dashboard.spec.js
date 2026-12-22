@@ -55,8 +55,9 @@ test('rappen, stable category IDs, rankings, incomplete history and comparable d
   });
   expect(dashboard(base, rows, 'budget').balance).toBe(3497);
   const total = dashboard(base, rows, 'total');
-  expect(total.balance).toBe(1494);
-  expect(total.ranked.map((item) => item.amount)).toEqual([11003, 2503]);
+  // Plan 10.02 was paid with 9.99, so the forecast counts 9.99.
+  expect(total.balance).toBe(1497);
+  expect(total.ranked.map((item) => item.amount)).toEqual([11000, 2503]);
   const missing = dashboard(null, [], 'actual');
   expect(missing).toMatchObject({
     balance: null,
@@ -115,7 +116,8 @@ test('Budget payment is unique and frozen, modes and links agree, undo restores 
   await homeMode(page, 'budget');
   await expect(spend).toHaveText(chf(1320.93));
   await homeMode(page, 'total');
-  await expect(spend).toHaveText(chf(1333.16));
+  // Forecast: food was paid at 250, its later plan of 300.01 no longer counts.
+  await expect(spend).toHaveText(chf(1283.15));
   await homeMode(page, 'actual');
   await expect(page.locator('.dash-ring circle')).toHaveCount(1);
   await page.locator('.dash-ring circle').dispatchEvent('click');
