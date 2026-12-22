@@ -72,7 +72,7 @@ const selfScale2027 = [
 ]);
 const rules = {
   2026: {
-    version: 'ch-2026.2',
+    version: 'ch-2026.3',
     ahv: 5.3,
     alv: 1.1,
     nbuEstimate: 1.06,
@@ -87,7 +87,7 @@ const rules = {
     selfScale: selfScale2026,
   },
   2027: {
-    version: 'ch-2027.2',
+    version: 'ch-2027.3',
     ahv: 5.3,
     alv: 1.1,
     nbuEstimate: 1.06,
@@ -179,16 +179,44 @@ const sum = (values) =>
 const distributed = (annual, month) =>
   Math.floor(annual / 12) + Number(month <= annual % 12);
 
-function annualSelf(base, tariff, retired, minimumCovered) {
-  if (base === 0 && retired) return 0;
+// AHVG Art. 8 Abs. 1 rounds self-employment income down to CHF 100.
+// KSR Rz 3012 (AHVV Art. 21 Abs. 2) caps the post-reference-age rate below the
+// scale floor at the minimum contribution; Rz 3013.6-3013.7 split transition
+// years into periods before and after reference age.
+const roundDown100 = (amount) => Math.floor(amount / 10000) * 10000;
+
+function annualSelf(
+  beforeBase,
+  afterBase,
+  beforeMonths,
+  tariff,
+  minimumCovered,
+) {
+  const total = roundDown100(beforeBase + afterBase);
+  const lowestRate = tariff.selfScale[0][1];
+  const min = annualCents(tariff.selfMinimum);
   const bracket = tariff.selfScale.findLast(
-    ([floor]) => base >= annualCents(floor),
+    ([floor]) => total >= annualCents(floor),
   );
-  return bracket
-    ? rate(base, bracket[1])
-    : minimumCovered || retired
-      ? rate(base, tariff.selfScale[0][1])
-      : annualCents(tariff.selfMinimum);
+  if (bracket) {
+    if (beforeMonths === 0 || beforeMonths === 12) return rate(total, bracket[1]);
+    return (
+      rate(roundDown100(beforeBase), bracket[1]) +
+      rate(roundDown100(afterBase), bracket[1])
+    );
+  }
+  const beforeMin = Math.round((min * beforeMonths) / 12);
+  const beforeContribution =
+    beforeMonths === 0
+      ? 0
+      : minimumCovered
+        ? Math.min(rate(roundDown100(beforeBase), lowestRate), beforeMin)
+        : beforeMin;
+  const afterContribution =
+    beforeMonths === 12 || afterBase === 0
+      ? 0
+      : Math.min(rate(roundDown100(afterBase), lowestRate), min - beforeMin);
+  return beforeContribution + afterContribution;
 }
 
 function monthsAfterReferenceAge(settings, year) {
@@ -228,8 +256,9 @@ function sourceMonths(settings, source, year, gross) {
           annualCents(tariff.allowance) * retirementMonths.length,
         )
       : 0;
-  const selfBase = annualGross - exemption;
-  const fullRetirement = retirementMonths.length === 12;
+  const beforeBase = annualGross - retirementGross;
+  const afterBase = retirementGross - exemption;
+  const beforeMonths = 12 - retirementMonths.length;
   let retiredGrossSoFar = 0;
   // Contribution thresholds use each employment relationship separately.
   // For a stable full-year contract the ceiling is allocated over salary payments.
@@ -252,9 +281,10 @@ function sourceMonths(settings, source, year, gross) {
           return known(
             distributed(
               annualSelf(
-                selfBase,
+                beforeBase,
+                afterBase,
+                beforeMonths,
                 tariff,
-                fullRetirement,
                 source.selfMinimumCovered,
               ),
               item.month,

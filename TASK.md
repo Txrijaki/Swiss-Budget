@@ -1,19 +1,19 @@
-# Текущая задача: Module 4.5A · Прогноз и оплаченные планы
+# Текущая задача: Module 4.5B · Payroll и AHV
 
 **Статус:** исправлено, ожидает приёмки владельца.
 
 ## Цель
 
-Оплаченные регулярные расходы не выпадают из прогноза после удаления или изменения плана. Правила: [решение 0005](docs/decisions/0005-forecast-paid-amounts.md).
+Проверить и исправить подтверждённые случаи [Issue #7](https://github.com/Txrijaki/Swiss-Budget/issues/7) для самозанятых после Referenzalter и в переходном году достижения Referenzalter на 2026–2027 годы по официальным правилам BSV KSR, AHVG и AHVV.
 
 ## Разрешённые файлы
 
-`js/modules/dashboard.mjs`, `js/modules/expenses.mjs`, `js/modules/expense-labels.mjs`, пояснение в `js/modules/i18n.mjs`, `sw.js`, тесты прогноза и Dashboard, связанная документация.
+`js/modules/payroll.mjs`, `sw.js`, `tests/payroll.spec.js`, `tests/payroll.mobile.spec.js`, связанная документация (`TASK.md`, `HANDOFF.md`, `ROADMAP.md`, `docs/history/PROJECT-log.md`).
 
 ## Проверки
 
-`tests/forecast.spec.js`, `tests/income.spec.js`, `tests/dashboard.spec.js` (desktop Chromium), `tests/dashboard.mobile.spec.js` (android-pixel-7, android-360), `git diff --check`. Полная матрица не нужна.
+`tests/payroll.spec.js` (`desktop-chromium`), `tests/payroll.mobile.spec.js` (`android-pixel-7`, `android-360`), `git diff --check`. Полная матрица не нужна.
 
 ## Критерий остановки
 
-Отдельный PR без merge. Следующий этап (4.5B) начинать только по поручению.
+Отдельная ветка и PR без merge. Issue #7 не закрывается до проверки и слияния владельцем. Следующий этап (4.5C) начинать только по поручению.
