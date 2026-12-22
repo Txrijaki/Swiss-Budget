@@ -2,7 +2,7 @@
 
 **Дата:** 22.12.2026
 **База:** `main` 09ab445 ([PR #21](https://github.com/Txrijaki/Swiss-Budget/pull/21))
-**Ветка:** `fix/module-4-5b-payroll-ahv`, без merge
+**Ветка:** `fix/module-4-5b-payroll-ahv` · [PR #22](https://github.com/Txrijaki/Swiss-Budget/pull/22), без merge
 
 ## Сделано
 
