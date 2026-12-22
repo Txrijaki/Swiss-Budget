@@ -1,0 +1,45 @@
+const { test, expect } = require('@playwright/test');
+const { start, nav, reveal, createExpense, chf } = require('./helpers');
+
+test('keyboard mode selection updates Home and layout controls', async ({ page, context }) => {
+  await start(page);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await nav(page, 'Ausgaben');
+  await createExpense(page, { value: 25, count: 1 });
+  await nav(page, 'Einstellungen');
+  await reveal(page, '#homeModes');
+  const choose = async (mode) => {
+    const button = page.locator(`#dashSegments [data-mode="${mode}"]`);
+    await expect(button).toBeVisible();
+    await button.focus();
+    await expect(button).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+  };
+  await choose('budget');
+  await nav(page, 'Home');
+  await expect(page.locator('#homeActual')).toHaveText(chf(-406.65));
+  await nav(page, 'Einstellungen');
+  await choose('total');
+  await nav(page, 'Home');
+  await expect(page.locator('#homeActual')).toHaveText(chf(-431.65));
+  await nav(page, 'Einstellungen');
+  await choose('actual');
+  await reveal(page, '#dashSettings');
+  const toggle = page.locator('[data-toggle="structure"]');
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  await expect(toggle).not.toBeChecked();
+  const move = page.locator('[data-key="metrics"][data-move="-1"]');
+  await move.focus();
+  await page.keyboard.press('Enter');
+  await nav(page, 'Home');
+  await expect(page.locator('#homeActual')).toHaveText(chf(839.27));
+  await expect(page.locator('[data-block="structure"]')).toBeHidden();
+  await expect(page.locator('#dashBlocks > :first-child')).toHaveAttribute('data-block', 'metrics');
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('[data-block="structure"]')).toBeHidden();
+  await expect(page.locator('#dashBlocks > :first-child')).toHaveAttribute('data-block', 'metrics');
+});
