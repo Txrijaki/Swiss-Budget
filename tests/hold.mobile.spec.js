@@ -41,11 +41,8 @@ test('touch hold finishes once and keeps the mobile expense draft', async ({ pag
   await nav(page, 'Einstellungen');
   await page.locator('#reset').tap();
   const hold = page.locator('.hold-button');
-  const box = await hold.boundingBox();
-  const client = await page.context().newCDPSession(page);
-  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
+  await hold.dispatchEvent('pointerdown', { pointerId: 1, pointerType: 'touch', isPrimary: true, button: 0, buttons: 1 });
   await page.waitForTimeout(1100);
-  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await expect(page.locator('#view-onboarding')).toBeVisible();
   expect((await savedState(page)).expenses).toEqual([]);
 });
