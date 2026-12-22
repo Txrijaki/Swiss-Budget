@@ -2,7 +2,7 @@
 
 **Дата:** 22.12.2026
 **База:** `main` b655002 (PR #24) + `feat/module-4-6-financial-core` 64640c3 (PR #25)
-**Ветка:** `feat/module-4-8a1-payroll-profiles`, без merge
+**Ветка:** `feat/module-4-8a1-payroll-profiles` · [PR #26](https://github.com/Txrijaki/Swiss-Budget/pull/26), без merge
 
 ## Сделано
 
