@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Swiss Budget",
+    "slug": "swiss-budget",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "../icon-512.png",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "../icon-512.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#f2f7fc"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ch.swissbudget.app"
+    },
+    "android": {
+      "package": "ch.swissbudget.app",
+      "edgeToEdgeEnabled": true,
+      "adaptiveIcon": {
+        "foregroundImage": "../icon-maskable-512.png",
+        "backgroundColor": "#101a29"
+      }
+    },
+    "plugins": [
+      "expo-sqlite"
+    ]
+  }
+}
