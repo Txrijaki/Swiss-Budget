@@ -104,6 +104,11 @@ export function HomeScreen({
             {formatChf(report.plannedSavings, lang)}
           </Text>
         </View>
+        {report.base?.payrollDetails?.reserve?.amount === null ? (
+          <Text style={[styles.warnText, { color: theme.amber }]}>
+            {w.payroll.incomplete}
+          </Text>
+        ) : null}
       </GlassCard>
 
       <GlassCard theme={theme}>
@@ -201,4 +206,5 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
   barFill: { height: '100%', borderRadius: RADIUS.pill },
+  warnText: { fontSize: 12, fontWeight: '600', marginTop: 8 },
 });

@@ -8,7 +8,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   useColorScheme,
   View,
 } from 'react-native';
@@ -19,22 +18,15 @@ import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import {
-  dashboard,
-  newProfile,
-  profileNumber,
-  safeNum,
-  snapshot,
-  zurichDate,
-} from './src/core';
-import { GlassCard } from './src/components/GlassCard';
+import { dashboard, newProfile, snapshot, zurichDate } from './src/core';
+import { OnboardingFlow } from './src/components/OnboardingFlow';
 import { tr } from './src/i18n';
 import { BudgetScreen } from './src/screens/BudgetScreen';
 import { ExpensesScreen } from './src/screens/ExpensesScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { openSqliteStore } from './src/storage';
-import { PALETTES, RADIUS, TABULAR } from './src/theme';
+import { PALETTES, RADIUS } from './src/theme';
 
 const TABS = ['home', 'budget', 'expenses', 'settings'];
 
@@ -46,12 +38,9 @@ function SwissBudgetShell() {
   const [period, setPeriod] = useState(null);
   const [tab, setTab] = useState('home');
   const [mode, setMode] = useState('actual');
+  const [creatingProfile, setCreatingProfile] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState('');
-
-  // First-run profile onboarding inputs
-  const [setupName, setSetupName] = useState('');
-  const [setupGross, setSetupGross] = useState('5000');
 
   const month = zurichDate().slice(0, 7);
 
@@ -81,9 +70,13 @@ function SwissBudgetShell() {
     };
   }, [reloadPeriod]);
 
-  // Android system back gesture returns to Home before exiting.
+  // Android system back gesture exits profile wizard or returns to Home.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (creatingProfile) {
+        setCreatingProfile(false);
+        return true;
+      }
       if (tab !== 'home') {
         setTab('home');
         return true;
@@ -91,7 +84,7 @@ function SwissBudgetShell() {
       return false;
     });
     return () => sub.remove();
-  }, [tab]);
+  }, [tab, creatingProfile]);
 
   const lang = appState?.lang === 'ru' ? 'ru' : 'de';
   const themeMode =
@@ -137,13 +130,53 @@ function SwissBudgetShell() {
     [store, reloadPeriod],
   );
 
-  async function handleFinishSetup() {
+  async function handleFinishOnboarding(draft) {
     await runMutation(async (dbStore) => {
       const next = dbStore.state;
-      const profile = next.profiles[0];
-      profile.name = setupName.trim() || profile.name;
-      profile.gross = profileNumber('gross', safeNum(setupGross.replace(',', '.')));
+      if (creatingProfile) {
+        const id = `profile-${Date.now().toString(36)}`;
+        next.profiles.push({ ...draft, id });
+        next.activeProfileId = id;
+        setCreatingProfile(false);
+        setTab('home');
+      } else {
+        next.profiles[0] = { ...next.profiles[0], ...draft };
+      }
       next.onboarded = true;
+      await dbStore.save(next);
+    });
+  }
+
+  async function handleUpdateProfile(patch) {
+    await runMutation(async (dbStore) => {
+      const next = dbStore.state;
+      const idx = next.profiles.findIndex(
+        (p) => p.id === next.activeProfileId,
+      );
+      if (idx >= 0) next.profiles[idx] = { ...next.profiles[idx], ...patch };
+      await dbStore.save(next);
+    });
+  }
+
+  async function handleDeleteProfile(profileId) {
+    await runMutation(async (dbStore) => {
+      const next = dbStore.state;
+      if (next.profiles.length <= 1) return;
+      next.profiles = next.profiles.filter((p) => p.id !== profileId);
+      if (next.activeProfileId === profileId) {
+        next.activeProfileId = next.profiles[0].id;
+      }
+      await dbStore.removeProfile(profileId, next);
+    });
+  }
+
+  async function handleSavePayroll(payroll) {
+    await runMutation(async (dbStore) => {
+      const next = dbStore.state;
+      const idx = next.profiles.findIndex(
+        (p) => p.id === next.activeProfileId,
+      );
+      if (idx >= 0) next.profiles[idx] = { ...next.profiles[idx], payroll };
       await dbStore.save(next);
     });
   }
@@ -190,28 +223,6 @@ function SwissBudgetShell() {
     });
   }
 
-  async function handleCreateProfile(name, gross) {
-    await runMutation(async (dbStore) => {
-      const next = dbStore.state;
-      const created = newProfile(`profile-${Date.now().toString(36)}`, next.lang);
-      created.name = name;
-      created.gross = profileNumber('gross', gross);
-      next.profiles.push(created);
-      next.activeProfileId = created.id;
-      next.onboarded = true;
-      await dbStore.save(next);
-    });
-  }
-
-  async function handleUpdateGross(gross) {
-    await runMutation(async (dbStore) => {
-      const next = dbStore.state;
-      const target = next.profiles.find((p) => p.id === next.activeProfileId);
-      if (target) target.gross = profileNumber('gross', gross);
-      await dbStore.save(next);
-    });
-  }
-
   async function handleToggleLang() {
     await runMutation(async (dbStore) => {
       const next = dbStore.state;
@@ -252,6 +263,8 @@ function SwissBudgetShell() {
     );
   }
 
+  const showOnboarding = !appState.onboarded || creatingProfile;
+
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
       <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
@@ -290,58 +303,21 @@ function SwissBudgetShell() {
           ]}
           keyboardShouldPersistTaps="handled"
         >
-          {!appState.onboarded ? (
-            <GlassCard theme={theme}>
-              <Text style={[styles.onboardTitle, { color: theme.ink }]}>
-                {w.welcomeTitle}
-              </Text>
-              <Text style={[styles.onboardHint, { color: theme.muted }]}>
-                {w.welcomeHint}
-              </Text>
-              <Text style={[styles.label, { color: theme.muted }]}>
-                {w.profileName}
-              </Text>
-              <TextInput
-                value={setupName}
-                onChangeText={setSetupName}
-                placeholder={activeProfile.name}
-                placeholderTextColor={theme.muted}
-                style={[
-                  styles.input,
-                  {
-                    color: theme.ink,
-                    backgroundColor: theme.panel,
-                    borderColor: theme.line,
-                  },
-                ]}
-              />
-              <Text style={[styles.label, { color: theme.muted }]}>
-                {w.monthlyGross}
-              </Text>
-              <TextInput
-                value={setupGross}
-                onChangeText={setSetupGross}
-                keyboardType="decimal-pad"
-                style={[
-                  styles.input,
-                  TABULAR,
-                  {
-                    color: theme.ink,
-                    backgroundColor: theme.panel,
-                    borderColor: theme.line,
-                  },
-                ]}
-              />
-              <Pressable
-                disabled={busy}
-                onPress={handleFinishSetup}
-                style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
-              >
-                <Text style={[styles.primaryBtnText, { color: theme.onAccent }]}>
-                  {w.startApp}
-                </Text>
-              </Pressable>
-            </GlassCard>
+          {showOnboarding ? (
+            <OnboardingFlow
+              theme={theme}
+              lang={lang}
+              initialProfile={
+                creatingProfile
+                  ? newProfile(`draft-${Date.now()}`, lang)
+                  : activeProfile
+              }
+              busy={busy}
+              onComplete={handleFinishOnboarding}
+              onCancel={
+                creatingProfile ? () => setCreatingProfile(false) : undefined
+              }
+            />
           ) : tab === 'home' ? (
             <HomeScreen
               theme={theme}
@@ -377,12 +353,15 @@ function SwissBudgetShell() {
               theme={theme}
               lang={lang}
               themeMode={themeMode}
+              currentPeriod={month}
               profiles={appState.profiles}
               activeProfile={activeProfile}
               busy={busy}
               onSelectProfile={handleSelectProfile}
-              onCreateProfile={handleCreateProfile}
-              onUpdateGross={handleUpdateGross}
+              onStartNewProfile={() => setCreatingProfile(true)}
+              onUpdateProfile={handleUpdateProfile}
+              onDeleteProfile={handleDeleteProfile}
+              onSavePayroll={handleSavePayroll}
               onToggleLang={handleToggleLang}
               onToggleTheme={handleToggleTheme}
               onImportBackup={handleImportBackup}
@@ -391,7 +370,7 @@ function SwissBudgetShell() {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {appState.onboarded ? (
+      {!showOnboarding ? (
         <View
           style={[
             styles.dockHost,
@@ -477,23 +456,6 @@ const styles = StyleSheet.create({
   },
   langBtnText: { fontSize: 12, fontWeight: '700' },
   scrollContent: { padding: 16 },
-  onboardTitle: { fontSize: 20, fontWeight: '700', marginBottom: 6 },
-  onboardHint: { fontSize: 13, marginBottom: 12 },
-  label: { fontSize: 12, fontWeight: '600', marginTop: 10, marginBottom: 4 },
-  input: {
-    borderWidth: 1,
-    borderRadius: RADIUS.sm,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
-  },
-  primaryBtn: {
-    marginTop: 16,
-    paddingVertical: 13,
-    borderRadius: RADIUS.md,
-    alignItems: 'center',
-  },
-  primaryBtnText: { fontSize: 15, fontWeight: '700' },
   dockHost: {
     position: 'absolute',
     left: 14,

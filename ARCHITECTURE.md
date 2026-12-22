@@ -38,7 +38,7 @@
 
 - `mobile/metro.config.js` подключает `js/core/` напрямую через `watchFolders` и поддержку `.mjs` (без копирования кода).
 - `mobile/src/storage/sqlite-store.mjs` реализует контракт хранилища поверх `expo-sqlite` (`meta`, `expenses`, `categories`, `months` с уникальным частичным индексом `idx_expenses_profile_payment` по `(profileId, scheduleId, paymentMonth)` и методом `importJsonBackup`).
-- Нативный UI (`mobile/App.js`, `mobile/src/screens/*`, `mobile/src/components/GlassCard.js`) использует `expo-blur`, `react-native-safe-area-context`, `expo-haptics`, `BackHandler` и токены Arctic Glass (Light/Dark, DE/RU, CHF). Инструкция запуска: [mobile/README.md](mobile/README.md).
+- Нативный UI (`mobile/App.js`, `mobile/src/screens/*`, `mobile/src/components/{GlassCard,CantonPicker,OnboardingFlow,PayrollEditor}.js`) использует `expo-blur`, `react-native-safe-area-context`, `expo-haptics`, `BackHandler` и токены Arctic Glass (Light/Dark, DE/RU, CHF). Полный редактор Payroll и 3-шаговый onboarding перенесены в Module 4.8A.1 поверх `js/core/`. Инструкция запуска: [mobile/README.md](mobile/README.md).
 
 ## Адаптеры и UI PWA в `js/modules/`
 
