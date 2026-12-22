@@ -1,19 +1,19 @@
-# Текущая задача: центрирование мобильных диалогов
+# Текущая задача: Module 4.5A · Прогноз и оплаченные планы
 
-**Статус:** исправлено, ожидает приёмки владельца на iPhone.
+**Статус:** исправлено, ожидает приёмки владельца.
 
-## Дефект
+## Цель
 
-На iPhone «Новая категория» открывалась внизу экрана с пустым местом под кнопками.
+Оплаченные регулярные расходы не выпадают из прогноза после удаления или изменения плана. Правила: [решение 0005](docs/decisions/0005-forecast-paid-amounts.md).
 
 ## Разрешённые файлы
 
-`mobile.css`, `arctic.css`, `js/modules/mobile-shell.mjs`, `sw.js`, `tests/keyboard-dialogs.mobile.spec.js`, TASK.md, HANDOFF.md и строки статуса/версии в ROADMAP.md, ARCHITECTURE.md. Desktop не менять.
+`js/modules/dashboard.mjs`, `js/modules/expenses.mjs`, `js/modules/expense-labels.mjs`, пояснение в `js/modules/i18n.mjs`, `sw.js`, тесты прогноза и Dashboard, связанная документация.
 
 ## Проверки
 
-Целевые мобильные тесты диалогов и удержания, `git diff --check`. Полная матрица не нужна.
+`tests/forecast.spec.js`, `tests/income.spec.js`, `tests/dashboard.spec.js` (desktop Chromium), `tests/dashboard.mobile.spec.js` (android-pixel-7, android-360), `git diff --check`. Полная матрица не нужна.
 
 ## Критерий остановки
 
-Отдельный PR без merge. Приёмка: на физическом iPhone окно по центру видимой области, в том числе с открытой клавиатурой.
+Отдельный PR без merge. Следующий этап (4.5B) начинать только по поручению.

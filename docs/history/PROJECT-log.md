@@ -240,3 +240,7 @@ Aktuell показывает расчётный остаток по журнал
 ## Прежняя запись диагностики Playwright
 
 Ошибка await в обработчике журнала исправлена; обработчик асинхронный.
+
+## Module 4.5A · Прогноз и оплаченные планы
+
+22.12.2026. Gesamt: факт плюс неоплаченные обязательства ([решение 0005](../decisions/0005-forecast-paid-amounts.md)). В фильтре журнала `total` включены подтверждённые платежи `recurring-payment` и скрываются только оплаченные записи `recurring` (по `scheduleId`), обновлены подписи `combinedFilter` DE/RU; кеш PWA обновлён до `sbo-pwa-v30`. Четыре ранее падавших теста Dashboard (`dashboard.spec.js` и `dashboard.mobile.spec.js`) вызваны устаревшими ожиданиями после изменений UI (`7e15f63`, `6e6ff47`, `holdConfirmation` 4.4D, inline SVG-иконки категорий) и обновлены без ослабления проверок. Целевые прогоны: `forecast.spec.js` (2/2), `income.spec.js` (1/1), `dashboard.spec.js` (8/8) на `desktop-chromium`; `dashboard.mobile.spec.js` (4/4) на `android-pixel-7` и `android-360`. WebKit и физические устройства не проверялись. [PR #21](https://github.com/Txrijaki/Swiss-Budget/pull/21) — ожидает пользовательской приёмки.

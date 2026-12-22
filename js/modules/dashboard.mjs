@@ -23,18 +23,8 @@ const descending = (a, b) => b.amount - a.amount;
 // Snapshots store payroll and budget in rappen. Journal amounts arrive in CHF.
 export function dashboard(base, rows, mode) {
   const totals = monthTotals(base, rows);
-  const { operations, planned, actualExpenses, additionalExpenses } = totals;
+  const { operations, planned, actualExpenses } = totals;
   const net = base?.payroll.net ?? null;
-  const spending =
-    mode === 'actual'
-      ? actualExpenses
-      : planned === null
-        ? null
-        : planned + (mode === 'total' ? additionalExpenses : 0);
-  const income = mode === 'actual' ? totals.receivedIncome : totals.forecastIncome;
-  const balance = net === null || spending === null || income === null
-    ? null
-    : net + income - spending;
   const schedule = [
     ...(base?.budget ?? []).map((row) => ({
       ...row,
@@ -54,7 +44,6 @@ export function dashboard(base, rows, mode) {
         id,
         plan: planned === null ? null : 0,
         actual: actualExpenses === null ? null : 0,
-        extra: 0,
       });
     return categories.get(id);
   }
@@ -69,7 +58,6 @@ export function dashboard(base, rows, mode) {
     const item = group(row.categoryId);
     item.actual += row.amount;
     if (row.type === 'recurring-payment') payments.set(row.scheduleId, row);
-    else item.extra += row.amount;
   }
   const lines = schedule
     .filter((row) => row.amount > 0)
@@ -84,13 +72,31 @@ export function dashboard(base, rows, mode) {
       : lines.reduce((sum, row) => sum + (row.paid ? 0 : row.amount), 0);
   for (const paid of payments.values())
     lines.push({ paid, categoryId: paid.categoryId });
+  // Forecast: recorded facts plus still unpaid obligations. A paid obligation
+  // therefore keeps its paid amount after its plan is changed or removed.
+  const spending =
+    mode === 'actual'
+      ? actualExpenses
+      : planned === null
+        ? null
+        : mode === 'total'
+          ? actualExpenses + remaining
+          : planned;
+  const income = mode === 'actual' ? totals.receivedIncome : totals.forecastIncome;
+  const balance = net === null || spending === null || income === null
+    ? null
+    : net + income - spending;
+  const unpaid = (id) =>
+    lines.reduce((sum, row) => sum + (!row.paid && row.categoryId === id ? row.amount : 0), 0);
   for (const item of categories.values()) {
     item.amount =
       spending === null
         ? null
         : mode === 'actual'
           ? item.actual
-          : item.plan + (mode === 'total' ? item.extra : 0);
+          : mode === 'total'
+            ? item.actual + unpaid(item.id)
+            : item.plan;
     Object.assign(item, difference(item.actual, item.plan));
     item.remaining = item.delta === null ? null : item.plan - item.actual;
     item.used =

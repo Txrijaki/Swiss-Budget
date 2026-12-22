@@ -55,8 +55,9 @@ test('rappen, stable category IDs, rankings, incomplete history and comparable d
   });
   expect(dashboard(base, rows, 'budget').balance).toBe(3497);
   const total = dashboard(base, rows, 'total');
-  expect(total.balance).toBe(1494);
-  expect(total.ranked.map((item) => item.amount)).toEqual([11003, 2503]);
+  // Plan 10.02 was paid with 9.99, so the forecast counts 9.99.
+  expect(total.balance).toBe(1497);
+  expect(total.ranked.map((item) => item.amount)).toEqual([11000, 2503]);
   const missing = dashboard(null, [], 'actual');
   expect(missing).toMatchObject({
     balance: null,
@@ -91,7 +92,7 @@ test('Budget payment is unique and frozen, modes and links agree, undo restores 
   await expect(spend).toHaveText(chf(0));
   await expect(page.locator('#left')).toHaveText(chf(864.27));
   await expect(page.locator('.dash-ring')).toHaveCount(0);
-  await expect(page.locator('#dashSource')).toContainText('Laufender');
+  await expect(page.locator('#dashSource')).toHaveText('');
   await nav(page, 'Budget');
   await page.locator('[data-budget-pay="budget:food"]').evaluate((el) => {
     el.click();
@@ -102,6 +103,7 @@ test('Budget payment is unique and frozen, modes and links agree, undo restores 
   await expect(spend).toHaveText(chf(250));
   expect((await savedState(page)).expenses).toHaveLength(1);
   await nav(page, 'Budget');
+  await page.locator('[data-budget-view="plan"]').click();
   await amount(page, '[data-rowamount=food]', 300.01);
   await expect(page.locator('[data-rowamount=food] + small')).toContainText(
     chf(250),
@@ -115,7 +117,8 @@ test('Budget payment is unique and frozen, modes and links agree, undo restores 
   await homeMode(page, 'budget');
   await expect(spend).toHaveText(chf(1320.93));
   await homeMode(page, 'total');
-  await expect(spend).toHaveText(chf(1333.16));
+  // Forecast: food was paid at 250, its later plan of 300.01 no longer counts.
+  await expect(spend).toHaveText(chf(1283.15));
   await homeMode(page, 'actual');
   await expect(page.locator('.dash-ring circle')).toHaveCount(1);
   await page.locator('.dash-ring circle').dispatchEvent('click');
@@ -179,6 +182,7 @@ test('archived category, layout and confirmed payment survive profile changes an
 }) => {
   await start(page);
   await nav(page, 'Budget');
+  await page.locator('[data-budget-view="plan"]').click();
   await page.locator('#addCategory').click();
   await page.locator('#budgetEntryName').fill('Archiv Test');
   await page.locator('#budgetEntrySave').click();
@@ -187,14 +191,16 @@ test('archived category, layout and confirmed payment survive profile changes an
   await payment(page, '[data-budget-pay^="budget:custom-"]');
   await expect(page.locator('#spend')).toHaveText(chf(45.01));
   await nav(page, 'Budget');
+  await page.locator('[data-budget-view="plan"]').click();
   await page.locator('[data-remove^=custom-]').click();
+  await require('./helpers').confirmAction(page);
   await nav(page, 'Home');
   await expect(page.locator('[data-block=top]')).toContainText('Archiv Test');
+  await nav(page, 'Einstellungen');
   await reveal(page, '#homeModes');
   await reveal(page, '#dashSettings');
   await page.locator('[data-toggle=goal]').uncheck();
   await page.locator('[data-key=metrics][data-move="-1"]').click();
-  await nav(page, 'Einstellungen');
   await page.locator('#newProfile').click();
   await finishSetup(page);
   await nav(page, 'Home');
@@ -215,9 +221,11 @@ test('archived category, layout and confirmed payment survive profile changes an
     'metrics',
   );
   await expect(page.locator('[data-block=goal]')).toBeHidden();
+  await nav(page, 'Einstellungen');
   await reveal(page, '#homeModes');
   await reveal(page, '#dashSettings');
   await page.locator('#dashReset').click();
+  await nav(page, 'Home');
   await expect(page.locator('[data-block=goal]')).toBeVisible();
   await reveal(page, '#homeDetails');
   await page.locator('[data-block=top] button').click();
@@ -320,7 +328,7 @@ test('category drill-down selects the source types for each mode', async ({
   for (const [mode, spending, category, visible] of [
     ['actual', 270, 270, 2],
     ['budget', 1280.92, 260, 1],
-    ['total', 1300.92, 280, 2],
+    ['total', 1300.92, 280, 3],
   ]) {
     await homeMode(page, mode);
     await expect(page.locator('#spend')).toHaveText(chf(spending));
@@ -333,10 +341,18 @@ test('category drill-down selects the source types for each mode', async ({
     );
     await expect(page.locator('#exFilteredCount')).toHaveText(String(visible));
     await expect(page.locator('#exFilteredTotal')).toHaveText(
-      chf({ actual: 270, budget: 0, total: 20 }[mode], 2),
+      chf({ actual: 270, budget: 0, total: 270 }[mode], 2),
     );
     if (mode !== 'actual')
       await expect(page.locator('#exFilteredPlan')).toHaveText(chf(10, 2));
     await nav(page, 'Home');
   }
+  // Paying the recurring plan replaces it in Gesamt without double counting.
+  await payment(page, '[data-budget-pay^="exp-"]');
+  await homeMode(page, 'total');
+  await expect(page.locator('#spend')).toHaveText(chf(1300.92));
+  await page.locator('.dash-ring button[data-category="sys-food"]').click();
+  await expect(page.locator('#exFilteredCount')).toHaveText('3');
+  await expect(page.locator('#exFilteredTotal')).toHaveText(chf(280, 2));
+  await expect(page.locator('#exFilteredPlan')).toHaveCount(0);
 });

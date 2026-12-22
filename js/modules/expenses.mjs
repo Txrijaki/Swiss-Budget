@@ -35,9 +35,9 @@ function options(categories, selected) {
     .join('');
 }
 
-function matchesType(row, filter) {
+function matchesType(row, filter, paid) {
   if (filter === 'actual') return row.type !== 'recurring';
-  if (filter === 'total') return row.type !== 'recurring-payment';
+  if (filter === 'total') return row.type !== 'recurring' || !paid?.has(row.id);
   return !filter || row.type === filter;
 }
 
@@ -85,13 +85,19 @@ export function createExpenses(root, api) {
 
   function journalResults() {
     const query = filters.exSearch.trim().toLocaleLowerCase(lang);
-    const visible = (period.journal ?? period.rows)
+    const source = period.journal ?? period.rows;
+    const paid = new Set(
+      source
+        .filter((row) => row.type === 'recurring-payment')
+        .map((row) => row.scheduleId),
+    );
+    const visible = source
       .filter(
         (row) =>
           (!focus?.operation || focus.operation === row.id) &&
           (filters.exFilter === 'all' || row.categoryId === filters.exFilter) &&
           (filters.exDirectionFilter === 'all' || isIncome(row) === (filters.exDirectionFilter === 'income')) &&
-          matchesType(row, filters.exFilterType) &&
+          matchesType(row, filters.exFilterType, paid) &&
           (filters.exMin === '' || cents(row.amount) >= cents(filters.exMin)) &&
           (filters.exMax === '' || cents(row.amount) <= cents(filters.exMax)) &&
           (!query ||
@@ -111,7 +117,6 @@ export function createExpenses(root, api) {
         return order[filters.exSort] || date || a.id.localeCompare(b.id);
       });
     const currency = (value) => money(value, lang, 2);
-    const source = period.journal ?? period.rows;
     const known = period.journalKnown || expenseTotals(source).count !== null;
     const actual = expenseTotals(visible, known).actualExpenses;
     const plans = visible.filter((row) => !isIncome(row) && row.type === 'recurring');

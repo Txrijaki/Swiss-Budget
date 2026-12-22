@@ -1,19 +1,24 @@
 # Передача между сессиями
 
 **Дата:** 22.12.2026
-**База:** `main` b7e318e ([PR #19](https://github.com/Txrijaki/Swiss-Budget/pull/19))
-**Ветка:** `claude/fix-mobile-dialog-position` · [PR #20](https://github.com/Txrijaki/Swiss-Budget/pull/20), без merge
+**База:** `main` 584fcb2 ([PR #20](https://github.com/Txrijaki/Swiss-Budget/pull/20))
+**Ветка:** `claude/module-4-5a-forecast` · [PR #21](https://github.com/Txrijaki/Swiss-Budget/pull/21), без merge
 
 ## Сделано
 
-- Причина: общий класс `.expense-sheet` прижимал диалоги к низу; отступ safe-area добавлялся и окну, и ряду кнопок.
-- Все мобильные `.arctic-dialog` центрируются в Visual Viewport (`--visible-top`, `--visible-height`), высота по содержимому. Кеш PWA v28.
-- Проверено в эмуляции Chromium (Pixel 7, 360 px): тесты `keyboard-dialogs` и `hold`, 10 из 10. Снимки с настройками iPhone 13 в Chromium: категория, строка бюджета, расход.
+- Module 4.5A: прогноз считает оплаченное по факту, неоплаченное по плану ([решение 0005](docs/decisions/0005-forecast-paid-amounts.md)). Зафиксирована приёмка Module 4.4E.
+- Фильтр `total` в журнале (`js/modules/expenses.mjs`) теперь включает подтверждённые платежи `recurring-payment` и скрывает только оплаченные записи `recurring` (по `scheduleId`), чтобы сумма журнала при переходе из категории Gesamt совпадала с диаграммой без двойного учёта. Обновлены подписи `combinedFilter` DE/RU (`js/modules/expense-labels.mjs`).
+- Диагностированы 4 ранее падавших теста Dashboard — все вызваны устаревшими ожиданиями после прошлых изменений UI (`7e15f63`, `6e6ff47`, `holdConfirmation` 4.4D и inline SVG-иконки категорий), а не дефектами расчёта. Тесты обновлены без ослабления проверок; в `category drill-down` добавлена регрессия оплаты регулярного плана в режиме Gesamt.
+- Кеш PWA обновлён до `sbo-pwa-v30`.
 
-## Не проверялось
+## Проверено
 
-WebKit (браузер не скачивается из этой среды), физический iPhone, реальная клавиатура (имитировались `--visible-*`). Desktop-тесты не запускались; изменённые стили действуют до 1023 px.
+- Chromium (`desktop-chromium`): `forecast.spec.js` (2/2), `income.spec.js` (1/1), `dashboard.spec.js` (8/8).
+- Chromium (`android-pixel-7`, `android-360`): `dashboard.mobile.spec.js` (4/4).
+- `git diff --check` и проверка слияния PR #21 (`MERGEABLE`, `CLEAN`, без merge).
 
-## Осталось
+## Ограничения и не проверялось
 
-Приёмка на iPhone и решение о слиянии.
+- WebKit и физические устройства не проверялись.
+- Приёмка исправления диалогов (PR #20) на iPhone не зафиксирована.
+- Для многомесячного диапазона в журнале фильтр `total` сопоставляет `scheduleId` по всему выбранному периоду; перенесённые из прошлых месяцев неоплаченные планы в журнале не отображаются (существующее поведение `monthRows`).
