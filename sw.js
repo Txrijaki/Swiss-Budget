@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sbo-pwa-v32';
+const CACHE_NAME = 'sbo-pwa-v33';
 const APP_SHELL = [
   './',
   './index.html',
@@ -7,6 +7,15 @@ const APP_SHELL = [
   './premium.css',
   './mobile.css',
   './js/app.mjs',
+  './js/core/index.mjs',
+  './js/core/payroll-tax.mjs',
+  './js/core/payroll.mjs',
+  './js/core/finance.mjs',
+  './js/core/months.mjs',
+  './js/core/dashboard.mjs',
+  './js/core/state.mjs',
+  './js/core/operations.mjs',
+  './js/core/memory-store.mjs',
   './js/modules/expense-labels.mjs',
   './js/modules/icons.mjs',
   './js/modules/expenses.mjs',

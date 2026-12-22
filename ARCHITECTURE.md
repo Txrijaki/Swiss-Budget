@@ -1,34 +1,55 @@
 # Архитектура
 
-Сверено с кодом main на 22.12.2026 (e3278c0): статические и динамические импорты, `sw.js`, `storage.mjs`, `state.mjs`.
+Сверено с кодом на 22.12.2026 (база `main` ef533cd + Module 4.6): статические и динамические импорты, `js/core/`, `sw.js`, `storage.mjs`, `state.mjs`.
 
 ## Общая схема
 
 Статическое PWA без сборки и сервера данных. `index.html` подключает CSS (`app.css`, `arctic.css`, `premium.css`, `mobile.css`) и `js/app.mjs`. Клиентских зависимостей нет.
 
-## Модули в `js/modules/`
+Финансовые вычисления, валидация, доменные операции и контракт хранилища вынесены в платформонезависимое ядро `js/core/` (ESM, без обращений к `window`, `document`, `localStorage` и `indexedDB`). Ядро используется напрямую текущей PWA и предназначено для переиспользования в React Native / Expo (Module 4.7).
+
+## Общее финансовое ядро (`js/core/`)
+
+Точка входа публичного API: `js/core/index.mjs`.
+
+| Модуль | Назначение и публичный API | Импортирует |
+|---|---|---|
+| `payroll-tax` | налоговый резерв и Quellensteuer (`unavailableTax`, `withholdingTax`, `ordinaryTax`, `taxReserve`) | — |
+| `payroll` | расчёт зарплаты и соцотчислений 2026–2027, Brutto ↔ Netto, Referenzalter (`CANTONS`, `YEARS`, `TYPES`, `DEDUCTIONS`, `RESERVE_ID`, `defaultSource`, `defaultPayrollYear`, `validPayrollYear`, `payrollForMonth`, `validPayrollSnapshot`) | `payroll-tax` |
+| `finance` | суммы в раппенах, валидация дат, Serafe, базовый бюджет и сводка месяца (`BASE`, `MODELS`, `ALV_RATE`, `MAX_CHF`, `safeNum`, `cents`, `localDate`, `validMonth`, `validDate`, `estimateBvg`, `deductionsFor`, `calculatePayroll`, `monthlySerafe`, `budgetRows`, `summarizeMonth`) | `payroll`, `payroll-tax` |
+| `months` | календарные периоды `Europe/Zurich`, снимки, перенос и агрегация доходов/расходов (`zurichDate`, `payrollKeys`, `nextMonth`, `budgetCategory`, `snapshot`, `carrySnapshot`, `isIncome`, `incomeTotals`, `expenseTotals`, `monthTotals`) | `finance`, `payroll` |
+| `dashboard` | режимы Aktuell / Budget / Gesamt (прогноз), рейтинги и сравнение (`previousMonth`, `difference`, `dashboard`, `comparison`) | `finance`, `months` |
+| `state` | профили, миграции и формат резервных копий JSON v2–v4 (`BACKUP_VERSION`, `LEGACY_KEY`, `limits`, `profileNumber`, `newProfile`, `newState`, `migrateLegacy`, `decodeBackup`) | `finance`, `months`, `payroll` |
+| `operations` | чистые доменные правила журнала, оплат, периодов и rollover (`ConflictError`, `matchesJournalType`, `filterJournal`, `groupRecurringByCategory`, `buildPeriodView`, `buildMonthReport`, `validateExpenseWrite`, `validatePaymentDate`, `resolvePaymentSchedule`, `buildPaymentRecord`, `planRolloverMonths`, `missingSnapshotsForProfile`) | `finance`, `months` |
+| `memory-store` | эталонный платформонезависимый адаптер хранилища в памяти (`createMemoryStore`), реализующий контракт хранилища для тестов без браузера и прототипов | `months`, `state`, `operations` |
+
+### Контракт адаптера хранилища
+
+Любой платформенный адаптер хранилища (IndexedDB в PWA `js/modules/storage.mjs`, `createMemoryStore` в ядре, будущий SQLite / AsyncStorage в React Native) реализует единый интерфейс:
+
+- свойства `state`, `observedMonth`;
+- асинхронные операции `rollover()`, `save(nextState)`, `readPeriod(profileId, month, end?)`, `saveExpense(item, editing?)`, `confirmPayment(profileId, month, scheduleId, date)`, `undoPayment(profileId, id)`, `saveCategory(item, nextState)`, `removeExpense(profileId, id)`, `removeProfile(profileId, nextState)`, `backup()`, `readMonth(profileId, month)`, `saveMonth(base)`, `replace(state, expenseData, months?, observedMonth?)`.
+
+Адаптер отвечает только за транзакционность, индексы и физическое хранение; все правила валидации, изоляции, расчёта периодов и подтверждения оплат делегируются в `js/core/operations.mjs`.
+
+## Адаптеры и UI PWA в `js/modules/`
 
 | Слой | Модуль | Назначение | Импортирует |
 |---|---|---|---|
-| Расчёты | `payroll-tax` | налоговый резерв, Quellensteuer | — |
-| | `payroll` | зарплата и удержания | payroll-tax |
-| | `finance` | суммы в раппенах, даты, строки бюджета | payroll, payroll-tax |
-| | `months` | снимки месяцев, факт и план | finance, payroll |
-| | `dashboard` | режимы и сравнение | finance, months |
-| Данные | `state` | профиль, миграции, формат копий | finance, months, payroll |
-| | `storage` | IndexedDB, перенос из localStorage | finance, months, state |
+| Совместимость | `payroll-tax`, `payroll`, `finance`, `months`, `dashboard`, `state` | реэкспорт из `js/core/` для обратной совместимости импортов PWA | `../core/*` |
+| Адаптер БД | `storage` | адаптер IndexedDB и перенос из `localStorage` | `../core/months`, `../core/state`, `../core/operations` |
 | Тексты и значки | `i18n`, `icons` | DE/RU, SVG | — |
-| | `expense-labels` | категории и подписи | icons, finance, i18n, payroll |
-| UI | `dashboard-view` | Home, диаграммы | finance, expense-labels, i18n, dashboard, payroll-view |
-| | `month-view` (ленивая загрузка) | редактор истории | expense-labels, finance, i18n, months, payroll-view, payroll |
-| | `expenses` (ленивая загрузка) | журнал операций | months, arctic-view, expense-labels, finance, i18n, mobile-shell |
-| | `payroll-view` | форма и сводка зарплаты | payroll, i18n |
-| | `arctic-view` | подтверждение удержанием, график накоплений | i18n, expense-labels |
+| | `expense-labels` | категории и подписи | `icons`, `finance`, `i18n`, `payroll` |
+| UI | `dashboard-view` | Home, диаграммы | `finance`, `expense-labels`, `i18n`, `dashboard`, `payroll-view` |
+| | `month-view` (ленивая загрузка) | редактор истории | `expense-labels`, `finance`, `i18n`, `months`, `payroll-view`, `payroll` |
+| | `expenses` (ленивая загрузка) | UI журнала операций; фильтрацию и итоги делегирует `../core/operations` | `../core/operations`, `months`, `arctic-view`, `expense-labels`, `finance`, `i18n`, `mobile-shell` |
+| | `payroll-view` | форма и сводка зарплаты | `payroll`, `i18n` |
+| | `arctic-view` | подтверждение удержанием, график накоплений | `i18n`, `expense-labels` |
 | | `mobile-shell` | навигация, свайпы, отклик | — |
 
-`app.mjs` связывает формы, экраны и хранилище.
+`app.mjs` связывает формы, экраны и адаптер хранилища.
 
-**Граница:** модули расчётов не обращаются к `document` и `window`. Сохраняй это: на этом строится план общего ядра (Module 4.6 в [ROADMAP.md](ROADMAP.md)).
+**Граница:** модули в `js/core/` не обращаются к `document`, `window`, `localStorage`, `indexedDB` и другим браузерным API. Проверка выполняется без браузера командой `npm run test:unit` (`tests/unit/core.test.mjs`).
 
 ## Данные и совместимость
 
@@ -37,14 +58,14 @@
 - Журнал читает по индексу профиля и даты, регулярные записи по индексу профиля, типа и даты.
 - Сохранение подтверждается завершением транзакции; ревизия защищает от записи из устаревшей вкладки (`ConflictError`). Импорт и сброс заменяют данные одной транзакцией.
 - Удаление профиля удаляет его историю, расходы и категории.
-- Копия JSON: версия 4 (`BACKUP_VERSION`); версии 2, 3 и прежние форматы поддерживаются.
+- Копия JSON: версия 4 (`BACKUP_VERSION`); версии 2, 3 и прежние форматы поддерживаются. `decodeBackup(backup, now?)` поддерживает передачу времени для детерминированных проверок.
 - Старое состояние `localStorage.sbo_v2` переносится в IndexedDB и удаляется после успешной транзакции. Если старая версия перезаписала плановую сумму регулярным расходом, восстановить прежнюю сумму нельзя.
 - Настройки оформления хранятся в localStorage с префиксом `sbo-`.
 - Открытая вкладка старой версии может задержать обновление IndexedDB.
 
 ## Офлайн
 
-`sw.js` кеширует явный список `APP_SHELL`; имя кеша на дату сверки `sbo-pwa-v29`. Новый ресурс добавляется в список, при изменении ресурсов имя кеша меняется. `swiss-budget-optimizer-pwa.zip` в корне относится к старой версии.
+`sw.js` кеширует явный список `APP_SHELL` (включая все модули `js/core/*.mjs`); имя кеша `sbo-pwa-v33`. Новый ресурс добавляется в список, при изменении ресурсов имя кеша меняется. `swiss-budget-optimizer-pwa.zip` в корне относится к старой версии.
 
 ## Связанное
 

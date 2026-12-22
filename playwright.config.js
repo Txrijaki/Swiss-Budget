@@ -18,12 +18,12 @@ module.exports = defineConfig({
   projects: [
     {
       name: 'desktop-chromium',
-      testIgnore: '**/*.mobile.spec.js',
+      testIgnore: ['**/*.mobile.spec.js', 'unit/**'],
       use: chromium,
     },
     {
       name: 'desktop-webkit',
-      testIgnore: '**/*.mobile.spec.js',
+      testIgnore: ['**/*.mobile.spec.js', 'unit/**'],
       use: { browserName: 'webkit' },
     },
     {
