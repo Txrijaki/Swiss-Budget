@@ -8,11 +8,11 @@
 
 ## Разрешённые файлы
 
-`js/modules/dashboard.mjs`, пояснение в `js/modules/i18n.mjs`, `sw.js`, тесты прогноза и Dashboard, связанная документация.
+`js/modules/dashboard.mjs`, `js/modules/expenses.mjs`, `js/modules/expense-labels.mjs`, пояснение в `js/modules/i18n.mjs`, `sw.js`, тесты прогноза и Dashboard, связанная документация.
 
 ## Проверки
 
-`tests/forecast.spec.js`, `dashboard.spec.js`, `income.spec.js`, `git diff --check`. Полная матрица не нужна.
+`tests/forecast.spec.js`, `tests/income.spec.js`, `tests/dashboard.spec.js` (desktop Chromium), `tests/dashboard.mobile.spec.js` (android-pixel-7, android-360), `git diff --check`. Полная матрица не нужна.
 
 ## Критерий остановки
 
