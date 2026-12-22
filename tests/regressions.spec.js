@@ -81,11 +81,11 @@ test('monthly spending adds actual extras and combines recurring expenses withou
   await expect(page.locator('#exCount')).toHaveText('1');
   await expect(page.locator('[data-ex-del]')).toHaveCount(2);
   await expect(page.locator('#exDate')).toHaveValue('2026-07-01');
-  page.once('dialog', (dialog) => dialog.accept());
   await page
     .locator('tr', { hasText: /Regelmässig/ })
     .getByRole('button', { name: 'Löschen' })
     .click();
+  await require('./helpers').confirmAction(page);
   await expect(page.locator('#exCount')).toHaveText('1');
   await nav(page, 'Budget');
   await expect(page.locator('#budgetTotal')).toHaveText(chf(base));
@@ -184,7 +184,7 @@ test('settings survive reload and profiles isolate salary, plan, goal, expenses,
   await nav(page, 'Einstellungen');
   await page.locator('#profileSelect').selectOption(profileB);
   await page.locator('#deleteProfile').click();
-  await page.locator('dialog [data-confirm]').click();
+  await require('./helpers').confirmAction(page);
   await expect(page.locator('#profileSelect option')).toHaveCount(1);
   const data = await savedState(page);
   expect(data.expenses.map((row) => row.profileId)).toEqual(['default']);
@@ -332,7 +332,7 @@ test('v1 migration keeps profile data, versioned export round-trips, replacement
   await createExpense(page, { value: 10, count: 1 });
   await nav(page, 'Настройки');
   await page.locator('#reset').click();
-  await page.locator('dialog [data-confirm]').click();
+  await require('./helpers').confirmAction(page);
   await expect(page.locator('#view-onboarding')).toBeVisible();
   expect(await savedState(page)).toMatchObject({
     state: {

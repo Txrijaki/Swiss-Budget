@@ -405,19 +405,6 @@ summary {
 }
 .hold-button.holding .hold-progress { transform: scaleX(1); transition: transform var(--hold-duration, 1000ms) linear; }
 .hold-button:not(.holding) .hold-progress { transition: none; }
-.hold-button::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: var(--soft);
-  transform: scaleX(0);
-  transform-origin: left;
-}
-.hold-button.holding::before {
-  transform: scaleX(1);
-  transition: transform 1200ms linear;
-}
 [data-block='structure'] .dash-ring svg {
   width: min(100%, 250px);
 }

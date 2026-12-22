@@ -27,8 +27,8 @@ test('compact Budget edits and confirms without changing the month-end basis', a
   await expect(page.locator('[data-edit-budget="food"]')).toContainText(chf(270.15));
   expect((await savedState(page)).expenses.filter((row) => row.type === 'recurring-payment')).toHaveLength(1);
   await page.locator('[data-budget-view="payments"]').tap();
-  page.once('dialog', (dialog) => dialog.accept());
   await page.locator('[data-budget-revoke]').tap();
+  await require('./helpers').confirmAction(page);
   await expect(page.locator('#budgetActual')).toHaveText(chf(0));
   await page.locator('#view-budget').evaluate((view) => { view.scrollTop = view.scrollHeight; });
   expect(await page.locator('#budgetPayments .payment-toggle').last().evaluate((button) => {

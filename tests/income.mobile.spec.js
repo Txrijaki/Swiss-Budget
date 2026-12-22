@@ -31,8 +31,8 @@ test('journal creates, edits, filters and deletes income', async ({ page, contex
   await page.reload();
   await nav(page, 'Ausgaben');
   await expect(page.locator('#exIncome')).toHaveText(chf(26.18, 2));
-  page.once('dialog', (dialog) => dialog.accept());
   await page.locator('[data-ex-del]').click();
+  await require('./helpers').confirmAction(page);
   await expect(page.locator('#exIncome')).toHaveText(chf(0, 2));
   await expect(page.locator('#exResults')).not.toContainText('Flohmarkt');
 });

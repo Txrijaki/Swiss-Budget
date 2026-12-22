@@ -1,7 +1,11 @@
 import { escapeHtml as esc } from './i18n.mjs';
 import { WORDS } from './expense-labels.mjs';
 
-export function holdConfirmation(message, lang, { duration = 1000, actionLabel } = {}) {
+let confirming = false;
+export function holdConfirmation(message, lang, { actionLabel } = {}) {
+  if (confirming) return Promise.resolve(false);
+  confirming = true;
+  const duration = 1000;
   const ru = lang === 'ru';
   const dialog = document.createElement('dialog');
   dialog.className = 'arctic-dialog';
@@ -9,7 +13,8 @@ export function holdConfirmation(message, lang, { duration = 1000, actionLabel }
     <div class="actions">
       <button type="button" class="btn" data-cancel autofocus>${ru ? 'Отмена' : 'Abbrechen'}</button>
       <button type="button" class="btn danger hold-button" aria-label="${esc(actionLabel || (ru ? 'Удерживать для подтверждения' : 'Zum Bestätigen halten'))}" aria-describedby="hold-description"><span class="hold-progress" aria-hidden="true"></span><span class="hold-label">${esc(actionLabel || WORDS[lang].holdAction)}</span></button>
-      <button type="button" class="btn danger" data-confirm>${WORDS[lang].keyboardConfirm}</button>
+      <label><input type="checkbox" data-explicit> ${ru ? 'Я понимаю последствия' : 'Ich verstehe die Folgen'}</label>
+      <button type="button" class="btn danger" data-confirm disabled>${WORDS[lang].keyboardConfirm}</button>
     </div>`;
   dialog.setAttribute('aria-labelledby', 'hold-description');
   const hold = dialog.querySelector('.hold-button');
@@ -27,6 +32,7 @@ export function holdConfirmation(message, lang, { duration = 1000, actionLabel }
   };
   hold.onpointerdown = (event) => {
     if (!event.isPrimary || event.button !== 0) return;
+    stop();
     hold.setPointerCapture(event.pointerId);
     hold.classList.add('holding');
     hold.style.setProperty('--hold-duration', `${duration}ms`);
@@ -42,13 +48,23 @@ export function holdConfirmation(message, lang, { duration = 1000, actionLabel }
   hold.onpointerleave = (event) => {
     if (event.buttons) stop();
   };
-  hold.onclick = (event) => {
-    if (event.detail === 0) confirm();
+  hold.onpointermove = (event) => {
+    const rect = hold.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) stop();
+  };
+  dialog.querySelector('[data-explicit]').onchange = (event) => {
+    dialog.querySelector('[data-confirm]').disabled = !event.target.checked;
   };
   dialog.querySelector('[data-confirm]').onclick = confirm;
   dialog.querySelector('[data-cancel]').onclick = () => dialog.close();
   document.body.append(dialog);
-  dialog.showModal();
+  try { dialog.showModal(); }
+  catch (error) {
+    stop();
+    dialog.remove();
+    confirming = false;
+    return Promise.resolve(false);
+  }
   window.addEventListener('blur', stop);
   document.addEventListener('visibilitychange', stop);
   return new Promise((resolve) =>
@@ -59,6 +75,7 @@ export function holdConfirmation(message, lang, { duration = 1000, actionLabel }
         window.removeEventListener('blur', stop);
         document.removeEventListener('visibilitychange', stop);
         dialog.remove();
+        confirming = false;
         resolve(completed);
       },
       { once: true },

@@ -50,11 +50,16 @@ async function payment(page, selector, undo = false) {
   if (await page.locator('#view-dashboard').isVisible())
     await page.locator('#openBudgetPayments').click();
   const button = page.locator(selector);
-  if (undo) page.once('dialog', (dialog) => dialog.accept());
   await button.click();
+  if (undo) await confirmAction(page);
   await expect(button).toHaveCount(0);
   const lang = await page.locator('html').getAttribute('lang');
   await nav(page, lang === 'ru' ? 'Главная' : 'Home');
+}
+
+async function confirmAction(page) {
+  await page.locator('dialog[open] [data-explicit]').check();
+  await page.locator('dialog[open] [data-confirm]').click();
 }
 
 const chf = (amount, digits = 0, locale = 'de-CH') =>
@@ -133,6 +138,7 @@ async function savedState(page) {
 }
 
 module.exports = {
+  confirmAction,
   finishSetup, reveal, income, homeMode, payment,
   FIXED_TIME,
   start,
