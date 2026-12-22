@@ -481,7 +481,41 @@ const renderPayrollSettings = createPayrollView(
 );
 
 let journalTarget;
+function paymentAnchor(id) {
+  const card = $('budgetPayments');
+  const row = [...card.querySelectorAll('[data-budget-pay], [data-budget-revoke]')]
+    .find((button) => button.dataset.budgetPay === id || button.dataset.budgetRevoke === id);
+  if (!row) return null;
+  const line = row.closest('.budget-payment');
+  let scroller = line.parentElement;
+  while (scroller && scroller !== document.body) {
+    const overflowY = getComputedStyle(scroller).overflowY;
+    if (scroller.scrollHeight > scroller.clientHeight + 1 && ['auto', 'scroll'].includes(overflowY)) break;
+    scroller = scroller.parentElement;
+  }
+  return {
+    key: row.dataset.budgetRow,
+    label: line.querySelector('b')?.textContent,
+    top: line.getBoundingClientRect().top,
+    scroller: scroller === document.body || scroller === document.documentElement ? null : scroller,
+  };
+}
+
+function restorePaymentAnchor(anchor) {
+  if (!anchor) return;
+  const card = $('budgetPayments');
+  const buttons = [...card.querySelectorAll('[data-budget-row]')];
+  const line = (buttons.find((button) => button.dataset.budgetRow === anchor.key) ||
+    buttons.find((button) => button.closest('.budget-payment')?.querySelector('b')?.textContent === anchor.label))
+    ?.closest('.budget-payment');
+  if (!line) return;
+  const delta = line.getBoundingClientRect().top - anchor.top;
+  if (anchor.scroller) anchor.scroller.scrollTop += delta;
+  else line.scrollIntoView({ block: 'center', behavior: 'instant' });
+}
+
 async function changePayment(profileId, month, id, date, revoke) {
+  const anchor = current === 'budget' ? paymentAnchor(revoke || id) : null;
   try {
     await write((db) =>
       revoke
@@ -492,6 +526,7 @@ async function changePayment(profileId, month, id, date, revoke) {
     if (activeProfile().id === profileId) {
       notify(WORDS[state.lang].paymentSaved);
       await render();
+      if (current === 'budget') restorePaymentAnchor(anchor);
     }
     return true;
   } catch (error) {
@@ -791,7 +826,7 @@ function paintBudgetPayments(profile, report, month, status) {
       return `<div class="line budget-payment"><span><span class="category-symbol" aria-hidden="true">${categorySymbol(row.categoryId)}</span><b>${esc(label)}</b><small>${amount} · ${row.paid ? w.paid + ' · ' + esc(row.paid.date) : w.unpaid}</small></span>
         <button class="btn payment-toggle ${row.paid ? 'is-paid' : ''}" type="button"
           aria-label="${esc((row.paid ? w.undo : w.confirmPayment) + ' · ' + label)}"
-          ${row.paid ? `data-budget-revoke="${esc(row.paid.id)}"` : `data-budget-pay="${esc(row.id)}"`}><span aria-hidden="true">${row.paid ? '✓' : ''}</span></button>
+          data-budget-row="${esc(row.id)}" ${row.paid ? `data-budget-revoke="${esc(row.paid.id)}"` : `data-budget-pay="${esc(row.id)}"`}><span aria-hidden="true">${row.paid ? '✓' : ''}</span></button>
       </div>`;
         }).join('')}</section>`;
     }).join('') || `<p class="hint">${tr('noPaymentEntries')}</p>`}
