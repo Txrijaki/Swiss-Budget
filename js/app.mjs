@@ -102,7 +102,7 @@ const scrollPositions = new Map();
 const activeProfile = () =>
   state.profiles.find((profile) => profile.id === state.activeProfileId);
 const editedProfile = () => pendingProfile ?? activeProfile();
-const monthNow = () => localDate().slice(0, 7);
+const monthNow = () => zurichDate().slice(0, 7);
 const tr = (key) => I18N[state.lang][key] ?? key;
 const money = (amount, digits = 0) => currency(amount, state.lang, digits);
 const cash = (amount) => currency(amount / 100, state.lang, 2, 0);
@@ -948,10 +948,8 @@ async function render({ rebuildBudget = true } = {}) {
   }
   const page = current;
   const profile = activeProfile();
-  const month = profile.payroll?.enabled
-    ? zurichDate().slice(0, 7)
-    : monthNow();
-  displayedMonth = monthNow();
+  const month = monthNow();
+  displayedMonth = month;
   const isCurrent = () =>
     token === generation &&
     current === page &&
@@ -1058,10 +1056,7 @@ async function render({ rebuildBudget = true } = {}) {
   try {
     const data = await readPeriod(profile.id, month);
     if (!isCurrent()) return;
-    if (
-      (profile.payroll?.enabled ? zurichDate().slice(0, 7) : monthNow()) !==
-      month
-    )
+    if (monthNow() !== month)
       return render();
     paint(data);
   } catch (error) {

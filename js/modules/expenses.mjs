@@ -3,7 +3,6 @@ import { holdConfirmation } from './arctic-view.mjs';
 import { categoryList, categorySymbol, paymentDisplayName, WORDS, INCOME, incomeCategory } from './expense-labels.mjs';
 import {
   cents,
-  localDate,
   safeNum,
   validDate,
   validMonth,
@@ -76,7 +75,7 @@ export function createExpenses(root, api) {
   });
 
   const activeFilters = () => [
-    month !== localDate().slice(0, 7), endMonth, filters.exFilter !== 'all', filters.exDirectionFilter !== 'all',
+    month !== zurichDate().slice(0, 7), endMonth, filters.exFilter !== 'all', filters.exDirectionFilter !== 'all',
     filters.exMin !== '', filters.exMax !== '', filters.exFilterType,
     filters.exSort !== 'newest',
   ].filter(Boolean).length;
@@ -250,7 +249,7 @@ export function createExpenses(root, api) {
             </div>
             <div class="field">
               <label for="exDate">${t('date')}</label>
-              <input id="exDate" type="date" required value="${esc(draft?.exDate ?? edit?.date ?? localDate())}">
+              <input id="exDate" type="date" required value="${esc(draft?.exDate ?? edit?.date ?? zurichDate())}">
             </div>
             <div class="field">
               <label for="exType">${t('type')}</label>
@@ -368,7 +367,7 @@ export function createExpenses(root, api) {
     const sameProfile = profile?.id === nextProfile.id;
     if (!sameProfile || target) {
       focus = target;
-      month = localDate().slice(0, 7);
+      month = zurichDate().slice(0, 7);
       filters = defaults();
       endMonth = '';
       if (target) {
@@ -481,7 +480,7 @@ export function createExpenses(root, api) {
         byId('exNote').value = '';
         byId('exName').value = '';
         byId('exType').value = 'regular';
-        byId('exDate').value = localDate();
+        byId('exDate').value = zurichDate();
         root.querySelector('dialog[open]')?.close();
       },
       'saved',
@@ -580,7 +579,7 @@ export function createExpenses(root, api) {
       focus = null;
       filters = defaults();
       endMonth = '';
-      month = localDate().slice(0, 7);
+      month = zurichDate().slice(0, 7);
       render(profile, lang, undefined, true).then(() =>
         byId('exClear')?.focus({ preventScroll: true }),
       );

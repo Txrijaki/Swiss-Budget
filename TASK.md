@@ -1,19 +1,19 @@
-# Текущая задача: Module 4.5B · Payroll и AHV
+# Текущая задача: Module 4.5C · Политика дат
 
 **Статус:** исправлено, ожидает приёмки владельца.
 
 ## Цель
 
-Проверить и исправить подтверждённые случаи [Issue #7](https://github.com/Txrijaki/Swiss-Budget/issues/7) для самозанятых после Referenzalter и в переходном году достижения Referenzalter на 2026–2027 годы по официальным правилам BSV KSR, AHVG и AHVV.
+Согласовать определение текущего дня, месяца и года во всех финансовых модулях по единой политике календарных дат `Europe/Zurich`, исключить смещение календарных дат при преобразовании UTC и локального времени и закрепить поведение регрессионными тестами.
 
 ## Разрешённые файлы
 
-`js/modules/payroll.mjs`, `sw.js`, `tests/payroll.spec.js`, `tests/payroll.mobile.spec.js`, связанная документация (`TASK.md`, `HANDOFF.md`, `ROADMAP.md`, `docs/history/PROJECT-log.md`).
+`js/app.mjs`, `js/modules/expenses.mjs`, `sw.js`, `tests/dates.spec.js`, связанная документация (`PROJECT.md`, `ROADMAP.md`, `TASK.md`, `HANDOFF.md`, `docs/history/PROJECT-log.md`).
 
 ## Проверки
 
-`tests/payroll.spec.js` (`desktop-chromium`), `tests/payroll.mobile.spec.js` (`android-pixel-7`, `android-360`), `git diff --check`. Полная матрица не нужна.
+`tests/dates.spec.js`, `tests/forecast.spec.js`, `tests/payroll.spec.js` (`desktop-chromium`), `git diff --check`. Полная матрица не нужна.
 
 ## Критерий остановки
 
-Отдельная ветка и PR без merge. Issue #7 не закрывается до проверки и слияния владельцем. Следующий этап (4.5C) начинать только по поручению.
+Отдельная ветка и PR без merge. Следующий этап (Module 4.6) начинать только по поручению.
