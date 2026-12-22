@@ -202,6 +202,8 @@
   }
   .view details[open] > summary::before { transform: rotate(90deg); }
   .arctic-dialog { max-height: calc(var(--visible-height, 100dvh) - 14px); overscroll-behavior: contain; }
+  .arctic-dialog > form { min-height: 0; max-height: inherit; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; }
+  .arctic-dialog .actions { position: sticky; bottom: 0; z-index: 1; padding-block: 8px max(8px, env(safe-area-inset-bottom)); background: linear-gradient(to bottom, transparent, var(--glass) 30%); }
   .expense-sheet {
     max-height: min(90dvh, calc(var(--visible-height, 100dvh) - 14px));
     margin: auto auto 0;
