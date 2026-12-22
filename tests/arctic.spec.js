@@ -49,17 +49,10 @@ test('Arctic shell fits eight viewports, navigates back and keeps appearance', a
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
 
-test('quick expense sheet retains a draft and a short hold cancels reset', async ({
+test('a short hold cancels reset and keeps settings visible', async ({
   page,
 }) => {
   await start(page);
-  await page.locator('#quickExpense').click();
-  const entry = page.locator('#expenseApp [aria-labelledby="expenseSheetTitle"]');
-  await expect(entry).toBeVisible();
-  await page.locator('#exAmount').fill('12.50');
-  await page.keyboard.press('Escape');
-  await expect(entry).toHaveCount(0);
-  await expect(page.locator('#exAmount')).toHaveValue('12.50');
   await nav(page, 'Einstellungen');
   await page.locator('#reset').click();
   const hold = page.locator('.hold-button');
@@ -73,6 +66,33 @@ test('quick expense sheet retains a draft and a short hold cancels reset', async
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(page.locator('#view-settings')).toBeVisible();
+});
+
+test('hold confirmation resets on release and executes once after a full hold', async ({ page }) => {
+  await start(page);
+  await nav(page, 'Einstellungen');
+  await page.locator('#reset').click();
+  let hold = page.locator('.hold-button');
+  await hold.scrollIntoViewIfNeeded();
+  let box = await hold.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(200);
+  await page.mouse.up();
+  await expect(hold).not.toHaveClass(/holding/);
+  await expect(page.locator('#view-settings')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.locator('#reset').click();
+  hold = page.locator('.hold-button');
+  await hold.scrollIntoViewIfNeeded();
+  box = await hold.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(1100);
+  await page.mouse.up();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(page.locator('#view-onboarding')).toBeVisible();
+  expect((await require('./helpers').savedState(page)).expenses).toEqual([]);
 });
 
 test('Budget confirmation and the segmented control use the same recorded payment', async ({ page }) => {

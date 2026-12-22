@@ -1,4 +1,5 @@
 import { expenseTotals, incomeTotals, isIncome, zurichDate } from './months.mjs';
+import { holdConfirmation } from './arctic-view.mjs';
 import { categoryList, categorySymbol, paymentDisplayName, WORDS, INCOME, incomeCategory } from './expense-labels.mjs';
 import {
   cents,
@@ -420,7 +421,7 @@ export function createExpenses(root, api) {
     const profileId = profile.id;
     pending = true;
     form.inert = true;
-    return action(profileId)
+    return Promise.resolve().then(() => action(profileId))
       .then(() => {
         api.notify(t(message));
         return api.changed(profileId);
@@ -529,9 +530,20 @@ export function createExpenses(root, api) {
     byId('exResults').innerHTML = journalResults();
   });
 
-  root.addEventListener('click', (event) => {
+  let confirmingAction = false;
+  async function authorize(button, id, message) {
+    if (confirmingAction || pending) return false;
+    const originalProfile = profile, originalPeriod = period;
+    confirmingAction = true;
+    try {
+      return await holdConfirmation(message, lang) && profile === originalProfile && period === originalPeriod &&
+        !pending && root.getAttribute('aria-busy') !== 'true' && button.isConnected &&
+        (period.journal ?? period.rows).some((row) => row.id === id);
+    } finally { confirmingAction = false; }
+  }
+  root.addEventListener('click', async (event) => {
     const button = event.target.closest('button');
-    if (!button || pending || root.getAttribute('aria-busy') === 'true') return;
+    if (!button || confirmingAction || pending || root.getAttribute('aria-busy') === 'true') return;
     if (button.dataset.confirmPayment) {
       const date = byId('exPaymentDate')?.value;
       if (
@@ -552,7 +564,7 @@ export function createExpenses(root, api) {
     if (button.dataset.undoPayment) {
       const id = button.dataset.undoPayment;
       const receipt = (period.journal ?? period.rows).find((row) => row.id === id);
-      if (!receipt || !confirm(isIncome(receipt) ? INCOME[lang].undo + '?' : t('confirmUndo'))) return;
+      if (!receipt || !await authorize(button, id, isIncome(receipt) ? INCOME[lang].undo + '?' : t('confirmUndo'))) return;
       formAction(
         root,
         (profileId) => api.undoPayment(profileId, id),
@@ -578,8 +590,10 @@ export function createExpenses(root, api) {
       if (editing) openEntry(button);
       else byId('exAmount').focus();
     }
-    if (button.dataset.exDel && confirm(t('confirm'))) {
+    if (button.dataset.exDel) {
       const id = button.dataset.exDel;
+      const receipt = (period.journal ?? period.rows).find((row) => row.id === id);
+      if (!receipt || !await authorize(button, id, isIncome(receipt) ? t('deleteIncome') : t('confirm'))) return;
       formAction(
         root,
         async (profileId) => {

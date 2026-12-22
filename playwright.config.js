@@ -1,6 +1,9 @@
 const { defineConfig, devices } = require('@playwright/test');
 
-const baseURL = 'http://localhost:8173';
+const port = process.env.PLAYWRIGHT_PORT || '8173';
+if (!/^(?:[1-9]\d{0,4})$/.test(port) || Number(port) > 65535)
+  throw new Error('PLAYWRIGHT_PORT must be a valid TCP port');
+const baseURL = `http://127.0.0.1:${port}`;
 const chromium = {
   browserName: 'chromium',
   launchOptions: { executablePath: process.env.CHROMIUM_PATH },
@@ -8,6 +11,9 @@ const chromium = {
 
 module.exports = defineConfig({
   testDir: './tests',
+  timeout: 30_000,
+  globalTimeout: 600_000,
+  reporter: [['list'], ['html', { open: 'never' }]],
   use: { baseURL, timezoneId: 'Europe/Zurich' },
   projects: [
     {
@@ -46,8 +52,9 @@ module.exports = defineConfig({
     },
   ],
   webServer: {
-    command: 'python3 -m http.server 8173 --bind 127.0.0.1',
+    command: `python3 -m http.server ${port} --bind 127.0.0.1`,
     url: baseURL,
+    timeout: 15_000,
     stdout: 'ignore',
     stderr: 'ignore',
   },

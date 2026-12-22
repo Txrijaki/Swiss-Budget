@@ -1184,10 +1184,12 @@ function renameBudgetRow(profile, id, value) {
   else if (!custom) delete profile.categoryNames[id];
 }
 
-function deleteBudgetRow(event) {
+async function deleteBudgetRow(event) {
   const id = event.target.closest('[data-remove]')?.dataset.remove;
   if (!id || blocked || changingData) return;
-  removeBudgetRow(activeProfile(), id);
+  const profile = activeProfile();
+  if (!await holdConfirmation(WORDS[state.lang].deleteObligation, state.lang) || blocked || changingData || activeProfile() !== profile) return;
+  removeBudgetRow(profile, id);
 }
 
 function removeBudgetRow(profile, id) {
@@ -1310,6 +1312,10 @@ function bind() {
   $('settingsCategoryList').addEventListener('click', async ({ target }) => {
     const button = target.closest('[data-category-archive]');
     if (!button || blocked || changingData) return;
+    const profile = activeProfile();
+    if (!Object.hasOwn(activeProfile().archivedCategories ?? {}, button.dataset.categoryArchive) &&
+        !await holdConfirmation(WORDS[state.lang].archiveCategory, state.lang)) return;
+    if (blocked || changingData || profile !== activeProfile()) return;
     const profileId = state.activeProfileId;
     button.disabled = true;
     try {
@@ -1461,10 +1467,13 @@ function bind() {
     render();
   };
   $('budgetRowDelete').onclick = () => {
-    if (!canEditBudget() || !confirm(tr('delete') + '?')) return;
+    if (!canEditBudget()) return;
     const { profile, id } = budgetEditor;
-    rowSheet.close();
-    removeBudgetRow(profile, id);
+    holdConfirmation(WORDS[state.lang].deleteObligation, state.lang).then((confirmed) => {
+      if (!confirmed || !canEditBudget()) return;
+      rowSheet.close();
+      removeBudgetRow(profile, id);
+    });
   };
   const budgetMonth = $('budgetMonth');
   budgetMonth[budgetMonth.type === 'text' ? 'oninput' : 'onchange'] = ({ target }) => {
@@ -1476,11 +1485,13 @@ function bind() {
     const button = event.target.closest('[data-budget-pay], [data-budget-revoke]');
     if (!button || changingData || blocked) return;
     const { budgetPay, budgetRevoke } = button.dataset;
-    if (budgetRevoke && !confirm(WORDS[state.lang].confirmUndo)) return;
+    const profileId = state.activeProfileId, period = budgetPeriod;
+    if (budgetRevoke && !await holdConfirmation(WORDS[state.lang].confirmUndo, state.lang)) return;
+    if (blocked || changingData || profileId !== state.activeProfileId || period !== budgetPeriod || !button.isConnected) return;
     const date = $('budgetDate');
     if (!budgetRevoke && (!date?.reportValidity() || !date.value.startsWith(budgetPeriod + '-'))) return;
     button.disabled = true;
-    if (await changePayment(state.activeProfileId, budgetPeriod, budgetPay, date?.value, budgetRevoke))
+    if (await changePayment(profileId, period, budgetPay, date?.value, budgetRevoke))
       feedback();
     button.disabled = false;
   };
@@ -1555,9 +1566,11 @@ function bind() {
     renderHistory();
     renderMonthView();
   };
-  $('historyRows').onclick = (event) => {
+  $('historyRows').onclick = async (event) => {
     const month = event.target.closest('[data-del-month]')?.dataset.delMonth;
     if (!month || blocked || changingData) return;
+    const profileId = state.activeProfileId;
+    if (!await holdConfirmation(tr('delete') + '?', state.lang) || blocked || changingData || profileId !== state.activeProfileId) return;
     state.history = state.history.filter(
       (row) => row.profileId !== state.activeProfileId || row.month !== month,
     );
@@ -1665,7 +1678,9 @@ function bind() {
     if (file) importJson(file);
   };
   $('reset').onclick = async () => {
-    if (blocked || changingData || !store || !await holdConfirmation(tr('confirmReset'), state.lang) || blocked || changingData)
+    if (blocked || changingData || !store ||
+        !await holdConfirmation(tr('confirmReset'), state.lang) ||
+        blocked || changingData)
       return;
     replaceData(
       (db) => db.replace(newState(), { expenses: [], categories: [] }),

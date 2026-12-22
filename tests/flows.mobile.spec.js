@@ -110,8 +110,8 @@ test('touch, forms, localized views, modals and charts fit the mobile viewport',
   await expect(page.locator('#exAmount')).toHaveValue('34.52');
   await page.locator('#exCancel').tap();
   await expect(page.locator('#exAmount')).toHaveValue('');
-  page.once('dialog', (dialog) => dialog.dismiss());
   await page.locator('[data-ex-del]').tap();
+  await page.locator('dialog[open] [data-cancel]').click();
   await expect(page.locator('[data-ex-del]')).toHaveCount(1);
 
   await tapNav(page, 'Historie');

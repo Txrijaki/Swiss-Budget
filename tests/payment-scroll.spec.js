@@ -23,8 +23,8 @@ test('confirming and undoing payment keeps the changed obligation anchored and t
   await nav(page, 'Budget');
   await parkOnPayment(page, '[data-budget-revoke]');
 
-  page.once('dialog', (dialog) => dialog.accept());
   await page.locator('[data-budget-revoke]').click();
+  await require('./helpers').confirmAction(page);
   await expect(page.locator(selector)).toHaveCount(1);
   await expect(page.locator(selector).locator('..')).toBeInViewport();
   await nav(page, 'Home');

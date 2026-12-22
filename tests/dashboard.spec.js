@@ -241,12 +241,12 @@ test('recurring and manual rows in one category are individually payable and rev
   );
   await nav(page, 'Ausgaben');
   await expect(page.locator('#exTotal')).toHaveText(chf(268.04, 2));
-  page.once('dialog', (d) => d.accept());
   await page
     .locator('.payment-line')
     .filter({ hasText: '250.00' })
     .locator('[data-undo-payment]')
     .click();
+  await require('./helpers').confirmAction(page);
   await expect(page.locator('#exTotal')).toHaveText(chf(18.04, 2));
   await nav(page, 'Home');
   await expect(page.locator('#spend')).toHaveText(chf(18.04));
@@ -300,8 +300,8 @@ test('last open plan can be paid and revoked without a date field', async ({
   await nav(page, 'Home');
   await expect(page.locator('#spend')).toHaveText(chf(1270.92));
   await nav(page, 'Budget');
-  page.once('dialog', (dialog) => dialog.accept());
   await page.locator('[data-budget-revoke]').first().click();
+  await require('./helpers').confirmAction(page);
   await expect(page.locator('#budgetDate')).toBeVisible();
   await nav(page, 'Home');
   await expect(page.locator('#spend')).toHaveText(chf(850.92));

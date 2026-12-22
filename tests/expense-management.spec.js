@@ -96,6 +96,7 @@ test('archived categories retain IDs and history, allow legacy edits and can be 
   await nav(page, 'Einstellungen');
   if (!(await page.locator('#settingsCategories').evaluate((el) => el.open))) await page.locator('#settingsCategories > summary').click();
   await page.locator('[data-category-archive="' + id + '"]').click();
+  await require('./helpers').confirmAction(page);
   await nav(page, 'Ausgaben');
   await expect(
     page.locator('#exCategory option[value="' + id + '"]'),
@@ -178,12 +179,12 @@ test('manual recurring confirmation is unique, leaves Gesamt unchanged and survi
   await page.locator('#expenseForm [type="submit"]').click();
   await expect(page.locator('#exScheduled')).toHaveText(chf(60, 2));
   await expect(page.locator('#exPaid')).toHaveText(chf(49.9, 2));
-  page.once('dialog', (dialog) => dialog.accept());
   await plan.locator('[data-ex-del]').click();
+  await require('./helpers').confirmAction(page);
   await expect(page.locator('#exScheduled')).toHaveText(chf(0, 2));
   await expect(page.locator('#exPaid')).toHaveText(chf(49.9, 2));
-  page.once('dialog', (dialog) => dialog.accept());
   await page.locator('[data-undo-payment]').first().click();
+  await require('./helpers').confirmAction(page);
   await expect(page.locator('#exPaid')).toHaveText(chf(0, 2));
   expect((await savedState(page)).expenses).toMatchObject([
     { name: 'Zusätzlich', type: 'regular' },
