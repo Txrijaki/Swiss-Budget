@@ -1,19 +1,19 @@
-# Текущая задача: Module 4.6 · Общее финансовое ядро
+# Текущая задача: Module 4.7 · Мобильный прототип (React Native + Expo)
 
-**Статус:** реализовано, ожидает приёмки владельца.
+**Статус:** реализовано, ожидает проверки на физических устройствах и приёмки владельца.
 
 ## Цель
 
-Выделить платформонезависимое финансовое ядро (`js/core/`) без зависимостей от DOM, браузерных API и IndexedDB, определить его публичный API и контракт адаптера хранилища, сохранить совместимость PWA и добавить unit-тесты без браузера.
+Создать рабочий офлайн-прототип React Native + Expo в `mobile/` поверх общего ядра `js/core/` и постоянного хранилища `expo-sqlite` с нативной навигацией (Home, Budget, Ausgaben, Einstellungen), концепцией Arctic Glass, поддержкой DE/RU и CHF, а также проверить `tests/expense-management.spec.js` после Module 4.6.
 
 ## Разрешённые файлы
 
-`js/core/*`, `js/modules/*` (совместимость и адаптеры `storage.mjs`, `expenses.mjs`), `sw.js`, `package.json`, `playwright.config.js`, `tests/unit/core.test.mjs`, документация (`ARCHITECTURE.md`, `PROJECT.md`, `ROADMAP.md`, `TASK.md`, `HANDOFF.md`, `docs/history/PROJECT-log.md`).
+`mobile/*`, `tests/unit/sqlite-store.test.mjs`, `.gitignore`, документация (`ARCHITECTURE.md`, `ROADMAP.md`, `TASK.md`, `HANDOFF.md`, `docs/decisions/0006-mobile-expo-structure.md`, `docs/decisions/README.md`, `docs/history/PROJECT-log.md`). Корень PWA не изменяется.
 
 ## Проверки
 
-`npm run test:unit`, целевые Playwright-регрессии (`finance`, `payroll`, `forecast`, `income`, `dates`, `dashboard`, `expense-management` на `desktop-chromium` и `dashboard.mobile` на `android-pixel-7`), `git diff --check`.
+`tests/expense-management.spec.js` (`desktop-chromium`), `npm run test:unit` (ядро + SQLite-адаптер), `cd mobile && npm run export` (Android + iOS Hermes бандлы), `git diff --check`.
 
 ## Критерий остановки
 
-Отдельная ветка и PR без merge. Следующий этап (Module 4.7 · React Native / Expo прототип) начинать только по поручению.
+Отдельная ветка и PR без merge (поверх ветки PR #24 до её слияния в `main`). Перенос полного функционала (Module 4.8) начинать только по поручению.
