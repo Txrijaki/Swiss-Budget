@@ -2,7 +2,7 @@
 
 **Дата:** 22.12.2026
 **База:** `main` e3278c0 ([PR #18](https://github.com/Txrijaki/Swiss-Budget/pull/18))
-**Ветка:** `claude/module-4-4e-docs`. PR на момент записи не создан.
+**Ветка:** `claude/module-4-4e-docs`. PR: [#19](https://github.com/Txrijaki/Swiss-Budget/pull/19), без merge.
 
 ## Сделано
 
