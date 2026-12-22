@@ -1310,6 +1310,8 @@ function bind() {
   $('settingsCategoryList').addEventListener('click', async ({ target }) => {
     const button = target.closest('[data-category-archive]');
     if (!button || blocked || changingData) return;
+    if (!Object.hasOwn(activeProfile().archivedCategories ?? {}, button.dataset.categoryArchive) &&
+        !await holdConfirmation(WORDS[state.lang].deleteCategory, state.lang)) return;
     const profileId = state.activeProfileId;
     button.disabled = true;
     try {
@@ -1461,10 +1463,13 @@ function bind() {
     render();
   };
   $('budgetRowDelete').onclick = () => {
-    if (!canEditBudget() || !confirm(tr('delete') + '?')) return;
+    if (!canEditBudget()) return;
     const { profile, id } = budgetEditor;
-    rowSheet.close();
-    removeBudgetRow(profile, id);
+    holdConfirmation(WORDS[state.lang].deleteCategory, state.lang).then((confirmed) => {
+      if (!confirmed || !canEditBudget()) return;
+      rowSheet.close();
+      removeBudgetRow(profile, id);
+    });
   };
   const budgetMonth = $('budgetMonth');
   budgetMonth[budgetMonth.type === 'text' ? 'oninput' : 'onchange'] = ({ target }) => {
@@ -1476,7 +1481,7 @@ function bind() {
     const button = event.target.closest('[data-budget-pay], [data-budget-revoke]');
     if (!button || changingData || blocked) return;
     const { budgetPay, budgetRevoke } = button.dataset;
-    if (budgetRevoke && !confirm(WORDS[state.lang].confirmUndo)) return;
+    if (budgetRevoke && !await holdConfirmation(WORDS[state.lang].confirmUndo, state.lang)) return;
     const date = $('budgetDate');
     if (!budgetRevoke && (!date?.reportValidity() || !date.value.startsWith(budgetPeriod + '-'))) return;
     button.disabled = true;
@@ -1665,7 +1670,9 @@ function bind() {
     if (file) importJson(file);
   };
   $('reset').onclick = async () => {
-    if (blocked || changingData || !store || !await holdConfirmation(tr('confirmReset'), state.lang) || blocked || changingData)
+    if (blocked || changingData || !store ||
+        !await holdConfirmation(tr('confirmReset'), state.lang) ||
+        !confirm(tr('confirmReset')) || blocked || changingData)
       return;
     replaceData(
       (db) => db.replace(newState(), { expenses: [], categories: [] }),

@@ -75,6 +75,32 @@ test('quick expense sheet retains a draft and a short hold cancels reset', async
   await expect(page.locator('#view-settings')).toBeVisible();
 });
 
+test('hold confirmation resets on release and executes once after a full hold', async ({ page }) => {
+  await start(page);
+  await nav(page, 'Einstellungen');
+  await page.locator('#reset').click();
+  let hold = page.locator('.hold-button');
+  await hold.scrollIntoViewIfNeeded();
+  let box = await hold.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(200);
+  await page.mouse.up();
+  await expect(hold).not.toHaveClass(/holding/);
+  await expect(page.locator('#view-dashboard')).toBeVisible();
+  await page.locator('#reset').click();
+  hold = page.locator('.hold-button');
+  await hold.scrollIntoViewIfNeeded();
+  box = await hold.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(1100);
+  await page.mouse.up();
+  await expect(page.locator('dialog[open] [data-confirm]')).toBeVisible();
+  await page.locator('dialog[open] [data-confirm]').click();
+  await expect(page.locator('#view-dashboard')).toBeVisible();
+});
+
 test('Budget confirmation and the segmented control use the same recorded payment', async ({ page }) => {
   await start(page);
   await nav(page, 'Budget');

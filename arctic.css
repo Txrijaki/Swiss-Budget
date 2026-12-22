@@ -392,6 +392,19 @@ summary {
   overflow: hidden;
   touch-action: none;
 }
+.hold-button .hold-progress {
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 0;
+  width: 100%;
+  transform: scaleX(0);
+  transform-origin: left;
+  background: var(--arctic-accent);
+  opacity: .55;
+  pointer-events: none;
+}
+.hold-button.holding .hold-progress { transform: scaleX(1); transition: transform var(--hold-duration, 1000ms) linear; }
+.hold-button:not(.holding) .hold-progress { transition: none; }
 .hold-button::before {
   content: '';
   position: absolute;

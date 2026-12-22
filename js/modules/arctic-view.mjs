@@ -1,14 +1,15 @@
 import { escapeHtml as esc } from './i18n.mjs';
+import { WORDS } from './expense-labels.mjs';
 
-export function holdConfirmation(message, lang) {
+export function holdConfirmation(message, lang, { duration = 1000, actionLabel } = {}) {
   const ru = lang === 'ru';
   const dialog = document.createElement('dialog');
   dialog.className = 'arctic-dialog';
   dialog.innerHTML = `<p id="hold-description">${esc(message)}</p>
     <div class="actions">
       <button type="button" class="btn" data-cancel autofocus>${ru ? 'Отмена' : 'Abbrechen'}</button>
-      <button type="button" class="btn danger hold-button">${ru ? 'Удерживайте 1,2 с' : '1,2 Sek. halten'}</button>
-      <button type="button" class="btn danger" data-confirm>${ru ? 'Подтвердить' : 'Bestätigen'}</button>
+      <button type="button" class="btn danger hold-button" aria-label="${esc(actionLabel || (ru ? 'Удерживать для подтверждения' : 'Zum Bestätigen halten'))}" aria-describedby="hold-description"><span class="hold-progress" aria-hidden="true"></span><span class="hold-label">${esc(actionLabel || WORDS[lang].holdAction)}</span></button>
+      <button type="button" class="btn danger" data-confirm>${WORDS[lang].keyboardConfirm}</button>
     </div>`;
   dialog.setAttribute('aria-labelledby', 'hold-description');
   const hold = dialog.querySelector('.hold-button');
@@ -17,6 +18,7 @@ export function holdConfirmation(message, lang) {
   const stop = () => {
     clearTimeout(timer);
     hold.classList.remove('holding');
+    hold.style.setProperty('--hold-duration', '0ms');
   };
   const confirm = () => {
     if (completed || !dialog.open) return;
@@ -27,7 +29,8 @@ export function holdConfirmation(message, lang) {
     if (!event.isPrimary || event.button !== 0) return;
     hold.setPointerCapture(event.pointerId);
     hold.classList.add('holding');
-    timer = setTimeout(confirm, 1200);
+    hold.style.setProperty('--hold-duration', `${duration}ms`);
+    timer = setTimeout(confirm, duration);
   };
   for (const type of [
     'pointerup',
@@ -36,6 +39,9 @@ export function holdConfirmation(message, lang) {
     'blur',
   ])
     hold.addEventListener(type, stop);
+  hold.onpointerleave = (event) => {
+    if (event.buttons) stop();
+  };
   hold.onclick = (event) => {
     if (event.detail === 0) confirm();
   };
