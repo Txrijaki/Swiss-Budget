@@ -2,7 +2,7 @@
 
 **Дата:** 22.12.2026
 **База:** `main` a808085 ([PR #22](https://github.com/Txrijaki/Swiss-Budget/pull/22))
-**Ветка:** `fix/module-4-5c-date-policy`, без merge
+**Ветка:** `fix/module-4-5c-date-policy` · [PR #23](https://github.com/Txrijaki/Swiss-Budget/pull/23), без merge
 
 ## Сделано
 
