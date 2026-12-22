@@ -2,7 +2,7 @@
 
 **Дата:** 22.12.2026
 **База:** `main` 584fcb2 ([PR #20](https://github.com/Txrijaki/Swiss-Budget/pull/20))
-**Ветка:** `claude/module-4-5a-forecast`
+**Ветка:** `claude/module-4-5a-forecast` · [PR #21](https://github.com/Txrijaki/Swiss-Budget/pull/21), без merge
 
 ## Сделано
 
