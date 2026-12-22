@@ -155,10 +155,12 @@ export function bindMobileShell(viewport, { current, navigate, enabled, scrollPo
     if (!visible || !mobileLayout.matches) return;
     const height = Math.round(visible.height);
     document.documentElement.style.setProperty('--visible-height', height + 'px');
+    document.documentElement.style.setProperty('--visible-top', Math.round(visible.offsetTop) + 'px');
     const typing = document.activeElement?.matches('input:not([type=checkbox]), textarea, [contenteditable]');
     document.documentElement.dataset.keyboard = String(!!typing && innerHeight - height > 110);
   };
   window.visualViewport?.addEventListener('resize', syncViewport);
+  window.visualViewport?.addEventListener('scroll', syncViewport);
   window.addEventListener('resize', syncViewport);
   document.addEventListener('focusin', syncViewport);
   document.addEventListener('focusout', () => requestAnimationFrame(syncViewport));

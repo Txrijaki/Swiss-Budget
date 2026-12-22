@@ -597,12 +597,6 @@ input[role='switch']:active {
   .brand {
     gap: 7px;
   }
-  .expense-sheet {
-    margin: auto auto 0;
-    width: 100%;
-    border-radius: 26px 26px 0 0;
-    padding-bottom: max(20px, env(safe-area-inset-bottom));
-  }
 }
 @supports (
   (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))

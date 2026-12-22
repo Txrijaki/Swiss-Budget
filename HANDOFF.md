@@ -1,18 +1,19 @@
 # Передача между сессиями
 
 **Дата:** 22.12.2026
-**База:** `main` e3278c0 ([PR #18](https://github.com/Txrijaki/Swiss-Budget/pull/18))
-**Ветка:** `claude/module-4-4e-docs`. PR: [#19](https://github.com/Txrijaki/Swiss-Budget/pull/19), без merge.
+**База:** `main` b7e318e ([PR #19](https://github.com/Txrijaki/Swiss-Budget/pull/19))
+**Ветка:** `claude/fix-mobile-dialog-position` · [PR #20](https://github.com/Txrijaki/Swiss-Budget/pull/20), без merge
 
 ## Сделано
 
-Module 4.4E: новые CLAUDE.md, ARCHITECTURE.md, TASK.md, HANDOFF.md, `docs/decisions/`; PROJECT.md и ROADMAP.md сокращены, прежние записи перенесены в `docs/history/`.
-
-## Осталось
-
-- Владелец проверяет таблицу обновления документов в AGENTS.md и единое правило запуска тестов.
-- Владелец подтверждает приёмку этапов, у которых в ROADMAP.md она не зафиксирована.
+- Причина: общий класс `.expense-sheet` прижимал диалоги к низу; отступ safe-area добавлялся и окну, и ряду кнопок.
+- Все мобильные `.arctic-dialog` центрируются в Visual Viewport (`--visible-top`, `--visible-height`), высота по содержимому. Кеш PWA v28.
+- Проверено в эмуляции Chromium (Pixel 7, 360 px): тесты `keyboard-dialogs` и `hold`, 10 из 10. Снимки с настройками iPhone 13 в Chromium: категория, строка бюджета, расход.
 
 ## Не проверялось
 
-Тесты приложения (изменялась только документация). Статусы этапов определены по истории слияний `main`. 22.12.2026 открытых PR не было; Issues не открывались.
+WebKit (браузер не скачивается из этой среды), физический iPhone, реальная клавиатура (имитировались `--visible-*`). Desktop-тесты не запускались; изменённые стили действуют до 1023 px.
+
+## Осталось
+
+Приёмка на iPhone и решение о слиянии.
