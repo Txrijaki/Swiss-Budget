@@ -923,6 +923,7 @@ async function render({ rebuildBudget = true } = {}) {
     profile.id === state.activeProfileId;
   if (page === 'onboarding' || page === 'more') return;
   if (page === 'settings') {
+    dash.prepare(profile, state.lang, zurichDate().slice(0, 7));
     $('legacyDeductions').hidden = !!profile.payroll?.enabled;
     $('dashSalary').hidden = !!profile.payroll?.enabled;
     renderPayrollSettings(profile, state.lang, zurichDate().slice(0, 7));

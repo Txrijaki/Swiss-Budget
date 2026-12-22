@@ -62,6 +62,7 @@ const $ = (id) => document.getElementById(id);
 const block = (id) => document.querySelector('[data-block="' + id + '"]');
 const defaults = [...$('dashBlocks').children].map((el) => el.dataset.block);
 const extraBlocks = new Set(['top', 'transactions', 'compare', 'variance', 'deductions', 'distribution', 'recommendation', 'models', 'cashflow']);
+const destinationFor = (id) => id === 'goal' ? 'homeGoalSlot' : extraBlocks.has(id) ? 'homeExtraBlocks' : 'dashBlocks';
 const line = (key, value) =>
   `<div class="line"><span>${key}</span><b>${value}</b></div>`;
 const pct = (n) => (n == null ? '—' : n.toFixed(1) + '%');
@@ -81,12 +82,14 @@ export function createDashboard({ cash, tr, refresh, persist, open, openBudget }
     item.delta == null ? '—' : (item.delta > 0 ? '↑ ' : item.delta < 0 ? '↓ ' : '') + money(item.delta) + ' · ' + pct(item.percent);
   const layout = () => {
     const settings = profile.dashboard ?? {};
-    const order = [
+    const savedOrder = [
       ...new Set([
         ...(settings.order ?? []).filter((id) => defaults.includes(id)),
         ...defaults,
       ]),
     ];
+    const order = ['dashBlocks', 'homeExtraBlocks', 'homeGoalSlot']
+      .flatMap((destination) => savedOrder.filter((id) => destinationFor(id) === destination));
     const hidden = new Set(settings.hidden ?? ['overview']);
     const positions = { dashBlocks: 0, homeExtraBlocks: 0, homeGoalSlot: 0 };
     $('dashOrder').innerHTML =
@@ -94,12 +97,12 @@ export function createDashboard({ cash, tr, refresh, persist, open, openBudget }
         .map((id, i) => {
           const el = block(id);
           el.hidden = hidden.has(id) || (id === 'models' && !!selected);
-          const destination = id === 'goal' ? 'homeGoalSlot' : extraBlocks.has(id) ? 'homeExtraBlocks' : 'dashBlocks';
+          const destination = destinationFor(id);
           const host = $(destination);
           const next = host.children[positions[destination]++] ?? null;
           if (next !== el) host.insertBefore(el, next);
           return `<div class="line dash-order-item" data-order-item="${id}"><span class="dash-order-handle" aria-hidden="true">⠿</span><label><input type="checkbox" role="switch" data-toggle="${id}" ${hidden.has(id) ? '' : 'checked'}> ${t(id)}</label>
-     ${[-1, 1].map((step) => `<button class="btn" data-move="${step}" data-key="${id}" aria-label="${t(step < 0 ? 'up' : 'down')} · ${t(id)}" ${order[i + step] ? '' : 'disabled'}>${step < 0 ? '↑' : '↓'}</button>`).join('')}</div>`;
+     ${[-1, 1].map((step) => `<button class="btn" data-move="${step}" data-key="${id}" aria-label="${t(step < 0 ? 'up' : 'down')} · ${t(id)}" ${order[i + step] && destinationFor(order[i + step]) === destination ? '' : 'disabled'}>${step < 0 ? '↑' : '↓'}</button>`).join('')}</div>`;
         })
         .join('') + `<button class="btn" id="dashReset">${t('reset')}</button>`;
     let dragging;
@@ -123,7 +126,7 @@ export function createDashboard({ cash, tr, refresh, persist, open, openBudget }
       dragging = null;
       clearDrop();
       const target = dropTarget(event)?.dataset.orderItem;
-      if (!source || !target || source === target) return;
+      if (!source || !target || source === target || destinationFor(source) !== destinationFor(target)) return;
       const destination = order.indexOf(target);
       order.splice(order.indexOf(source), 1);
       order.splice(destination, 0, source);
