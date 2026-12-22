@@ -2,7 +2,7 @@
 
 **Дата:** 22.12.2026
 **База:** `main` b7e318e ([PR #19](https://github.com/Txrijaki/Swiss-Budget/pull/19))
-**Ветка:** `claude/fix-mobile-dialog-position`
+**Ветка:** `claude/fix-mobile-dialog-position` · [PR #20](https://github.com/Txrijaki/Swiss-Budget/pull/20), без merge
 
 ## Сделано
 
