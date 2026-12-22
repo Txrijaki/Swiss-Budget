@@ -25,12 +25,20 @@
 
 ### Контракт адаптера хранилища
 
-Любой платформенный адаптер хранилища (IndexedDB в PWA `js/modules/storage.mjs`, `createMemoryStore` в ядре, будущий SQLite / AsyncStorage в React Native) реализует единый интерфейс:
+Любой платформенный адаптер хранилища (IndexedDB в PWA `js/modules/storage.mjs`, `createMemoryStore` в ядре, `expo-sqlite` в мобильном приложении `mobile/src/storage/sqlite-store.mjs`) реализует единый интерфейс:
 
 - свойства `state`, `observedMonth`;
 - асинхронные операции `rollover()`, `save(nextState)`, `readPeriod(profileId, month, end?)`, `saveExpense(item, editing?)`, `confirmPayment(profileId, month, scheduleId, date)`, `undoPayment(profileId, id)`, `saveCategory(item, nextState)`, `removeExpense(profileId, id)`, `removeProfile(profileId, nextState)`, `backup()`, `readMonth(profileId, month)`, `saveMonth(base)`, `replace(state, expenseData, months?, observedMonth?)`.
 
 Адаптер отвечает только за транзакционность, индексы и физическое хранение; все правила валидации, изоляции, расчёта периодов и подтверждения оплат делегируются в `js/core/operations.mjs`.
+
+## Мобильное приложение (`mobile/`, Module 4.7)
+
+Изолированный проект React Native + Expo в `mobile/` с собственными зависимостями (`mobile/package.json`), не влияющий на статическую публикацию PWA в корне репозитория ([решение 0006](docs/decisions/0006-mobile-expo-structure.md)).
+
+- `mobile/metro.config.js` подключает `js/core/` напрямую через `watchFolders` и поддержку `.mjs` (без копирования кода).
+- `mobile/src/storage/sqlite-store.mjs` реализует контракт хранилища поверх `expo-sqlite` (`meta`, `expenses`, `categories`, `months` с уникальным частичным индексом `idx_expenses_profile_payment` по `(profileId, scheduleId, paymentMonth)` и методом `importJsonBackup`).
+- Нативный UI (`mobile/App.js`, `mobile/src/screens/*`, `mobile/src/components/GlassCard.js`) использует `expo-blur`, `react-native-safe-area-context`, `expo-haptics`, `BackHandler` и токены Arctic Glass (Light/Dark, DE/RU, CHF). Инструкция запуска: [mobile/README.md](mobile/README.md).
 
 ## Адаптеры и UI PWA в `js/modules/`
 
