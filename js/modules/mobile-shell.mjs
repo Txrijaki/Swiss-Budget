@@ -162,6 +162,14 @@ export function bindMobileShell(viewport, { current, navigate, enabled, scrollPo
   window.addEventListener('resize', syncViewport);
   document.addEventListener('focusin', syncViewport);
   document.addEventListener('focusout', () => requestAnimationFrame(syncViewport));
+  document.addEventListener('focusin', (event) => {
+    const field = event.target.closest?.('.arctic-dialog input, .arctic-dialog select, .arctic-dialog textarea, .arctic-dialog [contenteditable]');
+    if (!field) return;
+    requestAnimationFrame(() => {
+      syncViewport();
+      field.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
+    });
+  });
   syncViewport();
   return { cancel };
 }
