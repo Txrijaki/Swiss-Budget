@@ -1,3 +1,4 @@
+import { filterJournal } from '../core/operations.mjs';
 import { expenseTotals, incomeTotals, isIncome, zurichDate } from './months.mjs';
 import { holdConfirmation } from './arctic-view.mjs';
 import { categoryList, categorySymbol, paymentDisplayName, WORDS, INCOME, incomeCategory } from './expense-labels.mjs';
@@ -32,12 +33,6 @@ function options(categories, selected) {
         `<option value="${esc(id)}" ${id === selected ? 'selected' : ''}>${esc(name)}</option>`,
     )
     .join('');
-}
-
-function matchesType(row, filter, paid) {
-  if (filter === 'actual') return row.type !== 'recurring';
-  if (filter === 'total') return row.type !== 'recurring' || !paid?.has(row.id);
-  return !filter || row.type === filter;
 }
 
 export function createExpenses(root, api) {
@@ -83,44 +78,33 @@ export function createExpenses(root, api) {
   const filterCaption = () => t('filters') + (activeFilters() ? ` · ${activeFilters()}` : '');
 
   function journalResults() {
-    const query = filters.exSearch.trim().toLocaleLowerCase(lang);
+    const query = filters.exSearch.trim();
     const source = period.journal ?? period.rows;
-    const paid = new Set(
-      source
-        .filter((row) => row.type === 'recurring-payment')
-        .map((row) => row.scheduleId),
+    const {
+      visible,
+      actualExpenses: actual,
+      plans,
+      plannedRecurring,
+      receivedIncome: income,
+    } = filterJournal(
+      source,
+      {
+        operation: focus?.operation ?? '',
+        category: filters.exFilter,
+        direction: filters.exDirectionFilter,
+        type: filters.exFilterType,
+        min: filters.exMin,
+        max: filters.exMax,
+        search: filters.exSearch,
+        sort: filters.exSort,
+      },
+      {
+        locale: lang,
+        displayName: (row) => paymentDisplayName(row, lang, profile),
+        known: period.journalKnown,
+      },
     );
-    const visible = source
-      .filter(
-        (row) =>
-          (!focus?.operation || focus.operation === row.id) &&
-          (filters.exFilter === 'all' || row.categoryId === filters.exFilter) &&
-          (filters.exDirectionFilter === 'all' || isIncome(row) === (filters.exDirectionFilter === 'income')) &&
-          matchesType(row, filters.exFilterType, paid) &&
-          (filters.exMin === '' || cents(row.amount) >= cents(filters.exMin)) &&
-          (filters.exMax === '' || cents(row.amount) <= cents(filters.exMax)) &&
-          (!query ||
-            [row.name, row.note, paymentDisplayName(row, lang, profile)].some((text) =>
-              text?.toLocaleLowerCase(lang).includes(query),
-            )),
-      )
-      .sort((a, b) => {
-        const date = b.date.localeCompare(a.date);
-        const amount = cents(b.amount) - cents(a.amount);
-        const order = {
-          newest: date,
-          oldest: -date,
-          high: amount,
-          low: -amount,
-        };
-        return order[filters.exSort] || date || a.id.localeCompare(b.id);
-      });
     const currency = (value) => money(value, lang, 2);
-    const known = period.journalKnown || expenseTotals(source).count !== null;
-    const actual = expenseTotals(visible, known).actualExpenses;
-    const plans = visible.filter((row) => !isIncome(row) && row.type === 'recurring');
-    const knownIncome = period.journalKnown || incomeTotals(source, [], false).receivedIncome !== null;
-    const income = incomeTotals(visible, [], knownIncome).receivedIncome;
     const labels = INCOME[lang];
     const chronological = ['newest', 'oldest'].includes(filters.exSort);
     const formatDate = new Intl.DateTimeFormat(lang === 'ru' ? 'ru-CH' : 'de-CH', { dateStyle: 'medium', timeZone: 'UTC' });
@@ -129,7 +113,7 @@ export function createExpenses(root, api) {
         <p id="exFiltered" role="status" data-filtered="${!!(focus || query || activeFilters())}">${t('filtered')} <b id="exFilteredCount">${visible.length}</b> · ${labels.received} <b>${income === null ? '—' : currency(income / 100)}</b>
           · ${t('total')} <b id="exFilteredTotal">${actual === null ? '—' : currency(actual / 100)}</b>${
             plans.length
-              ? ` · ${t('scheduled')} <b id="exFilteredPlan">${currency(plans.reduce((sum, row) => sum + cents(row.amount), 0) / 100)}</b>`
+              ? ` · ${t('scheduled')} <b id="exFilteredPlan">${currency(plannedRecurring / 100)}</b>`
               : ''
           }</p>
         ${

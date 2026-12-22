@@ -1,15 +1,18 @@
-import { cents, validDate } from './finance.mjs';
+import { zurichDate } from '../core/months.mjs';
+import { BACKUP_VERSION, LEGACY_KEY, migrateLegacy } from '../core/state.mjs';
 import {
-  budgetCategory,
-  carrySnapshot,
-  expenseTotals,
-  isIncome,
-  monthTotals,
-  nextMonth,
-  snapshot,
-  zurichDate,
-} from './months.mjs';
-import { BACKUP_VERSION, LEGACY_KEY, migrateLegacy } from './state.mjs';
+  ConflictError,
+  buildMonthReport,
+  buildPaymentRecord,
+  buildPeriodView,
+  missingSnapshotsForProfile,
+  planRolloverMonths,
+  resolvePaymentSchedule,
+  validateExpenseWrite,
+  validatePaymentDate,
+} from '../core/operations.mjs';
+
+export { ConflictError };
 
 const DB = 'swiss-budget-expenses';
 const STATE = 'state';
@@ -70,8 +73,6 @@ function openDatabase() {
     request.onerror = () => reject(request.error);
   });
 }
-
-export class ConflictError extends Error {}
 
 function transaction(db, stores, mode, work) {
   return new Promise((resolve, reject) => {
@@ -144,9 +145,7 @@ function advanceMonth(record, table, receive, now, after) {
     after(true);
     return;
   }
-  const months = [];
-  for (let month = previous; month < now; month = nextMonth(month))
-    months.push(month);
+  const months = planRolloverMonths(previous, now);
   let remaining = profiles.length;
   for (const profile of profiles) {
     collect(
@@ -162,19 +161,14 @@ function advanceMonth(record, table, receive, now, after) {
       },
       receive,
       ({ existing, recurring, categories }) => {
-        const saved = new Map(existing.map((entry) => [entry.month, entry]));
-        let prior = null;
-        for (const month of months) {
-          const existingMonth = saved.get(month);
-          if (existingMonth) {
-            prior = existingMonth;
-            continue;
-          }
-          prior = prior
-            ? carrySnapshot(prior, month, profile)
-            : snapshot(profile, month, recurring, categories);
-          table(MONTHS).add(prior);
-        }
+        for (const entry of missingSnapshotsForProfile(
+          profile,
+          months,
+          existing,
+          recurring,
+          categories,
+        ))
+          table(MONTHS).add(entry);
         if (--remaining === 0) after(true);
       },
     );
@@ -348,67 +342,44 @@ export async function openStore() {
         categories: table(CATEGORIES).index('profileId').getAll(profileId),
         historical: table(MONTHS).get([profileId, month]),
       }));
-      const groups = new Map();
-      for (const row of recurring) {
-        if (isIncome(row)) continue;
-        groups.set(
-          row.categoryId,
-          (groups.get(row.categoryId) ?? 0) + cents(row.amount),
-        );
-      }
-      return {
+      return buildPeriodView({
         rows,
         journal,
-        schedule:
-          historical?.recurring ??
-          (month < observedMonth
-            ? recurring.filter((row) => row.date.slice(0, 7) === month)
-            : recurring),
+        recurring,
         categories,
-        recurring: [...groups].map(([categoryId, amount]) => ({
-          categoryId,
-          amount,
-        })),
-        known: Boolean(historical) || month === observedMonth,
-        journalKnown:
-          Boolean(historical || journalSnapshot) ||
-          (month <= observedMonth && observedMonth <= end),
-        extra: expenseTotals(rows, true).additionalExpenses,
-      };
+        historical,
+        journalSnapshot,
+        month,
+        end,
+        observedMonth,
+      });
     },
     saveExpense(item, editing) {
       return mutate([EXPENSES], (record, table, receive) => {
         requireProfile(record, item.profileId);
         const store = table(EXPENSES);
-        const archived =
+        const archivedCategories =
           record.state.profiles.find((profile) => profile.id === item.profileId)
             .archivedCategories ?? {};
-        if (!editing && Object.hasOwn(archived, item.categoryId))
-          throw new ConflictError();
         if (!editing) {
-          store.add(item);
+          store.add(
+            validateExpenseWrite(item, { editing: false, archivedCategories }),
+          );
           return;
         }
         receive(store.get(item.id), (previous) => {
-          if (
-            previous?.profileId !== item.profileId ||
-            previous.type === 'recurring-payment' ||
-            isIncome(previous) !== isIncome(item) ||
-            (previous.categoryId !== item.categoryId &&
-              Object.hasOwn(archived, item.categoryId))
-          )
-            throw new ConflictError();
-          store.put({ ...item, createdAt: previous.createdAt });
+          store.put(
+            validateExpenseWrite(item, {
+              editing: true,
+              previous,
+              archivedCategories,
+            }),
+          );
         });
       });
     },
     confirmPayment(profileId, month, scheduleId, date) {
-      if (
-        !validDate(date) ||
-        !date.startsWith(month + '-') ||
-        month > activeMonth() ||
-        date > zurichDate()
-      ) {
+      if (!validatePaymentDate(date, month)) {
         return Promise.reject(new Error('Invalid payment date'));
       }
       return mutate([EXPENSES, MONTHS], (record, table, receive) => {
@@ -418,64 +389,38 @@ export async function openStore() {
           expenses.index('profilePayment').get([profileId, scheduleId, month]),
           (existing) => {
             if (existing) return;
-            const save = (schedule) => {
-              if (
-                !schedule ||
-                schedule.profileId !== profileId ||
-                schedule.type !== 'recurring' ||
-                schedule.date.slice(0, 7) > month
-              )
-                throw new ConflictError();
-              const now = new Date().toISOString();
-              expenses.add({
-                id: 'exp-' + crypto.randomUUID(),
-                profileId,
-                scheduleId,
-                paymentMonth: month,
-                ...(isIncome(schedule) ? { direction: 'income' } : {}),
-                name: schedule.name ?? '',
-                categoryId: schedule.categoryId,
-                amount: schedule.amount,
-                note: schedule.note ?? '',
-                type: 'recurring-payment',
-                date,
-                createdAt: now,
-                updatedAt: now,
-              });
+            const save = (resolved) => {
+              expenses.add(
+                buildPaymentRecord({
+                  id: 'exp-' + crypto.randomUUID(),
+                  profileId,
+                  scheduleId,
+                  month,
+                  schedule: resolved,
+                  date,
+                }),
+              );
             };
             receive(table(MONTHS).get([profileId, month]), (history) => {
-              if (scheduleId.startsWith('budget:')) {
-                const profile = record.state.profiles.find(
-                  (p) => p.id === profileId,
+              const profile = record.state.profiles.find(
+                (p) => p.id === profileId,
+              );
+              const persistResolved = (schedule) =>
+                save(
+                  resolvePaymentSchedule({
+                    scheduleId,
+                    profileId,
+                    profile,
+                    month,
+                    observedMonth: record.observedMonth,
+                    date,
+                    history,
+                    schedule,
+                  }),
                 );
-                const base =
-                  history ??
-                  (month === record.observedMonth
-                    ? snapshot(profile, month, [], [])
-                    : null);
-                const row = base?.budget?.find(
-                  (item) => 'budget:' + item.id === scheduleId,
-                );
-                if (!row || row.amount <= 0) throw new ConflictError();
-                save({
-                  profileId,
-                  type: 'recurring',
-                  date,
-                  name: row.name,
-                  amount: row.amount / 100,
-                  categoryId: budgetCategory(row),
-                });
-              } else if (history)
-                save(history.recurring.find((row) => row.id === scheduleId));
-              else
-                receive(expenses.get(scheduleId), (schedule) => {
-                  if (
-                    month < record.observedMonth &&
-                    schedule?.date.slice(0, 7) !== month
-                  )
-                    throw new ConflictError();
-                  save(schedule);
-                });
+              if (scheduleId.startsWith('budget:') || history)
+                persistResolved();
+              else receive(expenses.get(scheduleId), persistResolved);
             });
           },
         );
@@ -559,13 +504,7 @@ export async function openStore() {
       const history = app.state.history.find(
         (row) => row.profileId === profileId && row.month === month,
       );
-      return {
-        base,
-        categories,
-        knownRecurring: rows.filter((row) => row.type === 'recurring'),
-        ...monthTotals(base, rows, history),
-        operations: rows.filter((row) => row.type !== 'recurring'),
-      };
+      return buildMonthReport({ base, rows, categories, history });
     },
     saveMonth(base) {
       return mutate([MONTHS], (record, table) => {

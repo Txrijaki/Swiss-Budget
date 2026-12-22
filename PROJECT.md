@@ -12,6 +12,7 @@
 
 ```sh
 npm ci
+npm run test:unit
 npx playwright install chromium webkit --only-shell
 npm test
 ```

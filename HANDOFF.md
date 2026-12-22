@@ -1,23 +1,29 @@
 # Передача между сессиями
 
 **Дата:** 22.12.2026
-**База:** `main` a808085 ([PR #22](https://github.com/Txrijaki/Swiss-Budget/pull/22))
-**Ветка:** `fix/module-4-5c-date-policy` · [PR #23](https://github.com/Txrijaki/Swiss-Budget/pull/23), без merge
+**База:** `main` ef533cd ([PR #23](https://github.com/Txrijaki/Swiss-Budget/pull/23))
+**Ветка:** `feat/module-4-6-financial-core`, без merge
 
 ## Сделано
 
-- Зафиксирована приёмка владельцем Module 4.5B в [ROADMAP.md](ROADMAP.md).
-- Определена и зафиксирована в [PROJECT.md](PROJECT.md) единая политика календарных дат: текущий день, месяц и год во всех финансовых модулях определяются по `Europe/Zurich` (`zurichDate()`), пользовательские даты хранятся как `YYYY-MM-DD` / `YYYY-MM` и форматируются через UTC (`T00:00:00Z`, `timeZone: 'UTC'`) без смещения.
-- Устранены расхождения `localDate()` vs `zurichDate()`: `monthNow()` в `js/app.mjs` и все определения текущего дня/месяца в `js/modules/expenses.mjs` переведены на `zurichDate()`. Убрано ветвление по `profile.payroll?.enabled` при расчёте текущего месяца. `localDate()` в `js/modules/finance.mjs` сохранена для обратной совместимости.
-- Добавлены регрессионные тесты `tests/dates.spec.js`: полночь, смена месяца и года, переходы DST (весна/осень), устройства в `America/New_York` (UTC−4) и `Asia/Tokyo` (UTC+9).
-- Кеш PWA обновлён до `sbo-pwa-v32`.
+- Выделено платформонезависимое финансовое ядро `js/core/` с публичной точкой входа `js/core/index.mjs` (нулевые зависимости от `window`, `document`, `localStorage`, `indexedDB`):
+  - `payroll-tax.mjs`, `payroll.mjs`, `finance.mjs`, `months.mjs`, `dashboard.mjs`, `state.mjs` (добавлен опциональный параметр `now` в `decodeBackup(backup, now)` для детерминированных проверок);
+  - `operations.mjs`: чистые правила журнала (`matchesJournalType`, `filterJournal`), группировки регулярных расходов, сборки периодов и месячных отчётов (`buildPeriodView`, `buildMonthReport`), валидации записей и дат оплаты (`validateExpenseWrite`, `validatePaymentDate`, `resolvePaymentSchedule`, `buildPaymentRecord`), планирования rollover (`planRolloverMonths`, `missingSnapshotsForProfile`) и `ConflictError`;
+  - `memory-store.mjs`: эталонный адаптер хранилища в памяти (`createMemoryStore`), реализующий полный контракт хранилища для тестов без браузера и будущих адаптеров React Native / Expo.
+- Сохранена 100% совместимость PWA без изменения UI и формул: `js/modules/{payroll-tax,payroll,finance,months,dashboard,state}.mjs` оставлены реэкспорт-обёртками; `js/modules/storage.mjs` (IndexedDB-адаптер) и `js/modules/expenses.mjs` делегируют доменные правила в `js/core/operations.mjs`.
+- Добавлены unit-тесты без браузера `tests/unit/core.test.mjs` (`npm run test:unit`, встроенный `node:test`, без новых зависимостей) и исключение `unit/**` в `playwright.config.js`.
+- Обновлены `sw.js` (`APP_SHELL` включает все модули `js/core/*.mjs`, кеш `sbo-pwa-v33`), `ARCHITECTURE.md`, `PROJECT.md`, `ROADMAP.md`, `TASK.md`, `docs/history/PROJECT-log.md`.
 
 ## Проверено
 
-- Chromium (`desktop-chromium`): `tests/dates.spec.js` (3/3), `tests/forecast.spec.js` (2/2), `tests/payroll.spec.js` (6/6).
+- Без браузера (`npm run test:unit`, Node 22): **5/5 passed** (175 мс).
+- Chromium (`desktop-chromium`): `finance.spec.js` (4), `payroll.spec.js` (6), `forecast.spec.js` (2), `income.spec.js` (1), `dates.spec.js` (3), `dashboard.spec.js` (8) — **24/24 passed**.
+- Chromium (`android-pixel-7`): `dashboard.mobile.spec.js` (включая офлайн-перезагрузку с `sbo-pwa-v33`) — **2/2 passed**.
 - `git diff --check`.
 
 ## Ограничения и не проверялось
 
-- WebKit и физические устройства не проверялись.
-- Технические метки `createdAt` / `updatedAt` остаются в UTC (`toISOString()`) и не участвуют в финансовых расчётах.
+- WebKit, полная мобильная матрица и физические устройства не проверялись.
+- Приёмка Module 4.5C (PR #23) владельцем не зафиксирована (отмечен в `ROADMAP.md` как «В main»).
+- Локализованные подписи категорий и форматирование валюты (`i18n.mjs`, `expense-labels.mjs`) остаются в UI-слое PWA и при необходимости переносятся/адаптируются в Module 4.7.
+- Следующий этап: Module 4.7 (прототип React Native + Expo поверх `js/core/`).
