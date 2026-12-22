@@ -2,7 +2,7 @@
 
 **Дата:** 22.12.2026
 **База:** `feat/module-4-6-financial-core` c0c4c5f ([PR #24](https://github.com/Txrijaki/Swiss-Budget/pull/24), т. к. PR #24 ещё открыт; `main` ef533cd)
-**Ветка:** `feat/module-4-7-mobile-prototype`, без merge
+**Ветка:** `feat/module-4-7-mobile-prototype` · [PR #25](https://github.com/Txrijaki/Swiss-Budget/pull/25), без merge
 
 ## Сделано
 
