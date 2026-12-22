@@ -2,7 +2,7 @@
 
 **Дата:** 22.12.2026
 **База:** `main` ef533cd ([PR #23](https://github.com/Txrijaki/Swiss-Budget/pull/23))
-**Ветка:** `feat/module-4-6-financial-core`, без merge
+**Ветка:** `feat/module-4-6-financial-core` · [PR #24](https://github.com/Txrijaki/Swiss-Budget/pull/24), без merge
 
 ## Сделано
 
