@@ -1,28 +1,32 @@
 # Передача между сессиями
 
-**Дата:** 22.12.2026
-**База:** `main` b655002 (PR #24) + `feat/module-4-6-financial-core` 64640c3 (PR #25)
-**Ветка:** `feat/module-4-8a1-payroll-profiles` · [PR #26](https://github.com/Txrijaki/Swiss-Budget/pull/26), без merge
+**Дата:** 25.12.2026
+**База:** `main` (`a680e9f`)
+**Ветка:** `docs/native-pwa-parity-audit` (только аудит и документация, без merge)
 
 ## Сделано
 
-- В [ROADMAP.md](ROADMAP.md) Module 4.8 разделён на подэтапы `4.8A.1`–`4.8A.3`, `4.8B`, `4.8C`; зафиксирован статус отложенной ручной приёмки Module 4.7.
-- Перенесён полный редактор Swiss Payroll Engine в Native ([mobile/src/components/PayrollEditor.js](mobile/src/components/PayrollEditor.js)) без дублирования формул (`js/core/`):
-  - включение/выключение по профилю, выбор тарифного года (`2026`/`2027`) и месяца предпросмотра с сохранением черновиков по годам;
-  - выбор любого из 26 кантонов ([mobile/src/components/CantonPicker.js](mobile/src/components/CantonPicker.js)), год рождения, `referenceMonth` (`YYYY-MM`), режимы налогообложения (`ordinary`/`withholding`/`mixed`), обычный налог и зачёт Quellensteuer;
-  - до 30 источников дохода (`employee`/`apprentice`/`self`/`pension`), Brutto ↔ Netto (`gross`/`net`), 13-я зарплата (`extraMonth`), расширенные параметры (`hours`, `withholding`, `extraTax`, ручные удержания `ahvIveo`/`alv`/`bvg`/`nbu`/`other` и сброс к авторасчёту, флаги `smallExempt`/`retirementAllowance`/`selfMinimumCovered`);
-  - живой предпросмотр расчёта (`payrollForMonth`), статусы удержаний, налоговый резерв и предупреждение о неполном бюджете на Home и в Payroll.
-- Перенесены 3-шаговый onboarding ([mobile/src/components/OnboardingFlow.js](mobile/src/components/OnboardingFlow.js): Профиль → Доход с расчётом нетто → Стиль бюджета) и полное управление профилями ([mobile/src/screens/SettingsScreen.js](mobile/src/screens/SettingsScreen.js): создание, переключение, редактирование всех полей и базовой модели дохода, удаление профиля с каскадной очисткой в SQLite).
-- Добавлен unit-тест [tests/unit/mobile-payroll-profiles.test.mjs](tests/unit/mobile-payroll-profiles.test.mjs) на файловой SQLite БД (`node:sqlite`): многоисточниковый Payroll, 13-я зарплата, Brutto ↔ Netto, налоговый резерв, неполный бюджет, холодный перезапуск и каскадное удаление профиля.
+- Проведён комплексный аудит паритета Native (`mobile/`) и эталонной PWA (`index.html`, `js/`, `app.css`, `arctic.css`, `premium.css`, `mobile.css`), включая живой визуальный осмотр PWA на мобильном viewport `390×844` (Light/Dark, Onboarding 1–3, Home, Budget `Zahlungen`/`Monatsbudget`, Ausgaben, Mehr, Einstellungen).
+- Создана подробная матрица паритета [docs/NATIVE-PWA-PARITY.md](docs/NATIVE-PWA-PARITY.md) (43 пункта по 9 направлениям):
+  - `Complete`: **2** (`js/core/`, адаптер `sqlite-store.mjs`)
+  - `Partial`: **18**
+  - `Missing`: **17**
+  - `Different`: **5**
+  - `Unverified`: **1** (визуальная проверка Native на Android и на iOS после доработок паритета)
+- Обновлён [ROADMAP.md](ROADMAP.md):
+  - зафиксирован успешный запуск и базовая работа `4.7` и `4.8A.1` на физическом iPhone через Expo Go (25.12.2026) без отметки полного паритета как принятого;
+  - сохранены статусы всех завершённых этапов (`1`–`3`, `4.1`–`4.6`, `4.8A.1`) и стратегический план Modules 5–10 (вкл. `5.7 · Режим бюджета для статуса S`);
+  - Module 4.8 переструктурирован по принципу «сначала функциональный паритет, затем визуальный»: `4.8A.2`–`4.8A.7` (функции) → `4.8B.1`–`4.8B.2` (Arctic Glass 3.0, 26 иконок, графики, жесты, анимации, клавиатура) → `4.8B.3` (согласованная UX-разгрузка) → `4.8C` (файловые JSON-бэкапы) → `4.8D` → `4.8E` → `4.9`.
+- Обновлён [TASK.md](TASK.md) под следующий конкретный этап реализации: **`4.8A.2` (Оболочка, навигация `Mehr`, `HoldConfirmation` и устойчивость состояния)**.
 
 ## Проверено
 
-- `npm run test:unit` (Node 22, без браузера): **7/7 passed** (855 мс).
-- `cd mobile && npm run export`: **Android** (665 модулей, `.hbc` 1.9 MB) и **iOS** (667 модулей, `.hbc` 1.8 MB) собраны без ошибок.
+- Статический разбор 100% файлов PWA (`index.html`, `js/app.mjs`, `js/modules/*`, `*.css`) и Native (`mobile/App.js`, `mobile/src/*`, `mobile/package.json`, `mobile/app.json`).
+- Живой визуальный осмотр эталонной PWA (`http://127.0.0.1:8173`) в мобильном браузере `390×844` (Light и Dark).
 - `git diff --check`.
 
 ## Ограничения и не проверялось
 
-- Проверка на физических iPhone и Android через Expo Go не выполнялась.
-- Корень PWA и `sw.js` не изменялись.
-- Следующий подэтап: `4.8A.2` (Budget, операции и регулярные платежи в Native).
+- Исходный код приложения не изменялся, зависимости не устанавливались, тесты и сборка бандлов не запускались (по границам задачи аудита).
+- В текущей headless Linux-среде нет iOS/Android симуляторов и не установлены `mobile/node_modules`: визуальный рендер Native вживую не запускался (использованы статический анализ кода `mobile/` и факт проверки владельца на физическом iPhone через Expo Go).
+- **Следующий шаг:** после утверждения матрицы паритета и обновлённого плана — реализация **`4.8A.2`** ([TASK.md](TASK.md)).
