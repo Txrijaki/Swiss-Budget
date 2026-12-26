@@ -1,19 +1,28 @@
-# Текущая задача: Module 4.8A.1 · Native: Payroll и управление профилями
+# Текущая задача: Module 4.8A.2 · Native: Оболочка, навигация (`Mehr`), `HoldConfirmation` и устойчивость состояния
 
-**Статус:** реализовано, ожидает приёмки владельца.
+**Статус:** запланировано (следующий этап реализации после аудита паритета Native/PWA; начинать по поручению владельца).
 
 ## Цель
 
-Перенести полный редактор Swiss Payroll Engine (типы занятости, 26 кантонов, источники дохода, Brutto ↔ Netto, 13-я зарплата, ручные удержания и налоговый резерв), 3-шаговый onboarding и управление профилями в нативное Expo-приложение (`mobile/`) поверх `js/core/` и `expo-sqlite`, а также разделить Module 4.8 в `ROADMAP.md` на подэтапы A.1–A.3, B и C.
+Привести навигационную оболочку, шапку, подтверждение разрушительных действий и устойчивость жизненного цикла Native (`mobile/`) к паритету с PWA (пункты `#1, #2, #5, #31 (history/hold), #35, #41 (header)` матрицы [docs/NATIVE-PWA-PARITY.md](docs/NATIVE-PWA-PARITY.md)):
+
+- 4 вкладки нижнего дока (`Home`, `Budget`, `Ausgaben`, `Mehr`) и экран-хаб `Mehr` с переходами в `Historie`, `Sparziele`, `Einstellungen` и дисклеймером (экраны `Historie`/`Sparziele` сначала могут быть подключены как маршруты-заглушки до `4.8A.6`, чтобы навигация и стек `BackHandler` работали целиком);
+- верхняя шапка с бейджем `SB`, переключателем профилей (скрыт при onboarding), кнопками языка `DE`/`RU` и быстрого переключения темы;
+- переиспользуемый компонент `HoldConfirmation` (удержание 1000 мс + чекбокс-фолбэк для доступности) и подключение его к удалению профиля и опасным действиям на существующих экранах;
+- исправление дефекта `handleDeleteProfile` в `mobile/App.js`: очистка записей удалённого профиля из `state.history`;
+- `Toast`-уведомления и баннер ошибок хранилища (`storageError`) без подмены ошибок чтения нулями;
+- подписка на `AppState` (возврат из фона / смена месяца `Europe/Zurich`) с вызовом `store.rollover()` и защита от гонок асинхронного чтения (`generation`-токен).
 
 ## Разрешённые файлы
 
-`mobile/App.js`, `mobile/src/*`, `tests/unit/mobile-payroll-profiles.test.mjs`, документация (`ROADMAP.md`, `ARCHITECTURE.md`, `TASK.md`, `HANDOFF.md`, `docs/history/PROJECT-log.md`). Корень PWA не изменяется.
+`mobile/App.js`, `mobile/src/*`, `tests/unit/*`, документация (`ROADMAP.md`, `ARCHITECTURE.md`, `TASK.md`, `HANDOFF.md`, `docs/NATIVE-PWA-PARITY.md`, `docs/history/PROJECT-log.md`). Корень PWA и `sw.js` не изменяются.
 
 ## Проверки
 
-`npm run test:unit` (7 тестов, включая SQLite Payroll/профили), `cd mobile && npm run export` (Android + iOS Hermes бандлы), `git diff --check`.
+- Целевые unit-тесты (`npm run test:unit`), включая регрессионный тест очистки `state.history` при удалении профиля в SQLite.
+- Экспорт нативных бандлов (`cd mobile && npm run export` для Android и iOS).
+- `git diff --check`.
 
 ## Критерий остановки
 
-Отдельная ветка и PR без merge. Следующий подэтап (Module 4.8A.2) начинать только по поручению.
+Отдельная ветка и PR без merge. Не переходить к `4.8A.3` без явного поручения владельца.
