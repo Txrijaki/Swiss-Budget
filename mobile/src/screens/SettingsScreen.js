@@ -147,14 +147,7 @@ export function SettingsScreen({
       Alert.alert(pf.deleteProfile, pf.cannotDeleteLast);
       return;
     }
-    Alert.alert(pf.deleteConfirmTitle, pf.deleteConfirmBody, [
-      { text: w.onboarding.cancel, style: 'cancel' },
-      {
-        text: w.delete,
-        style: 'destructive',
-        onPress: () => onDeleteProfile(activeProfile.id),
-      },
-    ]);
+    onDeleteProfile(activeProfile.id);
   }
 
   async function handleImport() {

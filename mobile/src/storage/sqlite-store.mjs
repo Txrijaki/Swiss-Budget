@@ -399,7 +399,15 @@ export async function createSqliteStore(
         await db.runAsync('DELETE FROM months WHERE profileId = ?', [
           profileId,
         ]);
-        await persistStateInTxn(nextState);
+        const cleanedState = Array.isArray(nextState?.history)
+          ? {
+              ...nextState,
+              history: nextState.history.filter(
+                (row) => row.profileId !== profileId,
+              ),
+            }
+          : nextState;
+        await persistStateInTxn(cleanedState);
       });
     },
     async backup() {

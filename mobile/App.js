@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   BackHandler,
   KeyboardAvoidingView,
   Platform,
@@ -19,16 +20,37 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { dashboard, newProfile, snapshot, zurichDate } from './src/core';
+import {
+  StorageErrorBanner,
+  ToastBanner,
+} from './src/components/FeedbackOverlay';
+import { GlassCard } from './src/components/GlassCard';
+import { HoldConfirmationModal } from './src/components/HoldConfirmationModal';
 import { OnboardingFlow } from './src/components/OnboardingFlow';
+import { ProfileSwitcherModal } from './src/components/ProfileSwitcherModal';
 import { tr } from './src/i18n';
 import { BudgetScreen } from './src/screens/BudgetScreen';
 import { ExpensesScreen } from './src/screens/ExpensesScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import {
+  MoreScreen,
+  MoreSubscreenHeader,
+  MoreSubscreenPlaceholder,
+} from './src/screens/MoreScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
+import {
+  MAIN_TABS,
+  createRequestGuard,
+  needsMonthRollover,
+  removeProfileFromState,
+  resolveActiveTab,
+  resolveBackAction,
+} from './src/shell-helpers.mjs';
 import { openSqliteStore } from './src/storage';
 import { PALETTES, RADIUS } from './src/theme';
 
-const TABS = ['home', 'budget', 'expenses', 'settings'];
+const TOAST_DURATION_MS = 1700;
+const MONTH_CHECK_INTERVAL_MS = 30_000;
 
 function SwissBudgetShell() {
   const insets = useSafeAreaInsets();
@@ -36,55 +58,20 @@ function SwissBudgetShell() {
   const [store, setStore] = useState(null);
   const [appState, setAppState] = useState(null);
   const [period, setPeriod] = useState(null);
-  const [tab, setTab] = useState('home');
+  const [month, setMonth] = useState(() => zurichDate().slice(0, 7));
+  const [route, setRoute] = useState('home');
   const [mode, setMode] = useState('actual');
   const [creatingProfile, setCreatingProfile] = useState(false);
+  const [profilePickerOpen, setProfilePickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [storageError, setStorageError] = useState('');
+  const [toast, setToast] = useState('');
+  const [holdDialog, setHoldDialog] = useState(null);
 
-  const month = zurichDate().slice(0, 7);
-
-  const reloadPeriod = useCallback(
-    async (activeStore, nextState) => {
-      const profileId = nextState.activeProfileId;
-      const data = await activeStore.readPeriod(profileId, month);
-      setAppState(nextState);
-      setPeriod(data);
-    },
-    [month],
-  );
-
-  useEffect(() => {
-    let mounted = true;
-    openSqliteStore()
-      .then(async (dbStore) => {
-        if (!mounted) return;
-        setStore(dbStore);
-        await reloadPeriod(dbStore, dbStore.state);
-      })
-      .catch((error) => {
-        if (mounted) setLoadError(String(error?.message || error));
-      });
-    return () => {
-      mounted = false;
-    };
-  }, [reloadPeriod]);
-
-  // Android system back gesture exits profile wizard or returns to Home.
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (creatingProfile) {
-        setCreatingProfile(false);
-        return true;
-      }
-      if (tab !== 'home') {
-        setTab('home');
-        return true;
-      }
-      return false;
-    });
-    return () => sub.remove();
-  }, [tab, creatingProfile]);
+  const readGuardRef = useRef(createRequestGuard());
+  const toastTimerRef = useRef(null);
+  const rolloverBusyRef = useRef(false);
 
   const lang = appState?.lang === 'ru' ? 'ru' : 'de';
   const themeMode =
@@ -95,6 +82,113 @@ function SwissBudgetShell() {
         : 'light';
   const theme = PALETTES[themeMode];
   const w = tr(lang);
+
+  const showToast = useCallback((message) => {
+    if (!message) return;
+    setToast(message);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToast('');
+      toastTimerRef.current = null;
+    }, TOAST_DURATION_MS);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const reloadPeriod = useCallback(
+    async (activeStore, nextState, targetMonth = month) => {
+      const token = readGuardRef.current.next();
+      const profileId = nextState.activeProfileId;
+      setAppState(nextState);
+      try {
+        const data = await activeStore.readPeriod(profileId, targetMonth);
+        if (!readGuardRef.current.isCurrent(token)) return;
+        setPeriod(data);
+        setStorageError('');
+      } catch {
+        if (!readGuardRef.current.isCurrent(token)) return;
+        setPeriod(null);
+        setStorageError(tr(nextState.lang === 'ru' ? 'ru' : 'de').errors.readError);
+      }
+    },
+    [month],
+  );
+
+  // Initial SQLite open & load.
+  useEffect(() => {
+    let mounted = true;
+    openSqliteStore()
+      .then(async (dbStore) => {
+        if (!mounted) return;
+        const initialMonth = zurichDate().slice(0, 7);
+        setStore(dbStore);
+        setMonth(initialMonth);
+        await reloadPeriod(dbStore, dbStore.state, initialMonth);
+      })
+      .catch((error) => {
+        if (mounted) setLoadError(String(error?.message || error));
+      });
+    return () => {
+      mounted = false;
+      readGuardRef.current.invalidate();
+    };
+  }, [reloadPeriod]);
+
+  // Check Europe/Zurich month rollover on foreground resume and periodically (mirrors PWA).
+  const checkMonthRollover = useCallback(async () => {
+    if (!store || rolloverBusyRef.current) return;
+    const { currentMonth, shouldRollover } = needsMonthRollover(
+      store.observedMonth,
+    );
+    if (!shouldRollover && currentMonth === month) return;
+    rolloverBusyRef.current = true;
+    try {
+      if (shouldRollover) await store.rollover();
+      setMonth(currentMonth);
+      await reloadPeriod(store, store.state, currentMonth);
+    } catch {
+      setStorageError(w.errors.storageError);
+    } finally {
+      rolloverBusyRef.current = false;
+    }
+  }, [store, month, reloadPeriod, w.errors.storageError]);
+
+  useEffect(() => {
+    if (!store) return;
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') checkMonthRollover();
+    });
+    const timer = setInterval(checkMonthRollover, MONTH_CHECK_INTERVAL_MS);
+    return () => {
+      sub.remove();
+      clearInterval(timer);
+    };
+  }, [store, checkMonthRollover]);
+
+  // Android system back button follows PWA navigation stack.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (profilePickerOpen) {
+        setProfilePickerOpen(false);
+        return true;
+      }
+      const action = resolveBackAction({ route, creatingProfile });
+      if (action.type === 'cancel-profile') {
+        setCreatingProfile(false);
+        return true;
+      }
+      if (action.type === 'navigate') {
+        setRoute(action.route);
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [route, creatingProfile, profilePickerOpen]);
 
   const activeProfile = useMemo(() => {
     if (!appState) return null;
@@ -116,18 +210,45 @@ function SwissBudgetShell() {
   }, [activeProfile, period, month, mode]);
 
   const runMutation = useCallback(
-    async (work) => {
-      if (!store) return;
+    async (work, toastMessage = '') => {
+      if (!store) return false;
       setBusy(true);
       try {
         await work(store);
-        await reloadPeriod(store, store.state);
+        const latestMonth = zurichDate().slice(0, 7);
+        if (latestMonth !== month) setMonth(latestMonth);
+        await reloadPeriod(store, store.state, latestMonth);
+        setStorageError('');
         Haptics.selectionAsync().catch(() => {});
+        if (toastMessage) showToast(toastMessage);
+        return true;
+      } catch {
+        setStorageError(w.errors.storageError);
+        return false;
       } finally {
         setBusy(false);
       }
     },
-    [store, reloadPeriod],
+    [store, month, reloadPeriod, showToast, w.errors.storageError],
+  );
+
+  const requestHoldConfirm = useCallback(
+    (message, onConfirmed, actionLabel) => {
+      if (holdDialog || busy || !activeProfile) return;
+      const expectedProfileId = activeProfile.id;
+      setHoldDialog({
+        message,
+        actionLabel,
+        onConfirmed: () => {
+          setHoldDialog(null);
+          if (!store || store.state.activeProfileId !== expectedProfileId) {
+            return;
+          }
+          onConfirmed();
+        },
+      });
+    },
+    [holdDialog, busy, activeProfile, store],
   );
 
   async function handleFinishOnboarding(draft) {
@@ -138,13 +259,13 @@ function SwissBudgetShell() {
         next.profiles.push({ ...draft, id });
         next.activeProfileId = id;
         setCreatingProfile(false);
-        setTab('home');
+        setRoute('home');
       } else {
         next.profiles[0] = { ...next.profiles[0], ...draft };
       }
       next.onboarded = true;
       await dbStore.save(next);
-    });
+    }, w.toast.saved);
   }
 
   async function handleUpdateProfile(patch) {
@@ -155,18 +276,19 @@ function SwissBudgetShell() {
       );
       if (idx >= 0) next.profiles[idx] = { ...next.profiles[idx], ...patch };
       await dbStore.save(next);
-    });
+    }, w.toast.saved);
   }
 
-  async function handleDeleteProfile(profileId) {
-    await runMutation(async (dbStore) => {
-      const next = dbStore.state;
-      if (next.profiles.length <= 1) return;
-      next.profiles = next.profiles.filter((p) => p.id !== profileId);
-      if (next.activeProfileId === profileId) {
-        next.activeProfileId = next.profiles[0].id;
-      }
-      await dbStore.removeProfile(profileId, next);
+  function handleDeleteProfile(profileId) {
+    requestHoldConfirm(w.hold.confirmDeleteProfile, () => {
+      runMutation(async (dbStore) => {
+        const { nextState, removed } = removeProfileFromState(
+          dbStore.state,
+          profileId,
+        );
+        if (!removed) return;
+        await dbStore.removeProfile(profileId, nextState);
+      }, w.toast.profileDeleted);
     });
   }
 
@@ -178,7 +300,7 @@ function SwissBudgetShell() {
       );
       if (idx >= 0) next.profiles[idx] = { ...next.profiles[idx], payroll };
       await dbStore.save(next);
-    });
+    }, w.toast.saved);
   }
 
   async function handleAddExpense({ amount, categoryId, note }) {
@@ -197,22 +319,34 @@ function SwissBudgetShell() {
         createdAt: nowIso,
         updatedAt: nowIso,
       });
-    });
+    }, w.toast.saved);
   }
 
-  async function handleDeleteExpense(id) {
-    await runMutation((dbStore) => dbStore.removeExpense(activeProfile.id, id));
+  function handleDeleteExpense(id) {
+    requestHoldConfirm(w.hold.confirmDeleteExpense, () => {
+      runMutation(
+        (dbStore) => dbStore.removeExpense(activeProfile.id, id),
+        w.toast.deleted,
+      );
+    });
   }
 
   async function handlePayLine(scheduleId) {
     const today = zurichDate();
-    await runMutation((dbStore) =>
-      dbStore.confirmPayment(activeProfile.id, month, scheduleId, today),
+    await runMutation(
+      (dbStore) =>
+        dbStore.confirmPayment(activeProfile.id, month, scheduleId, today),
+      w.toast.paymentSaved,
     );
   }
 
-  async function handleUndoPayment(id) {
-    await runMutation((dbStore) => dbStore.undoPayment(activeProfile.id, id));
+  function handleUndoPayment(id) {
+    requestHoldConfirm(w.hold.confirmUndoPayment, () => {
+      runMutation(
+        (dbStore) => dbStore.undoPayment(activeProfile.id, id),
+        w.toast.paymentSaved,
+      );
+    });
   }
 
   async function handleSelectProfile(profileId) {
@@ -242,7 +376,7 @@ function SwissBudgetShell() {
   async function handleImportBackup(parsed) {
     await runMutation(async (dbStore) => {
       await dbStore.importJsonBackup(parsed);
-    });
+    }, w.importOk);
   }
 
   if (loadError) {
@@ -255,7 +389,7 @@ function SwissBudgetShell() {
     );
   }
 
-  if (!appState || !activeProfile || !report) {
+  if (!appState || !activeProfile) {
     return (
       <View style={[styles.center, { backgroundColor: theme.bg }]}>
         <ActivityIndicator size="large" color={theme.accent} />
@@ -264,6 +398,17 @@ function SwissBudgetShell() {
   }
 
   const showOnboarding = !appState.onboarded || creatingProfile;
+  const activeTab = resolveActiveTab(route);
+
+  function renderReadUnavailable() {
+    return (
+      <GlassCard theme={theme}>
+        <Text style={[styles.unavailableText, { color: theme.amber }]}>
+          {w.errors.readError}
+        </Text>
+      </GlassCard>
+    );
+  }
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
@@ -272,24 +417,84 @@ function SwissBudgetShell() {
         style={[
           styles.header,
           {
-            paddingTop: insets.top + 10,
+            paddingTop: insets.top + 8,
             borderBottomColor: theme.line,
             backgroundColor: theme.bg,
           },
         ]}
       >
-        <View>
-          <Text style={[styles.brand, { color: theme.ink }]}>{w.appTitle}</Text>
-          <Text style={[styles.sub, { color: theme.muted }]}>{w.subtitle}</Text>
+        <View style={styles.brandRow}>
+          <View style={[styles.logoBadge, { backgroundColor: theme.accent }]}>
+            <Text style={[styles.logoText, { color: theme.onAccent }]}>SB</Text>
+          </View>
+          <View style={styles.brandTextCol}>
+            <Text
+              style={[styles.brand, { color: theme.ink }]}
+              numberOfLines={1}
+            >
+              {w.appTitle}
+            </Text>
+            <Text
+              style={[styles.sub, { color: theme.muted }]}
+              numberOfLines={1}
+            >
+              {w.subtitle}
+            </Text>
+          </View>
         </View>
-        <Pressable
-          onPress={handleToggleLang}
-          style={[styles.langBtn, { backgroundColor: theme.soft }]}
-        >
-          <Text style={[styles.langBtnText, { color: theme.ink }]}>
-            {lang === 'de' ? 'RU' : 'DE'}
-          </Text>
-        </Pressable>
+
+        <View style={styles.headerActions}>
+          {!showOnboarding ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={w.header.switchProfile}
+              onPress={() => setProfilePickerOpen(true)}
+              style={[
+                styles.profileBtn,
+                {
+                  backgroundColor: theme.panel,
+                  borderColor: theme.line,
+                },
+              ]}
+            >
+              <Text
+                style={[styles.profileBtnText, { color: theme.ink }]}
+                numberOfLines={1}
+              >
+                {activeProfile.name}
+              </Text>
+              <Text style={[styles.profileCaret, { color: theme.muted }]}>
+                ▾
+              </Text>
+            </Pressable>
+          ) : null}
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={w.header.toggleLang}
+            onPress={handleToggleLang}
+            style={[
+              styles.iconBtn,
+              { backgroundColor: theme.soft, borderColor: theme.line },
+            ]}
+          >
+            <Text style={[styles.iconBtnText, { color: theme.ink }]}>
+              {lang === 'de' ? 'RU' : 'DE'}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={w.header.toggleTheme}
+            onPress={handleToggleTheme}
+            style={[
+              styles.iconBtn,
+              { backgroundColor: theme.soft, borderColor: theme.line },
+            ]}
+          >
+            <Text style={[styles.themeIconText, { color: theme.ink }]}>◐</Text>
+          </Pressable>
+        </View>
       </View>
 
       <KeyboardAvoidingView
@@ -303,6 +508,18 @@ function SwissBudgetShell() {
           ]}
           keyboardShouldPersistTaps="handled"
         >
+          <StorageErrorBanner
+            message={storageError}
+            theme={theme}
+            lang={lang}
+            onRetry={
+              store
+                ? () => reloadPeriod(store, store.state, month)
+                : undefined
+            }
+            onDismiss={() => setStorageError('')}
+          />
+
           {showOnboarding ? (
             <OnboardingFlow
               theme={theme}
@@ -318,57 +535,108 @@ function SwissBudgetShell() {
                 creatingProfile ? () => setCreatingProfile(false) : undefined
               }
             />
-          ) : tab === 'home' ? (
-            <HomeScreen
+          ) : route === 'home' ? (
+            report ? (
+              <HomeScreen
+                theme={theme}
+                lang={lang}
+                month={month}
+                profile={activeProfile}
+                mode={mode}
+                onModeChange={setMode}
+                report={report}
+              />
+            ) : (
+              renderReadUnavailable()
+            )
+          ) : route === 'budget' ? (
+            report ? (
+              <BudgetScreen
+                theme={theme}
+                lang={lang}
+                report={report}
+                busy={busy}
+                onPayLine={handlePayLine}
+                onUndoPayment={handleUndoPayment}
+              />
+            ) : (
+              renderReadUnavailable()
+            )
+          ) : route === 'expenses' ? (
+            period ? (
+              <ExpensesScreen
+                theme={theme}
+                lang={lang}
+                rows={period.rows}
+                known={period.known}
+                busy={busy}
+                onAddExpense={handleAddExpense}
+                onDeleteExpense={handleDeleteExpense}
+                onUndoPayment={handleUndoPayment}
+              />
+            ) : (
+              renderReadUnavailable()
+            )
+          ) : route === 'more' ? (
+            <MoreScreen
               theme={theme}
               lang={lang}
-              month={month}
-              profile={activeProfile}
-              mode={mode}
-              onModeChange={setMode}
-              report={report}
+              onNavigate={(nextRoute) => {
+                setRoute(nextRoute);
+                Haptics.selectionAsync().catch(() => {});
+              }}
             />
-          ) : tab === 'budget' ? (
-            <BudgetScreen
+          ) : route === 'history' ? (
+            <MoreSubscreenPlaceholder
               theme={theme}
               lang={lang}
-              report={report}
-              busy={busy}
-              onPayLine={handlePayLine}
-              onUndoPayment={handleUndoPayment}
+              title={w.moreHub.historyTitle}
+              onBack={() => setRoute('more')}
             />
-          ) : tab === 'expenses' ? (
-            <ExpensesScreen
+          ) : route === 'goals' ? (
+            <MoreSubscreenPlaceholder
               theme={theme}
               lang={lang}
-              rows={period.rows}
-              known={period.known}
-              busy={busy}
-              onAddExpense={handleAddExpense}
-              onDeleteExpense={handleDeleteExpense}
-              onUndoPayment={handleUndoPayment}
+              title={w.moreHub.goalsTitle}
+              onBack={() => setRoute('more')}
             />
           ) : (
-            <SettingsScreen
-              theme={theme}
-              lang={lang}
-              themeMode={themeMode}
-              currentPeriod={month}
-              profiles={appState.profiles}
-              activeProfile={activeProfile}
-              busy={busy}
-              onSelectProfile={handleSelectProfile}
-              onStartNewProfile={() => setCreatingProfile(true)}
-              onUpdateProfile={handleUpdateProfile}
-              onDeleteProfile={handleDeleteProfile}
-              onSavePayroll={handleSavePayroll}
-              onToggleLang={handleToggleLang}
-              onToggleTheme={handleToggleTheme}
-              onImportBackup={handleImportBackup}
-            />
+            <View style={styles.subscreenStack}>
+              <MoreSubscreenHeader
+                theme={theme}
+                lang={lang}
+                title={w.tabs.settings}
+                onBack={() => setRoute('more')}
+              />
+              <SettingsScreen
+                theme={theme}
+                lang={lang}
+                themeMode={themeMode}
+                currentPeriod={month}
+                profiles={appState.profiles}
+                activeProfile={activeProfile}
+                busy={busy}
+                onSelectProfile={handleSelectProfile}
+                onStartNewProfile={() => setCreatingProfile(true)}
+                onUpdateProfile={handleUpdateProfile}
+                onDeleteProfile={handleDeleteProfile}
+                onSavePayroll={handleSavePayroll}
+                onToggleLang={handleToggleLang}
+                onToggleTheme={handleToggleTheme}
+                onImportBackup={handleImportBackup}
+              />
+            </View>
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <ToastBanner
+        message={toast}
+        theme={theme}
+        bottomOffset={
+          showOnboarding ? Math.max(insets.bottom, 16) + 12 : Math.max(insets.bottom, 10) + 68
+        }
+      />
 
       {!showOnboarding ? (
         <View
@@ -392,15 +660,15 @@ function SwissBudgetShell() {
               tint={theme.blurTint}
               style={StyleSheet.absoluteFill}
             />
-            {TABS.map((id) => {
-              const active = id === tab;
+            {MAIN_TABS.map((id) => {
+              const active = id === activeTab;
               return (
                 <Pressable
                   key={id}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
                   onPress={() => {
-                    setTab(id);
+                    setRoute(id);
                     Haptics.selectionAsync().catch(() => {});
                   }}
                   style={[
@@ -423,6 +691,28 @@ function SwissBudgetShell() {
           </View>
         </View>
       ) : null}
+
+      <ProfileSwitcherModal
+        visible={profilePickerOpen}
+        theme={theme}
+        lang={lang}
+        profiles={appState.profiles}
+        activeProfileId={activeProfile.id}
+        busy={busy}
+        onSelect={handleSelectProfile}
+        onCreateNew={() => setCreatingProfile(true)}
+        onClose={() => setProfilePickerOpen(false)}
+      />
+
+      <HoldConfirmationModal
+        visible={Boolean(holdDialog)}
+        message={holdDialog?.message ?? ''}
+        actionLabel={holdDialog?.actionLabel}
+        theme={theme}
+        lang={lang}
+        onConfirm={() => holdDialog?.onConfirmed()}
+        onCancel={() => setHoldDialog(null)}
+      />
     </View>
   );
 }
@@ -443,19 +733,61 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 18,
-    paddingBottom: 12,
+    paddingHorizontal: 14,
+    paddingBottom: 10,
+    gap: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  brand: { fontSize: 19, fontWeight: '700', letterSpacing: -0.3 },
-  sub: { fontSize: 12, marginTop: 2 },
-  langBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: RADIUS.sm,
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexShrink: 1,
+    minWidth: 0,
   },
-  langBtnText: { fontSize: 12, fontWeight: '700' },
+  logoBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 11,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  logoText: { fontSize: 13, fontWeight: '800' },
+  brandTextCol: { flexShrink: 1, minWidth: 0 },
+  brand: { fontSize: 15, fontWeight: '700', letterSpacing: -0.3 },
+  sub: { fontSize: 10, marginTop: 1 },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
+  },
+  profileBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    maxWidth: 112,
+    minHeight: 38,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+  },
+  profileBtnText: { fontSize: 12, fontWeight: '600', flexShrink: 1 },
+  profileCaret: { fontSize: 11 },
+  iconBtn: {
+    minWidth: 38,
+    minHeight: 38,
+    paddingHorizontal: 9,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  iconBtnText: { fontSize: 12, fontWeight: '700' },
+  themeIconText: { fontSize: 16, fontWeight: '600' },
   scrollContent: { padding: 16 },
+  subscreenStack: { gap: 10 },
+  unavailableText: { fontSize: 14, fontWeight: '600', lineHeight: 20 },
   dockHost: {
     position: 'absolute',
     left: 14,

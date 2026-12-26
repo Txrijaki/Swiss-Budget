@@ -18,6 +18,9 @@ export const STRINGS = {
       home: 'Home',
       budget: 'Budget',
       expenses: 'Ausgaben',
+      more: 'Mehr',
+      history: 'Historie',
+      goals: 'Sparziele',
       settings: 'Einstellungen',
     },
     modes: {
@@ -197,6 +200,42 @@ export const STRINGS = {
     offlineBadge: 'Offline · SQLite',
     active: 'Aktiv',
     close: 'Schliessen',
+    disclaimer:
+      'Planungsmodell, keine verbindliche Steuer- oder Lohnabrechnung. Keine Steuer-, Rechts- oder Anlageberatung.',
+    header: {
+      switchProfile: 'Profil wechseln',
+      toggleTheme: 'Erscheinungsbild wechseln',
+      toggleLang: 'Sprache wechseln',
+    },
+    moreHub: {
+      backToMore: '← Mehr',
+      historyTitle: 'Sparhistorie',
+      goalsTitle: 'Deine Rücklagen',
+      scheduled48a6:
+        'Dieser Bereich wird im Schritt 4.8A.6 vollständig aus der PWA übernommen.',
+    },
+    hold: {
+      actionLabel: '1 Sekunde halten',
+      understand: 'Ich verstehe die Folgen',
+      keyboardConfirm: 'Mit Tastatur bestätigen',
+      cancel: 'Abbrechen',
+      confirmDeleteExpense: 'Diese Ausgabe löschen?',
+      confirmUndoPayment: 'Diese Zahlungsbestätigung aufheben?',
+      confirmDeleteProfile:
+        'Profil löschen? Alle Ausgaben, Kategorien, Monatssnapshots und die Sparhistorie dieses Profils werden entfernt.',
+    },
+    toast: {
+      saved: 'Gespeichert.',
+      deleted: 'Ausgabe gelöscht.',
+      paymentSaved: 'Zahlung aktualisiert.',
+      profileDeleted: 'Profil gelöscht.',
+    },
+    errors: {
+      storageError: 'Speichern oder Lesen fehlgeschlagen. Lokalen Speicher prüfen.',
+      readError: 'Daten konnten nicht geladen werden.',
+      retry: 'Erneut versuchen',
+      dismiss: 'Schliessen',
+    },
   },
   ru: {
     appTitle: 'Swiss Budget',
@@ -205,6 +244,9 @@ export const STRINGS = {
       home: 'Главная',
       budget: 'Бюджет',
       expenses: 'Расходы',
+      more: 'Ещё',
+      history: 'История',
+      goals: 'Цели',
       settings: 'Настройки',
     },
     modes: {
@@ -384,6 +426,42 @@ export const STRINGS = {
     offlineBadge: 'Офлайн · SQLite',
     active: 'Активен',
     close: 'Закрыть',
+    disclaimer:
+      'Модель планирования, не является официальным налоговым или зарплатным расчётом. Не является налоговой, юридической или инвестиционной консультацией.',
+    header: {
+      switchProfile: 'Сменить профиль',
+      toggleTheme: 'Переключить тему',
+      toggleLang: 'Переключить язык',
+    },
+    moreHub: {
+      backToMore: '← Ещё',
+      historyTitle: 'История накоплений',
+      goalsTitle: 'Финансовые цели',
+      scheduled48a6:
+        'Этот раздел будет полностью перенесён из PWA на этапе 4.8A.6.',
+    },
+    hold: {
+      actionLabel: 'Удерживать 1 секунду',
+      understand: 'Я понимаю последствия',
+      keyboardConfirm: 'Подтвердить с клавиатуры',
+      cancel: 'Отмена',
+      confirmDeleteExpense: 'Удалить этот расход?',
+      confirmUndoPayment: 'Отменить подтверждение этого платежа?',
+      confirmDeleteProfile:
+        'Удалить профиль? Все расходы, категории, снимки месяцев и история накоплений этого профиля будут удалены.',
+    },
+    toast: {
+      saved: 'Сохранено.',
+      deleted: 'Расход удалён.',
+      paymentSaved: 'Платёж обновлён.',
+      profileDeleted: 'Профиль удалён.',
+    },
+    errors: {
+      storageError: 'Не удалось прочитать или сохранить данные. Проверь локальное хранилище.',
+      readError: 'Не удалось загрузить данные.',
+      retry: 'Повторить',
+      dismiss: 'Закрыть',
+    },
   },
 };
 
