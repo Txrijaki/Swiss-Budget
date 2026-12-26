@@ -1,32 +1,36 @@
 # Передача между сессиями
 
-**Дата:** 25.12.2026
+**Дата:** 26.12.2026
 **База:** `main` (`a680e9f`)
-**Ветка:** `docs/native-pwa-parity-audit` (только аудит и документация, без merge)
+**Ветка:** `feat/module-4-8a2-shell-navigation` (PR без merge)
 
-## Сделано
+## Сделано (Module 4.8A.2)
 
-- Проведён комплексный аудит паритета Native (`mobile/`) и эталонной PWA (`index.html`, `js/`, `app.css`, `arctic.css`, `premium.css`, `mobile.css`), включая живой визуальный осмотр PWA на мобильном viewport `390×844` (Light/Dark, Onboarding 1–3, Home, Budget `Zahlungen`/`Monatsbudget`, Ausgaben, Mehr, Einstellungen).
-- Создана подробная матрица паритета [docs/NATIVE-PWA-PARITY.md](docs/NATIVE-PWA-PARITY.md) (43 пункта по 9 направлениям):
-  - `Complete`: **2** (`js/core/`, адаптер `sqlite-store.mjs`)
-  - `Partial`: **18**
-  - `Missing`: **17**
-  - `Different`: **5**
-  - `Unverified`: **1** (визуальная проверка Native на Android и на iOS после доработок паритета)
-- Обновлён [ROADMAP.md](ROADMAP.md):
-  - зафиксирован успешный запуск и базовая работа `4.7` и `4.8A.1` на физическом iPhone через Expo Go (25.12.2026) без отметки полного паритета как принятого;
-  - сохранены статусы всех завершённых этапов (`1`–`3`, `4.1`–`4.6`, `4.8A.1`) и стратегический план Modules 5–10 (вкл. `5.7 · Режим бюджета для статуса S`);
-  - Module 4.8 переструктурирован по принципу «сначала функциональный паритет, затем визуальный»: `4.8A.2`–`4.8A.7` (функции) → `4.8B.1`–`4.8B.2` (Arctic Glass 3.0, 26 иконок, графики, жесты, анимации, клавиатура) → `4.8B.3` (согласованная UX-разгрузка) → `4.8C` (файловые JSON-бэкапы) → `4.8D` → `4.8E` → `4.9`.
-- Обновлён [TASK.md](TASK.md) под следующий конкретный этап реализации: **`4.8A.2` (Оболочка, навигация `Mehr`, `HoldConfirmation` и устойчивость состояния)**.
+- **Навигация и хаб `Mehr`:**
+  - Нижний док переведён на 4 вкладки `Home` / `Budget` / `Ausgaben` / `Mehr` (`mobile/App.js`, `mobile/src/shell-helpers.mjs`); подмаршруты `history`, `goals`, `settings` подсвечивают вкладку `Mehr`.
+  - Добавлен экран-хаб [mobile/src/screens/MoreScreen.js](mobile/src/screens/MoreScreen.js) с переходами в `Historie`, `Sparziele` (маршруты-заглушки до `4.8A.6`), `Einstellungen` и локализованным дисклеймером, а также заголовком возврата `← Mehr` / `← Ещё` и поддержкой системного `BackHandler`.
+- **Шапка приложения:**
+  - В [mobile/App.js](mobile/App.js) добавлены бейдж `SB`, выпадающий переключатель профилей ([mobile/src/components/ProfileSwitcherModal.js](mobile/src/components/ProfileSwitcherModal.js), скрыт в onboarding), кнопка языка `RU`/`DE` и кнопка быстрого переключения темы `◐`.
+- **`HoldConfirmation` (идентично PWA):**
+  - Создан [mobile/src/components/HoldConfirmationModal.js](mobile/src/components/HoldConfirmationModal.js): удержание 1000 мс с линейной полосой прогресса, отмена при отпускании или уходе приложения из foreground (`AppState`), хаптик-отклик и альтернативное подтверждение через переключатель «Я понимаю последствия» + кнопку «Подтвердить с клавиатуры».
+  - Подключён ко всем разрушительным действиям на текущих экранах: удаление профиля (`SettingsScreen`), удаление расхода (`ExpensesScreen`), отмена оплаты (`BudgetScreen` и `ExpensesScreen`), с проверкой актуальности `activeProfileId`.
+- **`Toast` и обработка ошибок:**
+  - Создан [mobile/src/components/FeedbackOverlay.js](mobile/src/components/FeedbackOverlay.js) (`ToastBanner` 1700 мс и `StorageErrorBanner` с Retry/Dismiss).
+  - При ошибке `readPeriod` состояние `period` сбрасывается в `null` и показывается предупреждение вместо нулевых сумм.
+- **`AppState` rollover, защита от гонок и очистка `state.history`:**
+  - В [mobile/src/shell-helpers.mjs](mobile/src/shell-helpers.mjs) вынесены `createRequestGuard`, `needsMonthRollover`, `removeProfileFromState`, `resolveActiveTab`, `resolveBackAction`.
+  - В `mobile/App.js` добавлены `AppState`-слушатель и 30-секундная проверка смены месяца `Europe/Zurich` с вызовом `store.rollover()`, а также токен актуальности `readPeriod`.
+  - Исправлена очистка `state.history` при удалении профиля (в `removeProfileFromState` и защитно в [mobile/src/storage/sqlite-store.mjs](mobile/src/storage/sqlite-store.mjs)).
+- **Тесты:** добавлен [tests/unit/mobile-shell-48a2.test.mjs](tests/unit/mobile-shell-48a2.test.mjs) (3 новых теста).
 
 ## Проверено
 
-- Статический разбор 100% файлов PWA (`index.html`, `js/app.mjs`, `js/modules/*`, `*.css`) и Native (`mobile/App.js`, `mobile/src/*`, `mobile/package.json`, `mobile/app.json`).
-- Живой визуальный осмотр эталонной PWA (`http://127.0.0.1:8173`) в мобильном браузере `390×844` (Light и Dark).
-- `git diff --check`.
+- `npm run test:unit` (Node 22): **10/10 passed** (688 мс).
+- `cd mobile && npm run export`: **Android** (670 модулей, `.hbc` 1.9 MB) и **iOS** (672 модуля, `.hbc` 1.9 MB) собраны без ошибок.
+- `git diff --check`: чисто.
 
 ## Ограничения и не проверялось
 
-- Исходный код приложения не изменялся, зависимости не устанавливались, тесты и сборка бандлов не запускались (по границам задачи аудита).
-- В текущей headless Linux-среде нет iOS/Android симуляторов и не установлены `mobile/node_modules`: визуальный рендер Native вживую не запускался (использованы статический анализ кода `mobile/` и факт проверки владельца на физическом iPhone через Expo Go).
-- **Следующий шаг:** после утверждения матрицы паритета и обновлённого плана — реализация **`4.8A.2`** ([TASK.md](TASK.md)).
+- Ручная проверка на физическом iPhone (Expo Go) и Android не выполнялась — ожидается приёмка владельцем.
+- Корень PWA (`index.html`, `js/`, `*.css`, `sw.js`) не изменялся; финансовое ядро `js/core/` не дублировалось; WebView не использовался.
+- **Следующий шаг:** после ручной приёмки `4.8A.2` на iPhone и слияния PR — переход к **`4.8A.3`** (Native: Budget — план, редактирование строк, группировка и оплаты).
