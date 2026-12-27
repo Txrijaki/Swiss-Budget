@@ -4,7 +4,7 @@
 
 ## Что включено в прототип
 
-- **Навигация (4 вкладки):** `Home`, `Budget`, `Ausgaben`, `Einstellungen` (с поддержкой Safe Area, системной кнопки/жеста Назад на Android и клавиатуры).
+- **Навигация (4 вкладки):** `Home`, `Budget`, `Ausgaben`, `Mehr` → `Einstellungen` (с поддержкой Safe Area, системной кнопки/жеста Назад на Android и клавиатуры).
 - **Общее ядро без дублирования:** Metro (`metro.config.js`) подключает `../js/core/index.mjs` напрямую.
 - **Постоянное офлайн-хранилище:** `expo-sqlite` (`src/storage/sqlite-store.mjs`) реализует контракт хранилища с уникальным индексом `(profileId, scheduleId, paymentMonth)`, изоляцией профилей, rollover снимков и импортом резервных копий JSON v2–v4.
 - **Arctic Glass и DE/RU:** нативные карточки (`expo-blur`), светлая и тёмная темы, переключение DE/RU и форматирование CHF.

@@ -39,6 +39,7 @@
 - `mobile/metro.config.js` подключает `js/core/` напрямую через `watchFolders` и поддержку `.mjs` (без копирования кода).
 - `mobile/src/storage/sqlite-store.mjs` реализует контракт хранилища поверх `expo-sqlite` (`meta`, `expenses`, `categories`, `months` с уникальным частичным индексом `idx_expenses_profile_payment` по `(profileId, scheduleId, paymentMonth)` и методом `importJsonBackup`).
 - Нативный UI (`mobile/App.js`, `mobile/src/shell-helpers.mjs`, `mobile/src/screens/{HomeScreen,BudgetScreen,ExpensesScreen,MoreScreen,SettingsScreen}.js`, `mobile/src/components/{GlassCard,CantonPicker,OnboardingFlow,PayrollEditor,HoldConfirmationModal,ProfileSwitcherModal,FeedbackOverlay}.js`) использует `expo-blur`, `react-native-safe-area-context`, `expo-haptics`, `AppState`, `BackHandler` и токены Arctic Glass (Light/Dark, DE/RU, CHF). Полный редактор Payroll и 3-шаговый onboarding перенесены в Module 4.8A.1; навигация `Home`/`Budget`/`Ausgaben`/`Mehr`, шапка с профилем и темой, `HoldConfirmation`, `Toast`/ошибки и `AppState` rollover — в Module 4.8A.2. Инструкция запуска: [mobile/README.md](mobile/README.md).
+- В 4.8A.3 Metro также видит js/modules для импорта словарей i18n.mjs и expense-labels.mjs без DOM. mobile/src/budget.mjs адаптирует readMonth к dashboard и применяет изменения плана к копии store.state перед save. Выбранный месяц Budget локален экрану. Схема SQLite не менялась.
 
 ## Адаптеры и UI PWA в `js/modules/`
 

@@ -132,3 +132,93 @@ test('SQLite store persists profile, income, expenses, and payments across resta
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+import {
+  budgetGroups, changeBudget, label, overview, pastBudget,
+} from '../../mobile/src/budget.mjs';
+
+test('Native Budget: plan edits, localized names, groups and protected targets', () => {
+  const profile = core.newProfile('default', 'de');
+  const state = { activeProfileId: profile.id, profiles: [profile] };
+  const edit = (id, action, fields = {}) => changeBudget(
+    state, profile.id, '2026-12', '2026-12-15', { id, action, ...fields },
+  );
+  const food = core.BASE.find(row => row.id === 'food');
+  const original = label(food, profile, 'ru');
+  assert.notEqual(original, food.name);
+  edit('food', 'save', { original, name: original, amount: '21,09' });
+  assert.equal(label(food, profile, 'de'), food.name);
+  assert.equal(profile.amounts.food, 21.09);
+  edit('food', 'save', { original, name: 'Market', amount: '12' });
+  assert.equal(label(food, profile, 'ru'), 'Market');
+  assert.equal(label(food, profile, 'ru', true), original);
+  edit('food', 'delete');
+  assert.equal(profile.amounts.food, 0);
+  edit('custom-a', 'add', { name: 'A' });
+  const rows = [...core.BASE, ...profile.custom, { id: core.RESERVE_ID }];
+  const groups = budgetGroups(rows);
+  assert.deepEqual(groups.map(([key]) => key), ['fixed','variable','reserve','custom']);
+  assert.equal(groups[2][1].at(-1).id, core.RESERVE_ID);
+  assert.deepEqual(budgetGroups([{id:'regular'}, {paid:{}}], true).map(([k])=>k), ['fixed','custom']);
+  const before = structuredClone(state);
+  for (const action of ['add','save','delete'])
+    assert.throws(() => edit(core.RESERVE_ID, action, { name:'Test', amount:'1' }));
+  for (const amount of ['-1', '', 'NaN', '1.002'])
+    assert.throws(() => edit('food','save',{amount}));
+  assert.throws(() => changeBudget(state,'default','2026-11','2026-12-15',{id:'food',action:'delete'}));
+  assert.deepEqual(state, before);
+  assert.deepEqual(overview({planned:100,actualExpenses:125}), {left:-25,percent:125});
+  assert.deepEqual(overview({planned:null,actualExpenses:125}), {left:null,percent:null});
+});
+
+test('Native Budget SQLite: restart, unique payments, frozen plans, undo and profile isolation', async () => {
+  const db = adaptNodeSqlite(':memory:');
+  let clock = new Date('2026-11-12T12:00:00Z');
+  const open = () => createSqliteStore(db, { now: () => clock });
+  try {
+    let store = await open();
+    const state = store.state;
+    state.onboarded = true;
+    state.profiles.push(core.newProfile('second','ru'));
+    const id = 'custom-test';
+    const edit = (s, action, fields) => changeBudget(s, 'default', store.observedMonth,
+      clock.toISOString(), { id, action, ...fields });
+    edit(state,'add',{name:'Course'});
+    edit(state,'save',{name:'Class',amount:'45.67'});
+    assert.throws(() => changeBudget(state,'second','2026-11','2026-11-12',{id:'food',action:'delete'}));
+    await store.save(state);
+    store = await open();
+    assert.equal(store.state.profiles[0].amounts[id],45.67);
+    assert.equal(store.state.profiles[1].custom.length,0);
+    const read = () => pastBudget(store,'default','2026-11');
+    const pay = () => store.confirmPayment('default','2026-11','budget:'+id,'2026-11-09');
+    await Promise.all([pay(), pay()]);
+    const current = await store.readPeriod('default','2026-11');
+    assert.equal(current.rows.length,1);
+    await store.undoPayment('default',current.rows[0].id);
+    clock = new Date('2026-12-03T12:00:00Z');
+    await store.rollover();
+    const before = await read();
+    const next = store.state;
+    edit(next,'delete');
+    await store.save(next);
+    store = await open();
+    assert.equal(store.state.profiles[0].archivedCategories['budget-'+id],'Class');
+    assert.equal(store.state.profiles[0].custom.length,0);
+    await assert.rejects(store.confirmPayment('default','2026-11','budget:'+id,'2026-12-01'));
+    await Promise.all([pay(),pay()]);
+    const paid = await read();
+    assert.deepEqual(paid.base,before.base);
+    assert.equal(paid.actualExpenses,4567);
+    assert.equal(paid.remaining,before.remaining-4567);
+    assert.equal(paid.planned,before.planned);
+    const payment = paid.lines.find(row=>row.budgetId===id).paid;
+    assert.equal(payment.amount,4567);
+    await assert.rejects(store.undoPayment('second',payment.id));
+    assert.equal((await read()).actualExpenses,4567);
+    await store.undoPayment('default',payment.id);
+    assert.deepEqual(await read(),before);
+  } finally {
+    db.close();
+  }
+});
