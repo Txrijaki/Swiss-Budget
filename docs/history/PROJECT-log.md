@@ -269,3 +269,7 @@ Aktuell показывает расчётный остаток по журнал
 ## Module 4.8A.1 · Native: Payroll и управление профилями
 
 22.12.2026. В `ROADMAP.md` Module 4.8 разделён на `4.8A.1`–`4.8A.3`, `4.8B`, `4.8C`. В `mobile/` перенесены полный редактор Swiss Payroll Engine (`PayrollEditor.js`, `CantonPicker.js` — все типы занятости, 26 кантонов, до 30 источников, Brutto ↔ Netto, 13-я зарплата, ручные удержания, режимы налогообложения и налоговый резерв с живым предпросмотром через `js/core/`), 3-шаговый onboarding (`OnboardingFlow.js`) и полное управление профилями (`SettingsScreen.js`, `App.js`) с сохранением в SQLite и автопересчётом. Добавлен тест [tests/unit/mobile-payroll-profiles.test.mjs](../../tests/unit/mobile-payroll-profiles.test.mjs). Проверки: `npm run test:unit` (7/7), `cd mobile && npm run export` (Android 665 модулей / iOS 667 модулей, Hermes `.hbc`), `git diff --check`. Физические устройства не проверялись.
+
+## 27.12.2026 · 4.8A.2 и 4.8A.3
+
+PR #29 объединён с main. В ветке 4.8A.3 реализованы нативные план и оплаты с историей, DE/RU и тестами SQLite, добавлены проектные навыки. Unit 12/12 и Expo export iOS/Android прошли. Подтверждения владельца и проверки Budget на физическом iPhone пока нет.

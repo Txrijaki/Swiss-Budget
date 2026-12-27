@@ -69,6 +69,8 @@ function SwissBudgetShell() {
   const [toast, setToast] = useState('');
   const [holdDialog, setHoldDialog] = useState(null);
 
+  const scroll = useRef(null);
+  const offset = useRef(0);
   const readGuardRef = useRef(createRequestGuard());
   const toastTimerRef = useRef(null);
   const rolloverBusyRef = useRef(false);
@@ -331,15 +333,6 @@ function SwissBudgetShell() {
     });
   }
 
-  async function handlePayLine(scheduleId) {
-    const today = zurichDate();
-    await runMutation(
-      (dbStore) =>
-        dbStore.confirmPayment(activeProfile.id, month, scheduleId, today),
-      w.toast.paymentSaved,
-    );
-  }
-
   function handleUndoPayment(id) {
     requestHoldConfirm(w.hold.confirmUndoPayment, () => {
       runMutation(
@@ -502,6 +495,9 @@ function SwissBudgetShell() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
+          ref={scroll}
+          scrollEventThrottle={16}
+          onScroll={event => { offset.current = event.nativeEvent.contentOffset.y; }}
           contentContainerStyle={[
             styles.scrollContent,
             { paddingBottom: insets.bottom + 96 },
@@ -556,8 +552,15 @@ function SwissBudgetShell() {
                 lang={lang}
                 report={report}
                 busy={busy}
-                onPayLine={handlePayLine}
-                onUndoPayment={handleUndoPayment}
+                key={activeProfile.id + month}
+                profile={activeProfile}
+                store={store}
+                current={month}
+                recurring={period.recurring}
+                runMutation={runMutation}
+                requestHold={requestHoldConfirm}
+                scroll={scroll}
+                offset={offset}
               />
             ) : (
               renderReadUnavailable()
