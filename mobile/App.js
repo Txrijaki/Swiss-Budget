@@ -36,8 +36,8 @@ import { HomeLayoutSettings, HomeScreen } from './src/screens/HomeScreen';
 import {
   MoreScreen,
   MoreSubscreenHeader,
-  MoreSubscreenPlaceholder,
 } from './src/screens/MoreScreen';
+import { GoalsScreen, HistoryScreen } from './src/screens/PlanningScreens';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import {
   MAIN_TABS,
@@ -283,7 +283,7 @@ function SwissBudgetShell() {
   }
 
   async function handleUpdateProfile(patch) {
-    await runMutation(async (dbStore) => {
+    return runMutation(async (dbStore) => {
       const next = dbStore.state;
       const idx = next.profiles.findIndex(
         (p) => p.id === next.activeProfileId,
@@ -553,19 +553,18 @@ function SwissBudgetShell() {
               }}
             />
           ) : route === 'history' ? (
-            <MoreSubscreenPlaceholder
-              theme={theme}
-              lang={lang}
-              title={w.moreHub.historyTitle}
-              onBack={() => setRoute('more')}
-            />
+            <View style={styles.subscreenStack}>
+              <MoreSubscreenHeader theme={theme} lang={lang} title={w.moreHub.historyTitle} onBack={() => setRoute('more')} />
+              <HistoryScreen key={activeProfile.id} theme={theme} lang={lang} profile={activeProfile}
+                history={appState.history} current={month} store={store} revision={period} busy={busy}
+                runMutation={runMutation} requestHold={requestHoldConfirm} />
+            </View>
           ) : route === 'goals' ? (
-            <MoreSubscreenPlaceholder
-              theme={theme}
-              lang={lang}
-              title={w.moreHub.goalsTitle}
-              onBack={() => setRoute('more')}
-            />
+            <View style={styles.subscreenStack}>
+              <MoreSubscreenHeader theme={theme} lang={lang} title={w.moreHub.goalsTitle} onBack={() => setRoute('more')} />
+              <GoalsScreen key={activeProfile.id} theme={theme} lang={lang} profile={activeProfile}
+                current={month} period={period} busy={busy} save={goal => handleUpdateProfile({ goal })} />
+            </View>
           ) : (
             <View style={styles.subscreenStack}>
               <MoreSubscreenHeader

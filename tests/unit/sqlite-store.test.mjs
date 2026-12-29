@@ -298,3 +298,34 @@ test('Native Home: current and previous reports remain consistent with frozen SQ
     db.close();
   }
 });
+
+test('Native history: editing a past snapshot preserves paid facts and other profiles', async () => {
+  const { editedSnapshot, goalProgress, setHistory } = await import('../../mobile/src/history.mjs');
+  const db = adaptNodeSqlite(':memory:');
+  let now = new Date('2026-11-12T12:00:00Z');
+  try {
+    const store = await createSqliteStore(db,{now:()=>now});
+    const state = store.state;
+    state.onboarded = true;
+    state.profiles.push(core.newProfile('second'));
+    state.profiles[0].amounts.food = 70;
+    setHistory(state,'default','2026-11',{actual:123.45,note:'test'});
+    await store.save(state);
+    await store.confirmPayment('default','2026-11','budget:food','2026-11-12');
+    now = new Date('2026-12-01T12:00:00Z');
+    await store.rollover();
+    const before = await store.readMonth('default','2026-11');
+    const other = await store.readMonth('second','2026-11');
+    const budget = before.base.budget.map(row => row.id === 'food' ? {...row,amount:12300} : row);
+    await store.saveMonth(editedSnapshot(before,'default','2026-11',before.base.payroll,budget,[]));
+    const edited = await store.readMonth('default','2026-11');
+    assert.equal(edited.actualExpenses,7000);
+    assert.equal(edited.actualSavings,12345);
+    assert.equal(edited.planned-before.planned,5300);
+    assert.deepEqual(await store.readMonth('second','2026-11'),other);
+    assert.equal(goalProgress({...state.profiles[0],goal:{target:100,saved:100}},'2026-12',null).remaining,0);
+    await assert.rejects(store.saveMonth({...edited.base,month:'2026-12'}));
+  } finally {
+    db.close();
+  }
+});

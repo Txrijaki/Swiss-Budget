@@ -4,7 +4,7 @@
 
 - [x] A · Ausgaben & Einnahmen (#3 FAB, #19–24, части #36/42).
 - [x] B · Home / Dashboard 2.0 (#6–14).
-- [ ] C · Historie & Sparziele (#25–27).
+- [x] C · Historie & Sparziele (#25–27).
 - [ ] D · Settings & Profile (#29–32, #41).
 - [ ] Общие unit, Expo export, diff, один PR. Полная матрица максимум один раз после всех подзадач.
 
