@@ -1,10 +1,14 @@
-# Передача работы — Модуль 4.8D (Checkpoint 2 завершён)
+# Передача работы — Модуль 4.8D (Checkpoint 3 завершён)
 
 - **Ветка:** `feat/module-4-8d-localization-beta` (база `main` `d60de7e`).
-- **Статус:** Checkpoint 1 (`c568e7e`) и Checkpoint 2 (мультиязычная вёрстка и доступность) завершены.
-- **Что сделано в Checkpoint 2:**
-  - `mobile/App.js`: dock-вкладки получили `accessibilityLabel`, `adjustsFontSizeToFit`, `minimumFontScale={0.78}`, `maxFontSizeMultiplier={1.25}` и `paddingHorizontal: 3`.
-  - `DesignSystem.js`: адаптивное масштабирование в `PillButton` (`0.78`), `SegmentedControl` (`0.75`, `paddingHorizontal: 4`), `SectionHeaderRow` (`maxWidth: '58%'`, `0.8`), `SubscreenHeader` (`TOUCH_MIN`, `maxWidth: 112`, динамический `subBarRight`), `accessibilityRole`/`accessibilityLabel` на backdrop `BottomSheet`.
-  - `HomeScreen`, `BudgetScreen`, `ExpensesScreen`, `PayrollEditor`, `BackupSheet`, `HoldConfirmationModal`, `DatePickerSheet`, `CantonPicker`: размеры кнопок `TOUCH_MIN`, `hitSlop={4}`, перенос `barMeta`, безопасная интерполяция `translate()` для filter chips, ограничение высоты и `ScrollView` в `HoldConfirmationModal`, локализованные даты/a11y в `DatePickerSheet` и `CantonPicker`.
-  - В `tests/unit/localization-48d.test.mjs` добавлен static-аудит на отсутствие `const ru =`, `lang ===/!== 'ru'|'de'` и `onToggleLang`; целевые тесты `localization-48d` + `mobile-ui-48b` прошли `17/17`.
-- **Следующий шаг:** Checkpoint 3 — исправления MVP-надёжности, очистка временных файлов резервных копий, санитизация ошибок, раздел приватности в `SettingsInfo.js`, static-аудит логов/сети, `tests/unit/mvp-reliability-48d.test.mjs`.
+- **Статус:** Checkpoints 1 (`c568e7e`), 2 (`f521537`) и 3 (MVP-надёжность, приватность и безопасность) завершены.
+- **Что сделано в Checkpoint 3:**
+  - `mobile/src/backup-helpers.mjs`: добавлены `isTemporaryBackupFilename` и `sanitizeErrorDetail` (удаляет `file://`, локальные пути, редактирует строки с `{`/`"`, ограничивает длину 160 символами), применено в `formatBackupError`.
+  - `mobile/src/backup-io.js`: добавлена `cleanupTemporaryBackupFiles()` через SDK 58 `Directory(Paths.cache)`, вызывается перед `shareBackupJson()`, при старте и после сброса; временная копия `pickBackupJsonFile()` удаляется в `finally`.
+  - `mobile/src/storage/sqlite-store.mjs`: при первом запуске (`!onboarded`, 1 пустой профиль без записей) одиночный импорт `as-new` заменяет пустую заглушку вместо создания профиля-призрака.
+  - `mobile/App.js`: синхронизация `expensesOffsetRef` при смене профиля, мемоизированный `onboardingDraftProfile`, локализованный `loadError` с поддержкой Light/Dark/System и кнопкой Retry без вывода сырых путей/ошибок.
+  - `mobile/src/screens/ExpensesScreen.js`: очистка `operation: ''` в `MonthPickerSheet`.
+  - `mobile/src/components/SettingsInfo.js`: честный раскрывающийся раздел «Приватность и локальное хранение» и версия приложения `0.1.0`.
+  - Static-аудит `mobile/App.js`, `mobile/src`, `js/core`: 0 вызовов `console.*`, `fetch`, `XMLHttpRequest` или SDK аналитики.
+  - `tests/unit/mvp-reliability-48d.test.mjs`: `17/17` целевых тестов прошли (`mvp-reliability-48d`, `sqlite-reliability`, `sqlite-store`, `backup-helpers`).
+- **Следующий шаг:** Checkpoint 4 — `mobile/app.json`, `mobile/eas.json`, `mobile/README.md`, `docs/BETA-READINESS.md`, обновление документов, финальная полная проверка (включая `npm --prefix mobile ci && EXPO_OFFLINE=1 npm --prefix mobile run export`), push и один PR.

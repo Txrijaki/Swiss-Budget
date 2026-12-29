@@ -129,7 +129,14 @@ export function SettingsInfo({ theme, lang, profile, embedded = false }) {
         />
       </CollapsibleSection>
 
+      <CollapsibleSection theme={theme} title={info.privacyTitle} icon="shield">
+        <Text style={[styles.body, { color: theme.ink }]}>{info.privacyBody}</Text>
+      </CollapsibleSection>
+
       <Text style={[styles.disclaimer, { color: theme.muted }]}>{i.taxDisclaimer}</Text>
+      <Text style={[styles.versionLine, TABULAR, { color: theme.muted }]}>
+        {info.appVersionLabel}: 0.1.0
+      </Text>
     </View>
   );
 
@@ -141,6 +148,7 @@ const styles = StyleSheet.create({
   gap: { gap: 10 },
   body: { fontSize: 13, lineHeight: 19 },
   disclaimer: { fontSize: 12, lineHeight: 17, marginTop: 4 },
+  versionLine: { fontSize: 11.5, fontWeight: '500', textAlign: 'center', marginTop: 2 },
   linkRow: {
     minHeight: TOUCH_MIN,
     borderRadius: RADIUS.sm,

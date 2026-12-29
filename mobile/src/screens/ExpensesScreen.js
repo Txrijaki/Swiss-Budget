@@ -1183,7 +1183,7 @@ export const ExpensesScreen = memo(function ExpensesScreen({
         lang={lang}
         value={month}
         onSelect={(m) => {
-          setFilters((prev) => ({ ...prev, month: m, end: '' }));
+          setFilters((prev) => ({ ...prev, month: m, end: '', operation: '' }));
           setDateInput(null);
         }}
         onClose={() => setQuickMonthOpen(false)}

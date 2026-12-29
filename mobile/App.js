@@ -33,7 +33,7 @@ import {
   zurichDate,
 } from './src/core';
 import { formatBackupError, makeBackupFilename } from './src/backup-helpers.mjs';
-import { shareBackupJson } from './src/backup-io';
+import { cleanupTemporaryBackupFiles, shareBackupJson } from './src/backup-io';
 import { BackupImportSheet } from './src/components/BackupSheet';
 import {
   StorageErrorBanner,
@@ -42,6 +42,7 @@ import {
 import {
   AlpineBackdrop,
   CollapsibleSection,
+  PillButton,
   PressableScale,
   SubscreenHeader,
 } from './src/components/DesignSystem';
@@ -150,6 +151,11 @@ function SwissBudgetShell() {
     [themeMode, reduceTransparency, reduceMotion],
   );
   const w = tr(lang);
+  const onboardingDraftProfile = useMemo(
+    () => (creatingProfile ? newProfile(`draft-${Date.now()}`, lang) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [creatingProfile, appState?.profiles?.length],
+  );
 
   // Haptics are enabled automatically with platform-safe fallback (no manual toggle in UI).
   useEffect(() => {
@@ -225,9 +231,16 @@ function SwissBudgetShell() {
     [],
   );
 
-  // Initial SQLite open & load.
+  // Initial SQLite open & load (retryable without exposing raw exception paths).
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const retryLoadStore = useCallback(() => {
+    setLoadError('');
+    setLoadAttempt((n) => n + 1);
+  }, []);
+
   useEffect(() => {
     let mounted = true;
+    cleanupTemporaryBackupFiles().catch(() => {});
     openSqliteStore()
       .then(async (dbStore) => {
         if (!mounted) return;
@@ -239,14 +252,14 @@ function SwissBudgetShell() {
         setRecoveryInfo(recInfo ?? null);
         await reloadPeriod(dbStore, dbStore.state, initialMonth);
       })
-      .catch((error) => {
-        if (mounted) setLoadError(String(error?.message || error));
+      .catch(() => {
+        if (mounted) setLoadError('STARTUP_ERROR');
       });
     return () => {
       mounted = false;
       readGuardRef.current.invalidate();
     };
-  }, [reloadPeriod]);
+  }, [reloadPeriod, loadAttempt]);
 
   // Check Europe/Zurich month rollover on foreground resume and periodically.
   const checkMonthRollover = useCallback(async () => {
@@ -371,6 +384,7 @@ function SwissBudgetShell() {
         const y = scrollOffsetsRef.current[`${activeProfile.id}:${tab}`] ?? 0;
         map[tab].current?.scrollTo({ y, animated: false });
         if (tab === 'budget') budgetOffsetRef.current = y;
+        if (tab === 'expenses') expensesOffsetRef.current = y;
       }
     });
   }, [activeProfile?.id]);
@@ -554,6 +568,7 @@ function SwissBudgetShell() {
           { haptic: 'warning' },
         );
         if (done) {
+          cleanupTemporaryBackupFiles().catch(() => {});
           setRoute('home');
           setMode('actual');
           setCreatingProfile(false);
@@ -764,12 +779,25 @@ function SwissBudgetShell() {
 
   if (loadError) {
     return (
-      <View style={[styles.center, { backgroundColor: PALETTES.light.bg }]}>
-        <AppIcon name="alert" size={32} color={PALETTES.light.danger} />
-        <Text style={{ color: PALETTES.light.danger, padding: 20, textAlign: 'center', fontWeight: '600' }}>
-          {loadError}
-        </Text>
-      </View>
+      <AlpineBackdrop theme={theme}>
+        <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
+        <View style={[styles.center, { paddingHorizontal: 24, gap: 14 }]}>
+          <AppIcon name="alert" size={34} color={theme.danger} />
+          <Text
+            accessibilityRole="alert"
+            style={{ color: theme.ink, textAlign: 'center', fontSize: 15, fontWeight: '600', lineHeight: 22 }}
+          >
+            {w.errors.startupError}
+          </Text>
+          <PillButton
+            theme={theme}
+            variant="primary"
+            icon="refresh"
+            label={w.errors.retry}
+            onPress={retryLoadStore}
+          />
+        </View>
+      </AlpineBackdrop>
     );
   }
 
@@ -851,7 +879,7 @@ function SwissBudgetShell() {
               theme={theme}
               lang={lang}
               onChangeLang={handleChangeLang}
-              initialProfile={creatingProfile ? newProfile(`draft-${Date.now()}`, lang) : activeProfile}
+              initialProfile={creatingProfile ? onboardingDraftProfile : activeProfile}
               busy={busy}
               onComplete={handleFinishOnboarding}
               onCancel={creatingProfile ? () => setCreatingProfile(false) : undefined}

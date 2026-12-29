@@ -158,6 +158,22 @@ const ERROR_MESSAGES = {
   },
 };
 
+export function isTemporaryBackupFilename(name) {
+  return /^swiss-budget-(?:backup|profile-[a-z0-9-]+)-[a-z0-9-]+\.json$/i.test(String(name ?? ''));
+}
+
+export function sanitizeErrorDetail(raw) {
+  const input = String(raw ?? '').trim();
+  if (!input) return '';
+  if (input.includes('{') || input.includes('"')) return '[redacted]';
+  const stripped = input
+    .replace(/file:\/\/[^\s)]+/gi, '[path]')
+    .replace(/(?:\/(?:var|private|data|storage|Users|home|tmp)[^\s,;:)]*)/g, '[path]')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return stripped.slice(0, 160);
+}
+
 export function formatBackupError(error, lang = 'de') {
   const dict = ERROR_MESSAGES[normalizeLang(lang)] ?? ERROR_MESSAGES.de;
   const code = typeof error?.code === 'string' && Object.hasOwn(dict, error.code)
@@ -167,9 +183,12 @@ export function formatBackupError(error, lang = 'de') {
   if (code === 'UNSUPPORTED_VERSION' && error?.meta?.foundVersion !== undefined) {
     message += ` (${String(error.meta.foundVersion)})`;
   }
+  const detail = error?.message && error.message !== message
+    ? sanitizeErrorDetail(error.message)
+    : '';
   return {
     code: typeof error?.code === 'string' ? error.code : code,
     message,
-    detail: error?.message && error.message !== message ? String(error.message) : '',
+    detail,
   };
 }
