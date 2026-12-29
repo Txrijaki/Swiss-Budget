@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { memo, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { cents, previousMonth } from '../core';
@@ -12,10 +12,12 @@ import {
   BottomSheet,
   CollapsibleSection,
   EmptyState,
+  ListRow,
   LoadingState,
   PillButton,
   PressableScale,
   ProgressBar,
+  SectionHeaderRow,
   SegmentedControl,
 } from '../components/DesignSystem';
 import { CashflowBarChart, CategoryDonutChart, SavingsLineChart } from '../components/Charts';
@@ -26,7 +28,7 @@ import { historySeries, savingsWindow } from '../history.mjs';
 import { formatDate } from '../expenses.mjs';
 import { I18N } from '../../../js/modules/i18n.mjs';
 import { categoryList, INCOME, paymentDisplayName, WORDS } from '../../../js/modules/expense-labels.mjs';
-import { RADIUS, TABULAR, TOUCH_MIN, TYPOGRAPHY } from '../theme';
+import { RADIUS, TABULAR, TOUCH_MIN } from '../theme';
 
 const explanations = {
   actual: ['Netto + erhaltene Einnahmen − gebuchte Ausgaben.', 'Нетто + полученные доходы − фактические расходы.'],
@@ -57,19 +59,12 @@ export function HomeLayoutSettings({ theme, lang, profile, save, busy }) {
   }
   return (
     <View style={styles.stack}>
-      <View style={[styles.modeLegend, { backgroundColor: theme.soft }]}>
-        {Object.entries(explanations).map(([m, values]) => (
-          <Text key={m} style={[styles.legendLine, { color: theme.muted }]}>
-            <Text style={{ color: theme.ink, fontWeight: '700' }}>{tr(lang).modes[m]}</Text> · {values[Number(ru)]}
-          </Text>
-        ))}
-      </View>
       {order.map((id, index) => {
         const isHidden = hidden.includes(id);
         const canUp = index > 0 && homeGroup(order[index - 1]) === homeGroup(id);
         const canDown = index < order.length - 1 && homeGroup(order[index + 1]) === homeGroup(id);
         return (
-          <View key={id} style={[styles.orderRow, { backgroundColor: theme.panel, borderColor: theme.line }]}>
+          <View key={id} style={[styles.orderRow, { backgroundColor: theme.soft }]}>
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ checked: !isHidden }}
@@ -83,10 +78,10 @@ export function HomeLayoutSettings({ theme, lang, profile, save, busy }) {
               }}
               style={styles.orderToggle}
             >
-              <View style={[styles.orderCheck, { backgroundColor: isHidden ? theme.soft : theme.accent }]}>
-                {!isHidden ? <AppIcon name="check" size={14} color={theme.onAccent} strokeWidth={2.8} /> : null}
+              <View style={[styles.orderCheck, { backgroundColor: isHidden ? theme.panel : theme.accent }]}>
+                {!isHidden ? <AppIcon name="check" size={13} color={theme.onAccent} strokeWidth={2.8} /> : null}
               </View>
-              <Text style={[styles.orderTitle, { color: isHidden ? theme.muted : theme.ink }]} numberOfLines={1}>
+              <Text style={[styles.orderTitle, { color: isHidden ? theme.muted : theme.ink }]} numberOfLines={2}>
                 {labels[id][Number(ru)]}
               </Text>
             </Pressable>
@@ -96,18 +91,18 @@ export function HomeLayoutSettings({ theme, lang, profile, save, busy }) {
                 accessibilityLabel={ru ? 'Вверх' : 'Nach oben'}
                 disabled={busy || !canUp}
                 onPress={() => move(index, -1)}
-                style={[styles.arrowBtn, { backgroundColor: theme.soft, opacity: canUp ? 1 : 0.3 }]}
+                style={[styles.arrowBtn, { backgroundColor: theme.panel, opacity: canUp ? 1 : 0.3 }]}
               >
-                <AppIcon name="arrow-up" size={16} color={theme.ink} />
+                <AppIcon name="arrow-up" size={15} color={theme.ink} />
               </Pressable>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={ru ? 'Вниз' : 'Nach unten'}
                 disabled={busy || !canDown}
                 onPress={() => move(index, 1)}
-                style={[styles.arrowBtn, { backgroundColor: theme.soft, opacity: canDown ? 1 : 0.3 }]}
+                style={[styles.arrowBtn, { backgroundColor: theme.panel, opacity: canDown ? 1 : 0.3 }]}
               >
-                <AppIcon name="arrow-down" size={16} color={theme.ink} />
+                <AppIcon name="arrow-down" size={15} color={theme.ink} />
               </Pressable>
             </View>
           </View>
@@ -125,7 +120,7 @@ export function HomeLayoutSettings({ theme, lang, profile, save, busy }) {
   );
 }
 
-export function HomeScreen({
+export const HomeScreen = memo(function HomeScreen({
   theme,
   lang,
   month,
@@ -138,6 +133,7 @@ export function HomeScreen({
   store,
   history,
   busy,
+  onOpenProfileSwitcher,
   openJournal,
   openBudget,
   openSettings,
@@ -150,7 +146,7 @@ export function HomeScreen({
   const [retry, setRetry] = useState(0);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [layoutSheetOpen, setLayoutSheetOpen] = useState(false);
-  const [formulaOpen, setFormulaOpen] = useState(false);
+  const [formulaSheetOpen, setFormulaSheetOpen] = useState(false);
   const [range, setRange] = useState(3);
   const [details, setDetails] = useState(false);
   const [extra, setExtra] = useState(false);
@@ -173,14 +169,15 @@ export function HomeScreen({
   const cash = (value) => formatChf(value, lang);
   const pct = (value) => (value == null ? '—' : `${value.toFixed(1)}%`);
   const { order, hidden } = homeLayout(profile.dashboard);
+  const profileInitial = (profile.name || 'S').trim().slice(0, 1).toUpperCase();
 
-  const line = (title, value, valueColor) => (
-    <View style={styles.metricRow}>
+  const metricLine = (title, value, valueColor, divider = false) => (
+    <View style={[styles.metricRow, divider && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.line, paddingTop: 10 }]}>
       <Text style={[styles.metricLabel, { color: theme.muted }]} numberOfLines={2}>{title}</Text>
       <Text style={[styles.metricValue, TABULAR, { color: valueColor ?? theme.ink }]}>{value}</Text>
     </View>
   );
-  const metric = (title, value, valueColor) => line(title, cash(value), valueColor);
+  const metric = (title, value, valueColor, divider = false) => metricLine(title, cash(value), valueColor, divider);
   const deltaStr = (item) => {
     if (item.delta == null) return '—';
     const arrow = item.delta > 0 ? '↑ ' : item.delta < 0 ? '↓ ' : '';
@@ -207,7 +204,7 @@ export function HomeScreen({
             style={StyleSheet.absoluteFill}
           />
           <View style={styles.heroTopRow}>
-            <View style={{ flex: 1 }}>
+            <View style={styles.flex1}>
               <SegmentedControl
                 theme={theme}
                 inverted
@@ -219,32 +216,21 @@ export function HomeScreen({
             </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={ru ? 'Формула расчёта' : 'Berechnung anzeigen'}
-              accessibilityState={{ expanded: formulaOpen }}
+              accessibilityLabel={ru ? 'Формулы расчёта' : 'Berechnung erklären'}
               hitSlop={6}
               onPress={() => {
                 haptics.selection();
-                setFormulaOpen((v) => !v);
+                setFormulaSheetOpen(true);
               }}
-              style={[styles.heroInfoBtn, { backgroundColor: formulaOpen ? 'rgba(255,255,255,0.28)' : theme.heroGlass }]}
+              style={[styles.heroInfoBtn, { backgroundColor: theme.heroGlass }]}
             >
               <AppIcon name="info" size={17} color={theme.heroText} />
             </Pressable>
           </View>
 
-          {formulaOpen ? (
-            <View style={[styles.formulaBox, { backgroundColor: theme.heroGlass, borderColor: theme.heroBorder }]}>
-              <Text style={[styles.formulaText, { color: theme.heroMuted }]}>
-                {explanations[mode][Number(ru)]}
-              </Text>
-            </View>
-          ) : null}
-
           <View style={styles.heroCenter}>
             <View style={styles.heroCaptionRow}>
-              <Text style={[styles.heroCaption, { color: theme.heroMuted }]}>
-                {modeLabel}
-              </Text>
+              <Text style={[styles.heroCaption, { color: theme.heroMuted }]}>{modeLabel}</Text>
               {r.base?.carriedFrom ? (
                 <View style={[styles.carriedPill, { backgroundColor: theme.heroGlass }]}>
                   <Text style={[styles.carriedText, { color: theme.heroText }]}>
@@ -263,9 +249,14 @@ export function HomeScreen({
           <View style={[styles.forecastStrip, { backgroundColor: theme.heroGlass, borderColor: theme.heroBorder }]}>
             <View style={styles.forecastCol}>
               <Text style={[styles.forecastLabel, { color: theme.heroMuted }]} numberOfLines={1}>
-                {ru ? 'Прогноз на конец мес.' : 'Voraussichtlich Monatsende'}
+                {ru ? 'Прогноз в конце мес.' : 'Prognose Monatsende'}
               </Text>
-              <Text style={[styles.forecastVal, TABULAR, { color: forecast.balance != null && forecast.balance < 0 ? '#ffb3b8' : theme.heroText }]}>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                style={[styles.forecastVal, TABULAR, { color: forecast.balance != null && forecast.balance < 0 ? '#ffb3b8' : theme.heroText }]}
+              >
                 {cash(forecast.balance)}
               </Text>
             </View>
@@ -274,14 +265,19 @@ export function HomeScreen({
               <Text style={[styles.forecastLabel, { color: theme.heroMuted }]} numberOfLines={1}>
                 {ru ? 'Ещё к оплате' : 'Noch offen'}
               </Text>
-              <Text style={[styles.forecastVal, TABULAR, { color: theme.heroText }]}>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                style={[styles.forecastVal, TABULAR, { color: theme.heroText }]}
+              >
                 {cash(forecast.remaining)}
               </Text>
             </View>
           </View>
 
           {forecast.balance == null ? (
-            <View style={[styles.warnStrip, { backgroundColor: 'rgba(255, 208, 138, 0.18)', borderColor: 'rgba(255, 208, 138, 0.35)' }]}>
+            <View style={[styles.warnStrip, { backgroundColor: 'rgba(255, 203, 125, 0.16)' }]}>
               <AppIcon name="alert" size={14} color="#ffd08a" />
               <Text style={[styles.warnStripText, { color: '#ffe3b3' }]}>{i.forecastIncomplete}</Text>
             </View>
@@ -293,10 +289,10 @@ export function HomeScreen({
             theme={theme}
             haptic="medium"
             onPress={() => openNewExpense?.()}
-            style={[styles.quickTile, { backgroundColor: theme.glass, borderColor: theme.glassBorder }]}
+            style={[styles.quickTile, { backgroundColor: theme.panel, borderColor: theme.cardBorder }]}
           >
             <View style={[styles.quickIcon, { backgroundColor: theme.accentSoft }]}>
-              <AppIcon name="plus" size={18} color={theme.accent} strokeWidth={2.4} />
+              <AppIcon name="plus" size={18} color={theme.accent} strokeWidth={2.3} />
             </View>
             <Text style={[styles.quickLabel, { color: theme.ink }]} numberOfLines={1}>
               {ru ? 'Операция' : 'Buchung'}
@@ -307,7 +303,7 @@ export function HomeScreen({
             theme={theme}
             haptic="selection"
             onPress={() => openBudget(month)}
-            style={[styles.quickTile, { backgroundColor: theme.glass, borderColor: theme.glassBorder }]}
+            style={[styles.quickTile, { backgroundColor: theme.panel, borderColor: theme.cardBorder }]}
           >
             <View style={styles.quickIconWrap}>
               <View style={[styles.quickIcon, { backgroundColor: theme.amberSoft }]}>
@@ -328,7 +324,7 @@ export function HomeScreen({
             theme={theme}
             haptic="selection"
             onPress={() => openGoals?.()}
-            style={[styles.quickTile, { backgroundColor: theme.glass, borderColor: theme.glassBorder }]}
+            style={[styles.quickTile, { backgroundColor: theme.panel, borderColor: theme.cardBorder }]}
           >
             <View style={styles.quickIconWrap}>
               <View style={[styles.quickIcon, { backgroundColor: theme.positiveSoft }]}>
@@ -361,34 +357,36 @@ export function HomeScreen({
     }
     const name = (id) => names.get(id) ?? w.uncat;
 
-    const categoryRow = (item, showBar = true) => {
+    const categoryRow = (item, idx, total) => {
       const share = r.spending > 0 ? (100 * item.amount) / r.spending : 0;
       const tint = categoryColor(item.id);
       return (
-        <PressableScale
-          key={item.id}
-          theme={theme}
-          haptic="selection"
-          onPress={() => openJournal({ month, category: item.id, mode })}
-          style={[styles.catRow, { borderColor: theme.line }]}
-        >
-          <CategoryBadge categoryId={item.id} theme={theme} size={34} />
-          <View style={{ flex: 1, gap: 4 }}>
-            <View style={styles.catTop}>
-              <Text style={[styles.catName, { color: theme.ink }]} numberOfLines={1}>{name(item.id)}</Text>
-              <Text style={[styles.catAmt, TABULAR, { color: theme.ink }]}>{cash(item.amount)}</Text>
-            </View>
-            {showBar ? (
+        <View key={item.id}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              haptics.selection();
+              openJournal({ month, category: item.id, mode });
+            }}
+            style={({ pressed }) => [styles.catRow, pressed && { backgroundColor: theme.soft }]}
+          >
+            <CategoryBadge categoryId={item.id} theme={theme} size={34} />
+            <View style={styles.catCenter}>
+              <View style={styles.catTop}>
+                <Text style={[styles.catName, { color: theme.ink }]} numberOfLines={1}>{name(item.id)}</Text>
+                <Text style={[styles.catAmt, TABULAR, { color: theme.ink }]}>{cash(item.amount)}</Text>
+              </View>
               <View style={styles.catMeta}>
-                <View style={{ flex: 1 }}>
-                  <ProgressBar percent={share} theme={theme} height={5} color={tint} />
+                <View style={styles.flex1}>
+                  <ProgressBar percent={share} theme={theme} height={4} color={tint} />
                 </View>
                 <Text style={[styles.catPct, TABULAR, { color: theme.muted }]}>{pct(share)}</Text>
               </View>
-            ) : null}
-          </View>
-          <AppIcon name="chevron-right" size={16} color={theme.muted} />
-        </PressableScale>
+            </View>
+            <AppIcon name="chevron-right" size={15} color={theme.muted} />
+          </Pressable>
+          {idx < total - 1 ? <View style={[styles.insetDivider, { backgroundColor: theme.line }]} /> : null}
+        </View>
       );
     };
 
@@ -406,103 +404,108 @@ export function HomeScreen({
 
     const bodies = {
       overview: (
-        <>
+        <View style={styles.cardBody}>
           <CashflowBarChart items={distItems} theme={theme} lang={lang} />
-          {line(i.rateLabel, pct(r.rate), r.rate >= 0 ? theme.positive : theme.danger)}
-        </>
+          {metricLine(i.rateLabel, pct(r.rate), r.rate >= 0 ? theme.positive : theme.danger, true)}
+        </View>
       ),
       metrics: (
-        <>
+        <View style={styles.cardBody}>
           <View style={styles.kpiRow}>
-            <View style={[styles.kpiTile, { backgroundColor: theme.soft }]}>
+            <View style={styles.kpiCell}>
               <Text style={[styles.kpiLabel, { color: theme.muted }]} numberOfLines={1}>{native.netIncome}</Text>
               <Text style={[styles.kpiVal, TABULAR, { color: theme.ink }]} numberOfLines={1} adjustsFontSizeToFit>
                 {cash(r.net)}
               </Text>
             </View>
-            <View style={[styles.kpiTile, { backgroundColor: theme.soft }]}>
+            <View style={[styles.kpiVDivider, { backgroundColor: theme.line }]} />
+            <View style={styles.kpiCell}>
               <Text style={[styles.kpiLabel, { color: theme.muted }]} numberOfLines={1}>{w.totalShort}</Text>
               <Text style={[styles.kpiVal, TABULAR, { color: theme.ink }]} numberOfLines={1} adjustsFontSizeToFit>
                 {cash(r.actualExpenses)}
               </Text>
             </View>
           </View>
-          {r.receivedIncome > 0 ? metric(INCOME[lang].received, r.receivedIncome, theme.positive) : null}
+          {r.receivedIncome > 0 ? metric(INCOME[lang].received, r.receivedIncome, theme.positive, true) : null}
           {planUsage != null ? (
-            <View style={{ gap: 4 }}>
+            <View style={styles.progressBlock}>
               <View style={styles.metricRow}>
-                <Text style={[styles.metricLabel, { color: theme.muted }]}>{ru ? 'Исполнение плана' : 'Budget-Auslastung'}</Text>
+                <Text style={[styles.metricLabel, { color: theme.muted }]}>
+                  {ru ? 'Исполнение плана' : 'Budget-Auslastung'}
+                </Text>
                 <Text style={[styles.metricValue, TABULAR, { color: planUsage > 100 ? theme.danger : theme.accent }]}>
                   {Math.round(planUsage)}%
                 </Text>
               </View>
-              <ProgressBar percent={planUsage} theme={theme} height={7} />
+              <ProgressBar percent={planUsage} theme={theme} height={6} />
             </View>
           ) : null}
           <CollapsibleSection
             theme={theme}
-            title={ru ? 'Показать расчёт' : 'Aufschlüsselung anzeigen'}
+            title={ru ? 'Расчёт подробно' : 'Aufschlüsselung'}
             expanded={details}
             onToggle={setDetails}
-            icon="info"
           >
-            {metric('Brutto', p?.gross)}
-            {metric(labels.deductions[Number(ru)], r.deductionTotal)}
-            {r.base?.payrollDetails ? metric(ru ? 'Налоговый резерв' : 'Steuerrücklage', r.base.payrollDetails.reserve.amount) : null}
-            {metric(ru ? 'Бюджет' : 'Budget', r.planned)}
-            {metric(w.paid, r.confirmedRecurring)}
-            {metric(w.additional, r.additionalExpenses)}
-            {metric(w.remaining, r.remaining)}
+            <View style={styles.innerStack}>
+              {metric('Brutto', p?.gross)}
+              {metric(labels.deductions[Number(ru)], r.deductionTotal)}
+              {r.base?.payrollDetails ? metric(ru ? 'Налоговый резерв' : 'Steuerrücklage', r.base.payrollDetails.reserve.amount) : null}
+              {metric(ru ? 'Бюджет' : 'Budget', r.planned, undefined, true)}
+              {metric(w.paid, r.confirmedRecurring)}
+              {metric(w.additional, r.additionalExpenses)}
+              {metric(w.remaining, r.remaining)}
+            </View>
           </CollapsibleSection>
-        </>
+        </View>
       ),
       structure: r.ranked.length ? (
-        <View style={styles.stack}>
-          <CategoryDonutChart
-            ranked={r.ranked}
-            total={r.spending}
-            theme={theme}
-            lang={lang}
-            resolveName={name}
-            onSelectCategory={(catId) => openJournal({ month, category: catId, mode })}
-          />
-          <View>{r.ranked.map((item) => categoryRow(item, true))}</View>
+        <View>
+          <View style={styles.donutPad}>
+            <CategoryDonutChart
+              ranked={r.ranked}
+              total={r.spending}
+              theme={theme}
+              lang={lang}
+              resolveName={name}
+              onSelectCategory={(catId) => openJournal({ month, category: catId, mode })}
+            />
+          </View>
+          <View style={[styles.fullDivider, { backgroundColor: theme.line }]} />
+          {r.ranked.map((item, idx) => categoryRow(item, idx, r.ranked.length))}
         </View>
       ) : empty,
-      top: r.ranked.length ? <View>{r.ranked.slice(0, 5).map((item) => categoryRow(item, true))}</View> : empty,
+      top: r.ranked.length ? (
+        <View>{r.ranked.slice(0, 5).map((item, idx, arr) => categoryRow(item, idx, arr.length))}</View>
+      ) : empty,
       transactions: r.transactions.length ? (
         <View>
-          {r.transactions.slice(0, 5).map((row) => (
-            <PressableScale
+          {r.transactions.slice(0, 5).map((row, idx, arr) => (
+            <ListRow
               key={row.id}
               theme={theme}
-              haptic="selection"
+              hasIcon
+              left={<CategoryBadge categoryId={row.categoryId} theme={theme} size={34} />}
+              title={paymentDisplayName(row, lang, profile) || row.note || name(row.categoryId)}
+              subtitle={formatDate(row.date, lang)}
+              value={cash(row.amount)}
+              valueColor={theme.ink}
+              showDivider={idx < arr.length - 1}
               onPress={() => openJournal({ month, category: row.categoryId, operation: row.id, mode })}
-              style={[styles.catRow, { borderColor: theme.line }]}
-            >
-              <CategoryBadge categoryId={row.categoryId} theme={theme} size={34} />
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.catName, { color: theme.ink }]} numberOfLines={1}>
-                  {paymentDisplayName(row, lang, profile) || row.note || name(row.categoryId)}
-                </Text>
-                <Text style={[styles.metricSub, TABULAR, { color: theme.muted }]}>{formatDate(row.date, lang)}</Text>
-              </View>
-              <Text style={[styles.catAmt, TABULAR, { color: theme.ink }]}>{cash(row.amount)}</Text>
-              <AppIcon name="chevron-right" size={16} color={theme.muted} />
-            </PressableScale>
+            />
           ))}
         </View>
       ) : empty,
       payments: (
-        <View style={styles.stack}>
+        <View style={styles.cardBody}>
           <View style={styles.kpiRow}>
-            <View style={[styles.kpiTile, { backgroundColor: unpaidCount > 0 ? theme.amberSoft : theme.positiveSoft }]}>
+            <View style={styles.kpiCell}>
               <Text style={[styles.kpiLabel, { color: theme.muted }]}>{w.unpaid}</Text>
               <Text style={[styles.kpiVal, TABULAR, { color: unpaidCount > 0 ? theme.amber : theme.positive }]}>
                 {unpaidCount ?? '—'}
               </Text>
             </View>
-            <View style={[styles.kpiTile, { backgroundColor: theme.soft }]}>
+            <View style={[styles.kpiVDivider, { backgroundColor: theme.line }]} />
+            <View style={styles.kpiCell}>
               <Text style={[styles.kpiLabel, { color: theme.muted }]}>{w.remaining}</Text>
               <Text style={[styles.kpiVal, TABULAR, { color: theme.ink }]} numberOfLines={1} adjustsFontSizeToFit>
                 {cash(r.remaining)}
@@ -512,18 +515,21 @@ export function HomeScreen({
           <PillButton
             theme={theme}
             variant="tinted"
+            compact
             iconRight="chevron-right"
-            label={ru ? 'Открыть платежи в Budget' : 'Zahlungen in Budget ansehen'}
+            label={ru ? 'Открыть платежи' : 'Zahlungen öffnen'}
             onPress={() => openBudget(month)}
           />
         </View>
       ),
       goal: (
-        <PressableScale
-          theme={theme}
-          haptic="selection"
-          onPress={() => openGoals?.()}
-          style={styles.stack}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            haptics.selection();
+            openGoals?.();
+          }}
+          style={({ pressed }) => [styles.cardBody, pressed && { opacity: 0.78 }]}
         >
           {r.base?.goal ? (
             <>
@@ -532,92 +538,95 @@ export function HomeScreen({
                   <CategoryBadge iconName="goals" color={theme.positive} theme={theme} size={32} />
                   <Text style={[styles.catName, { color: theme.ink }]} numberOfLines={1}>{r.base.goal.name}</Text>
                 </View>
-                <Text style={[styles.goalPctPill, TABULAR, { color: theme.positive, backgroundColor: theme.positiveSoft }]}>
-                  {pct(r.goalPercent)}
-                </Text>
+                <Text style={[styles.goalPctText, TABULAR, { color: theme.positive }]}>{pct(r.goalPercent)}</Text>
               </View>
-              <ProgressBar percent={r.goalPercent} theme={theme} height={8} color={theme.positive} />
-              {line(ru ? 'Накоплено / цель' : 'Gespart / Ziel', `${cash(r.saved)} / ${cash(r.target)}`)}
+              <ProgressBar percent={r.goalPercent} theme={theme} height={7} color={theme.positive} />
+              {metricLine(ru ? 'Накоплено / цель' : 'Gespart / Ziel', `${cash(r.saved)} / ${cash(r.target)}`)}
               {metric(w.remaining, Math.max(0, r.target - r.saved))}
             </>
           ) : null}
-          {metric(native.plannedSavings, r.plannedSavings)}
-        </PressableScale>
+          {metric(native.plannedSavings, r.plannedSavings, undefined, Boolean(r.base?.goal))}
+        </Pressable>
       ),
       compare: (
-        <>
+        <View style={styles.cardBody}>
           {metric(formatMonthShort(month, lang), r.spending)}
           {metric(formatMonthShort(previousMonth(month), lang), prior.spending)}
-          {line(
+          {metricLine(
             i.expenseLegend,
             deltaStr(differences.total),
             differences.total.delta > 0 ? theme.danger : differences.total.delta < 0 ? theme.positive : theme.ink,
+            true,
           )}
           {differences.total.delta != null && differences.items.map((item) => (
             <View key={item.id}>
-              {line(name(item.id), deltaStr(item), item.delta > 0 ? theme.danger : item.delta < 0 ? theme.positive : theme.ink)}
+              {metricLine(name(item.id), deltaStr(item), item.delta > 0 ? theme.danger : item.delta < 0 ? theme.positive : theme.ink)}
             </View>
           ))}
-        </>
+        </View>
       ),
       variance: r.categories.size ? (
-        <View style={styles.stack}>
-          {[...r.categories.values()].map((item) => (
-            <PressableScale
-              key={item.id}
-              theme={theme}
-              haptic="selection"
-              onPress={() => openJournal({ month, category: item.id, mode })}
-              style={[styles.varianceCard, { backgroundColor: theme.soft }]}
-            >
-              <View style={styles.metricRow}>
-                <Text style={[styles.catName, { color: theme.ink }]} numberOfLines={1}>{name(item.id)}</Text>
-                <Text style={[styles.metricValue, TABULAR, { color: item.used > 100 ? theme.danger : theme.accent }]}>
-                  {pct(item.used)}
-                </Text>
-              </View>
-              <ProgressBar percent={item.used} theme={theme} height={6} />
-              <View style={styles.metricRow}>
-                <Text style={[styles.metricSub, TABULAR, { color: theme.muted }]}>{ru ? 'План' : 'Plan'}: {cash(item.plan)}</Text>
-                <Text style={[styles.metricSub, TABULAR, { color: theme.ink }]}>{ru ? 'Факт' : 'Ist'}: {cash(item.actual)}</Text>
-              </View>
-              {line(ru ? 'Отклонение' : 'Abweichung', deltaStr(item))}
-            </PressableScale>
+        <View>
+          {[...r.categories.values()].map((item, idx, arr) => (
+            <View key={item.id}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  haptics.selection();
+                  openJournal({ month, category: item.id, mode });
+                }}
+                style={({ pressed }) => [styles.varRow, pressed && { backgroundColor: theme.soft }]}
+              >
+                <View style={styles.metricRow}>
+                  <Text style={[styles.catName, { color: theme.ink }]} numberOfLines={1}>{name(item.id)}</Text>
+                  <Text style={[styles.metricValue, TABULAR, { color: item.used > 100 ? theme.danger : theme.accent }]}>
+                    {pct(item.used)}
+                  </Text>
+                </View>
+                <ProgressBar percent={item.used} theme={theme} height={5} />
+                <View style={styles.metricRow}>
+                  <Text style={[styles.metricSub, TABULAR, { color: theme.muted }]}>{ru ? 'План' : 'Plan'}: {cash(item.plan)}</Text>
+                  <Text style={[styles.metricSub, TABULAR, { color: theme.ink }]}>{ru ? 'Факт' : 'Ist'}: {cash(item.actual)}</Text>
+                </View>
+              </Pressable>
+              {idx < arr.length - 1 ? <View style={[styles.fullDivider, { backgroundColor: theme.line }]} /> : null}
+            </View>
           ))}
         </View>
       ) : empty,
       deductions: (
-        <>
+        <View style={styles.cardBody}>
           {[['AHV / IV / EO', 'ahvIveo'], ['ALV', 'alv'], [i.taxDeduction, 'tax'], ['NBU', 'nbu'], ['BVG', 'bvg'], [i.otherDeduct, 'other']]
             .map(([label, key]) => <View key={key}>{metric(label, p?.[key])}</View>)}
-          <View style={[styles.divider, { backgroundColor: theme.line }]} />
-          {metric(labels.deductions[Number(ru)], r.deductionTotal)}
-        </>
+          {metric(labels.deductions[Number(ru)], r.deductionTotal, undefined, true)}
+        </View>
       ),
       distribution: distItems.length ? (
-        <View style={styles.stack}>
+        <View style={styles.cardBody}>
           {distItems.map((item) => {
             const maxVal = Math.max(1, ...distItems.map((d) => Math.abs(d.value)));
             return (
               <View key={item.key} style={{ gap: 4 }}>
                 {metric(item.label, item.value, item.color)}
-                <ProgressBar percent={(100 * Math.max(0, item.value)) / maxVal} theme={theme} height={7} color={item.color} />
+                <ProgressBar percent={(100 * Math.max(0, item.value)) / maxVal} theme={theme} height={6} color={item.color} />
               </View>
             );
           })}
         </View>
-      ) : <Text style={{ color: theme.muted }}>—</Text>,
-      cashflow: distItems.length ? <CashflowBarChart items={distItems} theme={theme} lang={lang} /> : <Text style={{ color: theme.muted }}>—</Text>,
-      recommendation: r.balance == null ? <Text style={{ color: theme.muted }}>—</Text> : (
-        <View style={styles.stack}>
+      ) : <View style={styles.cardBody}><Text style={{ color: theme.muted }}>—</Text></View>,
+      cashflow: distItems.length ? (
+        <View style={styles.cardBody}><CashflowBarChart items={distItems} theme={theme} lang={lang} /></View>
+      ) : <View style={styles.cardBody}><Text style={{ color: theme.muted }}>—</Text></View>,
+      recommendation: r.balance == null ? <View style={styles.cardBody}><Text style={{ color: theme.muted }}>—</Text></View> : (
+        <View style={styles.cardBody}>
           {metric(i[r.balance < 0 ? 'deficit' : 'surplus'], Math.abs(r.balance), r.balance < 0 ? theme.danger : theme.positive)}
-          {line(i.largest, r.ranked.length ? name(r.ranked[0].id) : '—')}
+          {metricLine(i.largest, r.ranked.length ? name(r.ranked[0].id) : '—')}
           {metric(i.savePotential, Math.max(0, r.balance), theme.positive)}
           {month === current ? <Text style={[styles.metricSub, { color: theme.muted }]}>{modelName}</Text> : null}
         </View>
       ),
       models: (
-        <View style={styles.stack}>
+        <View style={styles.cardBody}>
           <SegmentedControl
             theme={theme}
             options={['comfort', 'balanced', 'saver'].map((id) => [id, i[id]])}
@@ -631,14 +640,12 @@ export function HomeScreen({
     };
 
     const block = (id) => (
-      <GlassCard key={id} theme={theme}>
-        <View style={styles.stack}>
-          <Text accessibilityRole="header" style={[TYPOGRAPHY.sectionTitle, { color: theme.ink }]}>
-            {labels[id][Number(ru)]}
-          </Text>
+      <View key={id} style={styles.sectionBlock}>
+        <SectionHeaderRow theme={theme} title={labels[id][Number(ru)]} />
+        <GlassCard theme={theme} padded={false}>
           {bodies[id]}
-        </View>
-      </GlassCard>
+        </GlassCard>
+      </View>
     );
 
     const visible = order.filter((id) => !hidden.includes(id) && (month === current || id !== 'models'));
@@ -649,13 +656,12 @@ export function HomeScreen({
       <>
         {renderHeroAndActions()}
         {visible.filter((id) => homeGroup(id) !== 'extra').map(block)}
-        <GlassCard theme={theme}>
-          <View style={styles.stack}>
-            <View style={styles.metricRow}>
-              <Text accessibilityRole="header" style={[TYPOGRAPHY.sectionTitle, { color: theme.ink }]}>
-                {ru ? 'История накоплений' : 'Sparverlauf'}
-              </Text>
-              <View style={{ width: 142 }}>
+
+        <View style={styles.sectionBlock}>
+          <SectionHeaderRow theme={theme} title={ru ? 'История накоплений' : 'Sparverlauf'} />
+          <GlassCard theme={theme}>
+            <View style={styles.innerStack}>
+              <View style={styles.rangeWrap}>
                 <SegmentedControl
                   theme={theme}
                   compact
@@ -664,15 +670,10 @@ export function HomeScreen({
                   onChange={setRange}
                 />
               </View>
+              <SavingsLineChart cells={savingsCells} theme={theme} lang={lang} emptyLabel={i.noHistory} />
             </View>
-            <SavingsLineChart
-              cells={savingsCells}
-              theme={theme}
-              lang={lang}
-              emptyLabel={i.noHistory}
-            />
-          </View>
-        </GlassCard>
+          </GlassCard>
+        </View>
 
         {extraBlocks.length ? (
           <CollapsibleSection
@@ -692,15 +693,26 @@ export function HomeScreen({
 
   return (
     <View style={styles.stack}>
+      {/* Context-aware native header: Avatar (profile switch), Month Stepper, Customize */}
       <View style={styles.topBar}>
-        <View style={[styles.monthStepper, { backgroundColor: theme.glass, borderColor: theme.glassBorder }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={native.header.switchProfile}
+          hitSlop={4}
+          onPress={onOpenProfileSwitcher}
+          style={[styles.avatarBtn, { backgroundColor: theme.panel, borderColor: theme.cardBorder }]}
+        >
+          <Text style={[styles.avatarText, { color: theme.accent }]}>{profileInitial}</Text>
+        </Pressable>
+
+        <View style={[styles.monthStepper, { backgroundColor: theme.panel, borderColor: theme.cardBorder }]}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={ru ? 'Предыдущий месяц' : 'Vorheriger Monat'}
             onPress={() => { haptics.selection(); setMonth(shiftMonth(month, -1)); }}
             style={styles.monthArrow}
           >
-            <AppIcon name="chevron-left" size={18} color={theme.accent} />
+            <AppIcon name="chevron-left" size={17} color={theme.accent} />
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -708,7 +720,6 @@ export function HomeScreen({
             onPress={() => { haptics.selection(); setMonthPickerOpen(true); }}
             style={styles.monthCenter}
           >
-            <AppIcon name="calendar" size={14} color={theme.accent} />
             <Text style={[styles.monthText, TABULAR, { color: theme.ink }]} numberOfLines={1}>
               {formatMonthLong(month, lang)}
             </Text>
@@ -718,21 +729,21 @@ export function HomeScreen({
             accessibilityLabel={ru ? 'Следующий месяц' : 'Nächster Monat'}
             disabled={month >= current}
             onPress={() => { haptics.selection(); setMonth(shiftMonth(month, 1)); }}
-            style={[styles.monthArrow, { opacity: month >= current ? 0.3 : 1 }]}
+            style={[styles.monthArrow, { opacity: month >= current ? 0.28 : 1 }]}
           >
-            <AppIcon name="chevron-right" size={18} color={theme.accent} />
+            <AppIcon name="chevron-right" size={17} color={theme.accent} />
           </Pressable>
         </View>
 
-        <PressableScale
-          theme={theme}
-          haptic="selection"
+        <Pressable
+          accessibilityRole="button"
           accessibilityLabel={ru ? 'Настроить Home' : 'Home anpassen'}
-          onPress={() => setLayoutSheetOpen(true)}
-          style={[styles.customizeBtn, { backgroundColor: theme.glass, borderColor: theme.glassBorder }]}
+          hitSlop={4}
+          onPress={() => { haptics.selection(); setLayoutSheetOpen(true); }}
+          style={[styles.customizeBtn, { backgroundColor: theme.panel, borderColor: theme.cardBorder }]}
         >
-          <AppIcon name="sliders" size={18} color={theme.accent} />
-        </PressableScale>
+          <AppIcon name="sliders" size={18} color={theme.ink} />
+        </Pressable>
       </View>
 
       {reports ? (
@@ -762,13 +773,40 @@ export function HomeScreen({
       />
 
       <BottomSheet
+        visible={formulaSheetOpen}
+        theme={theme}
+        title={ru ? 'Режимы расчёта' : 'Berechnungsmodi'}
+        onClose={() => setFormulaSheetOpen(false)}
+        closeLabel={native.close}
+      >
+        <View style={styles.innerStack}>
+          {Object.entries(explanations).map(([m, values]) => (
+            <View
+              key={m}
+              style={[
+                styles.formulaCard,
+                { backgroundColor: m === mode ? theme.accentSoft : theme.soft },
+              ]}
+            >
+              <Text style={[styles.formulaTitle, { color: m === mode ? theme.accent : theme.ink }]}>
+                {native.modes[m]}
+              </Text>
+              <Text style={[styles.formulaBody, { color: theme.muted }]}>
+                {values[Number(ru)]}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </BottomSheet>
+
+      <BottomSheet
         visible={layoutSheetOpen}
         theme={theme}
         title={ru ? 'Настроить Home' : 'Home anpassen'}
         subtitle={ru ? 'Порядок и видимость блоков' : 'Reihenfolge und Sichtbarkeit'}
         onClose={() => setLayoutSheetOpen(false)}
         closeLabel={native.close}
-        footer={
+        footer={(
           <PillButton
             theme={theme}
             variant="secondary"
@@ -776,86 +814,95 @@ export function HomeScreen({
             onPress={() => { setLayoutSheetOpen(false); openSettings?.(); }}
             style={{ flex: 1 }}
           />
-        }
+        )}
       >
         <HomeLayoutSettings
           theme={theme}
           lang={lang}
           profile={profile}
           busy={busy}
-          save={(dashboard) => saveDashboard ? saveDashboard(dashboard) : openSettings?.()}
+          save={(dashboardCfg) => (saveDashboard ? saveDashboard(dashboardCfg) : openSettings?.())}
         />
       </BottomSheet>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
-  stack: { gap: 12 },
-  heroStack: { gap: 10 },
+  flex1: { flex: 1 },
+  stack: { gap: 14 },
+  innerStack: { gap: 10 },
+  sectionBlock: { gap: 10 },
+  heroStack: { gap: 12 },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  avatarBtn: {
+    width: TOUCH_MIN - 2,
+    height: TOUCH_MIN - 2,
+    borderRadius: 21,
+    borderWidth: StyleSheet.hairlineWidth,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarText: { fontSize: 16, fontWeight: '700' },
   monthStepper: {
     flex: 1,
-    minHeight: TOUCH_MIN,
+    height: TOUCH_MIN - 2,
     borderRadius: RADIUS.pill,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
+    paddingHorizontal: 2,
   },
-  monthArrow: { width: 38, height: 38, justifyContent: 'center', alignItems: 'center', borderRadius: 19 },
-  monthCenter: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 38 },
-  monthText: { fontSize: 14, fontWeight: '700' },
+  monthArrow: { width: 36, height: 36, justifyContent: 'center', alignItems: 'center', borderRadius: 18 },
+  monthCenter: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', height: 36 },
+  monthText: { fontSize: 14, fontWeight: '600' },
   customizeBtn: {
-    width: TOUCH_MIN,
-    height: TOUCH_MIN,
-    borderRadius: 22,
-    borderWidth: 1,
+    width: TOUCH_MIN - 2,
+    height: TOUCH_MIN - 2,
+    borderRadius: 21,
+    borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
     alignItems: 'center',
   },
   heroCard: {
-    borderRadius: 26,
-    borderWidth: 1,
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
     padding: 18,
     gap: 14,
-    shadowOpacity: 0.22,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 12 },
-    elevation: 8,
+    shadowOpacity: 0.16,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 6,
   },
   heroTopRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  heroInfoBtn: { width: 36, height: 36, borderRadius: 18, justifyContent: 'center', alignItems: 'center' },
-  formulaBox: { borderRadius: RADIUS.md, borderWidth: 1, padding: 10 },
-  formulaText: { fontSize: 12, lineHeight: 17 },
+  heroInfoBtn: { width: 34, height: 34, borderRadius: 17, justifyContent: 'center', alignItems: 'center' },
   heroCenter: { gap: 4, paddingVertical: 2 },
   heroCaptionRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  heroCaption: { fontSize: 13, fontWeight: '600' },
+  heroCaption: { fontSize: 13, fontWeight: '500' },
   carriedPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: RADIUS.pill },
-  carriedText: { fontSize: 11, fontWeight: '700' },
+  carriedText: { fontSize: 11, fontWeight: '600' },
   forecastStrip: {
     borderRadius: RADIUS.md,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 14,
     paddingVertical: 11,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  forecastCol: { flex: 1, gap: 2 },
-  forecastDivider: { width: 1, height: 28 },
-  forecastLabel: { fontSize: 11, fontWeight: '600' },
-  forecastVal: { fontSize: 16, fontWeight: '800' },
-  warnStrip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: RADIUS.sm, borderWidth: 1, padding: 8 },
-  warnStripText: { flex: 1, fontSize: 12, fontWeight: '600' },
+  forecastCol: { flex: 1, minWidth: 0, gap: 2 },
+  forecastDivider: { width: StyleSheet.hairlineWidth, height: 28 },
+  forecastLabel: { fontSize: 11, fontWeight: '500' },
+  forecastVal: { fontSize: 16, fontWeight: '700' },
+  warnStrip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: RADIUS.sm, padding: 8 },
+  warnStripText: { flex: 1, fontSize: 12, fontWeight: '500' },
   quickRow: { flexDirection: 'row', gap: 8 },
   quickTile: {
     flex: 1,
-    minHeight: 74,
+    minHeight: 72,
     borderRadius: RADIUS.md,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
@@ -875,46 +922,53 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  quickBadgeText: { fontSize: 10, fontWeight: '800' },
-  quickLabel: { fontSize: 12, fontWeight: '700' },
-  kpiRow: { flexDirection: 'row', gap: 8 },
-  kpiTile: { flex: 1, borderRadius: RADIUS.md, padding: 12, gap: 3 },
-  kpiLabel: { fontSize: 12, fontWeight: '600' },
-  kpiVal: { fontSize: 18, fontWeight: '800' },
-  metricRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  metricLabel: { flex: 1, fontSize: 13, fontWeight: '500' },
-  metricValue: { fontSize: 14, fontWeight: '700' },
-  metricSub: { fontSize: 12 },
+  quickBadgeText: { fontSize: 10, fontWeight: '700' },
+  quickLabel: { fontSize: 12, fontWeight: '600' },
+  cardBody: { padding: 16, gap: 12 },
+  donutPad: { paddingVertical: 10, paddingHorizontal: 16 },
+  kpiRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  kpiCell: { flex: 1, minWidth: 0, gap: 2 },
+  kpiVDivider: { width: StyleSheet.hairlineWidth, height: 34 },
+  kpiLabel: { fontSize: 12, fontWeight: '500' },
+  kpiVal: { fontSize: 19, fontWeight: '700' },
+  progressBlock: { gap: 6 },
+  metricRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  metricLabel: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: '400' },
+  metricValue: { flexShrink: 0, fontSize: 14, fontWeight: '600' },
+  metricSub: { fontSize: 12, fontWeight: '400' },
   catRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingVertical: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
   },
+  catCenter: { flex: 1, minWidth: 0, gap: 5 },
   catTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  catName: { flex: 1, fontSize: 14, fontWeight: '600' },
-  catAmt: { fontSize: 14, fontWeight: '700' },
+  catName: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: '500' },
+  catAmt: { flexShrink: 0, fontSize: 14, fontWeight: '600' },
   catMeta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  catPct: { width: 42, textAlign: 'right', fontSize: 11, fontWeight: '600' },
-  goalTitleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  goalPctPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADIUS.pill, fontSize: 12, fontWeight: '800', overflow: 'hidden' },
-  varianceCard: { borderRadius: RADIUS.md, padding: 12, gap: 6 },
-  divider: { height: StyleSheet.hairlineWidth, marginVertical: 2 },
-  modeLegend: { borderRadius: RADIUS.md, padding: 12, gap: 6 },
-  legendLine: { fontSize: 12, lineHeight: 17 },
+  catPct: { width: 42, textAlign: 'right', fontSize: 11, fontWeight: '500' },
+  insetDivider: { height: StyleSheet.hairlineWidth, marginLeft: 58 },
+  fullDivider: { height: StyleSheet.hairlineWidth },
+  varRow: { paddingVertical: 12, paddingHorizontal: 16, gap: 6 },
+  goalTitleRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  goalPctText: { flexShrink: 0, fontSize: 15, fontWeight: '700' },
+  rangeWrap: { width: 148, alignSelf: 'flex-end' },
+  formulaCard: { borderRadius: RADIUS.md, padding: 14, gap: 4 },
+  formulaTitle: { fontSize: 15, fontWeight: '600' },
+  formulaBody: { fontSize: 13, lineHeight: 19 },
   orderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    borderWidth: 1,
     borderRadius: RADIUS.md,
     padding: 8,
   },
-  orderToggle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: TOUCH_MIN - 4 },
+  orderToggle: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: TOUCH_MIN - 4 },
   orderCheck: { width: 22, height: 22, borderRadius: 7, justifyContent: 'center', alignItems: 'center' },
-  orderTitle: { flex: 1, fontSize: 14, fontWeight: '600' },
+  orderTitle: { flex: 1, fontSize: 14, fontWeight: '500' },
   orderArrows: { flexDirection: 'row', gap: 4 },
-  arrowBtn: { width: 38, height: 38, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
+  arrowBtn: { width: 36, height: 36, borderRadius: 11, justifyContent: 'center', alignItems: 'center' },
 });
