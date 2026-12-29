@@ -30,6 +30,7 @@ import { OnboardingFlow } from './src/components/OnboardingFlow';
 import { ProfileSwitcherModal } from './src/components/ProfileSwitcherModal';
 import { tr } from './src/i18n';
 import { BudgetScreen } from './src/screens/BudgetScreen';
+import { CategorySettings } from './src/components/CategorySettings';
 import { ExpensesScreen } from './src/screens/ExpensesScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import {
@@ -63,6 +64,7 @@ function SwissBudgetShell() {
   const [mode, setMode] = useState('actual');
   const [creatingProfile, setCreatingProfile] = useState(false);
   const [profilePickerOpen, setProfilePickerOpen] = useState(false);
+  const [expenseComposerRequest, setExpenseComposerRequest] = useState(0);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [storageError, setStorageError] = useState('');
@@ -71,8 +73,10 @@ function SwissBudgetShell() {
 
   const scroll = useRef(null);
   const offset = useRef(0);
+  const loadedProfileRef = useRef(null);
   const readGuardRef = useRef(createRequestGuard());
   const toastTimerRef = useRef(null);
+  const mutationRef = useRef(false);
   const rolloverBusyRef = useRef(false);
 
   const lang = appState?.lang === 'ru' ? 'ru' : 'de';
@@ -102,13 +106,15 @@ function SwissBudgetShell() {
   }, []);
 
   const reloadPeriod = useCallback(
-    async (activeStore, nextState, targetMonth = month) => {
+    async (activeStore, nextState, targetMonth = zurichDate().slice(0, 7)) => {
       const token = readGuardRef.current.next();
       const profileId = nextState.activeProfileId;
+      if (loadedProfileRef.current !== profileId) setPeriod(null);
       setAppState(nextState);
       try {
         const data = await activeStore.readPeriod(profileId, targetMonth);
         if (!readGuardRef.current.isCurrent(token)) return;
+        loadedProfileRef.current = profileId;
         setPeriod(data);
         setStorageError('');
       } catch {
@@ -117,7 +123,7 @@ function SwissBudgetShell() {
         setStorageError(tr(nextState.lang === 'ru' ? 'ru' : 'de').errors.readError);
       }
     },
-    [month],
+    [],
   );
 
   // Initial SQLite open & load.
@@ -142,7 +148,7 @@ function SwissBudgetShell() {
 
   // Check Europe/Zurich month rollover on foreground resume and periodically (mirrors PWA).
   const checkMonthRollover = useCallback(async () => {
-    if (!store || rolloverBusyRef.current) return;
+    if (!store || rolloverBusyRef.current || mutationRef.current) return;
     const { currentMonth, shouldRollover } = needsMonthRollover(
       store.observedMonth,
     );
@@ -213,7 +219,8 @@ function SwissBudgetShell() {
 
   const runMutation = useCallback(
     async (work, toastMessage = '') => {
-      if (!store) return false;
+      if (!store || mutationRef.current || rolloverBusyRef.current) return false;
+      mutationRef.current = true;
       setBusy(true);
       try {
         await work(store);
@@ -228,6 +235,7 @@ function SwissBudgetShell() {
         setStorageError(w.errors.storageError);
         return false;
       } finally {
+        mutationRef.current = false;
         setBusy(false);
       }
     },
@@ -303,43 +311,6 @@ function SwissBudgetShell() {
       if (idx >= 0) next.profiles[idx] = { ...next.profiles[idx], payroll };
       await dbStore.save(next);
     }, w.toast.saved);
-  }
-
-  async function handleAddExpense({ amount, categoryId, note }) {
-    const today = zurichDate();
-    const nowIso = new Date().toISOString();
-    await runMutation(async (dbStore) => {
-      await dbStore.saveExpense({
-        id: `exp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-        profileId: activeProfile.id,
-        name: '',
-        categoryId,
-        amount,
-        note,
-        type: 'regular',
-        date: today,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      });
-    }, w.toast.saved);
-  }
-
-  function handleDeleteExpense(id) {
-    requestHoldConfirm(w.hold.confirmDeleteExpense, () => {
-      runMutation(
-        (dbStore) => dbStore.removeExpense(activeProfile.id, id),
-        w.toast.deleted,
-      );
-    });
-  }
-
-  function handleUndoPayment(id) {
-    requestHoldConfirm(w.hold.confirmUndoPayment, () => {
-      runMutation(
-        (dbStore) => dbStore.undoPayment(activeProfile.id, id),
-        w.toast.paymentSaved,
-      );
-    });
   }
 
   async function handleSelectProfile(profileId) {
@@ -566,20 +537,10 @@ function SwissBudgetShell() {
               renderReadUnavailable()
             )
           ) : route === 'expenses' ? (
-            period ? (
-              <ExpensesScreen
-                theme={theme}
-                lang={lang}
-                rows={period.rows}
-                known={period.known}
-                busy={busy}
-                onAddExpense={handleAddExpense}
-                onDeleteExpense={handleDeleteExpense}
-                onUndoPayment={handleUndoPayment}
-              />
-            ) : (
-              renderReadUnavailable()
-            )
+            <ExpensesScreen key={activeProfile.id + month} theme={theme} lang={lang}
+              profile={activeProfile} store={store} current={month} revision={period}
+              busy={busy} runMutation={runMutation} requestHold={requestHoldConfirm}
+              composerRequest={expenseComposerRequest} />
           ) : route === 'more' ? (
             <MoreScreen
               theme={theme}
@@ -628,10 +589,21 @@ function SwissBudgetShell() {
                 onToggleTheme={handleToggleTheme}
                 onImportBackup={handleImportBackup}
               />
+              <CategorySettings key={activeProfile.id} theme={theme} lang={lang}
+                profile={activeProfile} categories={period?.categories} busy={busy}
+                runMutation={runMutation} requestHold={requestHoldConfirm} />
             </View>
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {!showOnboarding && route === 'expenses' && (
+        <Pressable accessibilityRole="button" accessibilityLabel={lang === 'ru' ? 'Добавить операцию' : 'Buchung hinzufügen'}
+          disabled={busy} onPress={() => setExpenseComposerRequest(value => value + 1)}
+          style={[styles.expenseFab, { bottom: insets.bottom + 84, backgroundColor: theme.accent }]}>
+          <Text style={{ fontSize: 28, color: theme.onAccent }}>＋</Text>
+        </Pressable>
+      )}
 
       <ToastBanner
         message={toast}
@@ -729,6 +701,10 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  expenseFab: {
+    position: 'absolute', right: 18, width: 52, height: 52, borderRadius: 26,
+    alignItems: 'center', justifyContent: 'center',
+  },
   root: { flex: 1 },
   flex1: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },

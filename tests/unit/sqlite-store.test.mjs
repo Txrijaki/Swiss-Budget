@@ -222,3 +222,46 @@ test('Native Budget SQLite: restart, unique payments, frozen plans, undo and pro
     db.close();
   }
 });
+
+test('Native journal: recurring income, range filters, category archive and profile isolation', async () => {
+  const { expenseOverview, makeExpense, prepareCategory } = await import('../../mobile/src/expenses.mjs');
+  const db = adaptNodeSqlite(':memory:');
+  const clock = new Date('2026-12-15T12:00:00Z');
+  const store = await createSqliteStore(db, { now: () => clock });
+  try {
+    const state = store.state;
+    state.profiles.push(core.newProfile('second'));
+    const category = { id: 'income-cat-extra', profileId: 'default', name: 'Bonus', createdAt: clock.toISOString() };
+    assert.equal(prepareCategory(state.profiles[0], [], 'de', category), true);
+    assert.equal(prepareCategory(state.profiles[0], [category], 'de', category), false);
+    await store.saveCategory(category, state);
+    const draft = { direction: 'income', name: 'Bonus', note: 'Abrechnung', amount: '180,25',
+      date: '2026-11-11', categoryId: category.id, type: 'recurring' };
+    const plan = makeExpense(draft, 'default', 'income-plan', clock.toISOString());
+    await store.saveExpense(plan);
+    const pay = () => store.confirmPayment('default', '2026-12', plan.id, '2026-12-11');
+    await Promise.all([pay(), pay()]);
+    const range = await store.readPeriod('default', '2026-11', '2026-12');
+    const result = core.filterJournal(range.journal, {
+      type: 'actual', direction: 'income', category: category.id, search: 'bonus',
+    }, { known: range.journalKnown });
+    assert.equal(result.visible.length, 1);
+    assert.equal(result.receivedIncome, 18025);
+    assert.equal(result.actualExpenses, 0);
+    const current = await store.readPeriod('default', '2026-12');
+    assert.equal(expenseOverview(current).receivedIncome, 18025);
+    assert.equal(expenseOverview(current).paymentRows.length, 1);
+    assert.equal(expenseOverview(current).open, 0);
+    assert.equal((await store.readPeriod('second', '2026-11', '2026-12')).journal.length, 0);
+    await assert.rejects(store.undoPayment('second', result.visible[0].id));
+    await store.undoPayment('default', result.visible[0].id);
+    const archived = store.state;
+    archived.profiles[0].archivedCategories[category.id] = category.name;
+    await store.save(archived);
+    await assert.rejects(store.saveExpense({ ...plan, id: 'another-income' }));
+    await store.saveExpense({ ...plan, amount: 200 }, true);
+    assert.equal((await store.readPeriod('default', '2026-12')).schedule[0].amount, 200);
+  } finally {
+    db.close();
+  }
+});

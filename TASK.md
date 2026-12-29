@@ -1,9 +1,11 @@
-# Roadmap Consolidation — Module 4.8
+# 4.8A.4 Functional Parity
 
-- [x] Сопоставить прежние этапы с новыми комплексными модулями и сохранить цели и критерии в ROADMAP.md.
-- [x] Зафиксировать подтверждённую владельцем успешную проверку 4.8A.3 на физическом iPhone.
-- [x] Сохранить номера матрицы и правила работы внутри комплексного модуля.
-- [x] Проверить документацию.
-- [ ] Открыть отдельный PR без merge.
+Консолидация завершена и объединена ([PR #32](https://github.com/Txrijaki/Swiss-Budget/pull/32)). #30–32 merged. Владелец подтвердил весь чеклист 4.8A.3 на физическом iPhone и разрешил следующий этап.
 
-Далее по плану — 4.8A.4 Functional Parity. Реализация в этой задаче не начинается. Прежний чеклист 4.8A.3 доступен в истории Git и [PR #30](https://github.com/Txrijaki/Swiss-Budget/pull/30).
+- [ ] A · Ausgaben & Einnahmen (#3 FAB, #19–24, части #36/42).
+- [ ] B · Home / Dashboard 2.0 (#6–14).
+- [ ] C · Historie & Sparziele (#25–27).
+- [ ] D · Settings & Profile (#29–32, #41).
+- [ ] Общие unit, Expo export, diff, один PR. Полная матрица максимум один раз после всех подзадач.
+
+Точные критерии в [ROADMAP.md](ROADMAP.md#48a4--functional-parity) и [матрице](docs/NATIVE-PWA-PARITY.md). После каждой подзадачи обновить HANDOFF.md и сделать commit. Проверка iPhone и приёмка 4.8A.4 ожидаются. Merge и 4.8B вне задачи.

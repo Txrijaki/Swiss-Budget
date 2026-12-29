@@ -1,251 +1,237 @@
-import React, { useState } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { filterJournal, safeNum } from '../core';
+import React, { useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { cents, filterJournal, isIncome, validMonth, validatePaymentDate, zurichDate } from '../core';
+import { Action, Choices, Field, FormModal } from '../components/NativeForm';
 import { GlassCard } from '../components/GlassCard';
-import { CATEGORIES, categoryLabel, formatChf, tr } from '../i18n';
-import { RADIUS, TABULAR } from '../theme';
+import { expenseOverview, formatDate, makeExpense, newId } from '../expenses.mjs';
+import { parseAmount } from '../budget.mjs';
+import { formatChf, tr } from '../i18n';
+import { categoryList, incomeCategory, INCOME, paymentDisplayName, WORDS } from '../../../js/modules/expense-labels.mjs';
 
-export function ExpensesScreen({
-  theme,
-  lang,
-  rows,
-  known,
-  busy,
-  onAddExpense,
-  onDeleteExpense,
-  onUndoPayment,
-}) {
-  const w = tr(lang);
-  const [amountInput, setAmountInput] = useState('');
-  const [categoryId, setCategoryId] = useState('sys-food');
-  const [note, setNote] = useState('');
+const defaults = { category: 'all', direction: 'all', type: '', min: '', max: '', sort: 'newest', search: '' };
+const types = { regular: 'regular', recurring: 'recurring', 'one-time': 'once' };
+
+function ExpenseEditor({ theme, lang, profile, names, currentRow, busy, save, close }) {
+  const w = WORDS[lang];
+  const t = INCOME[lang];
+  const [draft, setDraft] = useState(() => ({
+    direction: isIncome(currentRow ?? {}) ? 'income' : 'expense',
+    name: currentRow?.name ?? '', note: currentRow?.note ?? '',
+    amount: currentRow ? String(currentRow.amount) : '', date: currentRow?.date ?? zurichDate(),
+    categoryId: currentRow?.categoryId ?? '', type: currentRow?.type ?? 'regular',
+  }));
   const [error, setError] = useState('');
-
-  const journal = filterJournal(
-    rows,
-    { direction: 'expense', type: 'actual', sort: 'newest' },
-    { locale: lang, known },
-  );
-
-  async function handleSave() {
-    const parsed = safeNum(amountInput.replace(',', '.'));
-    if (parsed <= 0) {
-      setError(w.invalidAmount);
+  const change = key => value => setDraft(previous => ({ ...previous, [key]: value }));
+  const income = draft.direction === 'income';
+  const available = [...names].filter(([id]) => id === currentRow?.categoryId ||
+    (incomeCategory(id) === income && !Object.hasOwn(profile.archivedCategories ?? {}, id)));
+  if (currentRow && !names.has(currentRow.categoryId)) available.push([currentRow.categoryId, w.uncat]);
+  async function submit() {
+    let item;
+    try {
+      if (!available.some(([id]) => id === draft.categoryId)) throw new Error('Category required');
+      item = makeExpense(draft, profile.id, currentRow?.id ?? newId('exp-'), new Date().toISOString());
+    } catch {
+      setError(w.invalid);
       return;
     }
     setError('');
-    await onAddExpense({
-      amount: parsed,
-      categoryId,
-      note: note.trim(),
-    });
-    setAmountInput('');
-    setNote('');
+    if (!await save(item, !!currentRow)) setError(tr(lang).errors.storageError);
   }
+  return (
+    <FormModal theme={theme} title={currentRow ? w.edit : t[draft.direction]} onClose={close}
+      footer={<><Action theme={theme} label={w.cancel} disabled={busy} onPress={close} />
+        <Action theme={theme} label={currentRow ? w.update : income ? t.save : w.add} selected disabled={busy} onPress={submit} /></>}>
+      <Choices theme={theme} label={t.direction} options={Object.entries({expense:t.expense, income:t.income})}
+        value={draft.direction} disabled={!!currentRow || busy}
+        onChange={direction => setDraft(previous => ({ ...previous, direction, categoryId: '' }))} />
+      <Field theme={theme} label={w.name} value={draft.name} onChangeText={change('name')} maxLength={120} />
+      <Field theme={theme} label={w.amount} value={draft.amount} onChangeText={change('amount')} keyboardType="decimal-pad" />
+      <Choices theme={theme} label={w.category} options={available} value={draft.categoryId} onChange={change('categoryId')} />
+      <Field theme={theme} label={w.date + ' (YYYY-MM-DD)'} value={draft.date} onChangeText={change('date')}
+        keyboardType="numbers-and-punctuation" maxLength={10} />
+      <Choices theme={theme} label={w.type} options={Object.entries(types).map(([id,key]) => [id, w[key]])}
+        value={draft.type} onChange={change('type')} />
+      {draft.type === 'recurring' && <Text style={{ color: theme.muted }}>{income ? t.recurring : w.recurringHint}</Text>}
+      <Field theme={theme} label={w.note} value={draft.note} onChangeText={change('note')} maxLength={240} />
+      {!!error && <Text accessibilityRole="alert" style={{ color: theme.danger }}>{error}</Text>}
+    </FormModal>
+  );
+}
 
+function JournalFilters({ theme, lang, options, initial, current, onApply, close }) {
+  const w = WORDS[lang], t = INCOME[lang], ru = lang === 'ru';
+  const [value, setValue] = useState(initial);
+  const set = key => input => setValue(previous => ({ ...previous, [key]: input }));
+  const startOk = validMonth(value.month);
+  const endOk = !value.end || (validMonth(value.end) && value.end >= value.month);
+  const amountsOk = ['min','max'].every(key => value[key] === '' || parseAmount(value[key]) !== null) &&
+    (!value.min || !value.max || parseAmount(value.min) <= parseAmount(value.max));
+  return (
+    <FormModal theme={theme} title={w.filters} onClose={close}
+      footer={<><Action theme={theme} label={w.clear} onPress={() => setValue({ ...defaults, month: current, end: '' })} />
+        <Action theme={theme} label={w.cancel} onPress={close} />
+        <Action theme={theme} label={w.filtersDone} disabled={!startOk || !endOk || !amountsOk}
+          selected onPress={() => onApply(value)} /></>}>
+      <Field theme={theme} label={w.month + ' (YYYY-MM)'} value={value.month} onChangeText={set('month')} maxLength={7} />
+      <Field theme={theme} label={w.endMonth + ' (YYYY-MM)'} value={value.end} onChangeText={set('end')} maxLength={7} />
+      <Choices theme={theme} label={t.direction} value={value.direction} onChange={set('direction')}
+        options={Object.entries({all:ru ? 'Все' : 'Alle',expense:t.expense,income:t.income})} />
+      <Choices theme={theme} label={w.category} value={value.category} onChange={set('category')} options={options} />
+      {['min','max'].map(key => <Field key={key} theme={theme} label={w[key]} value={value[key]} onChangeText={set(key)} keyboardType="decimal-pad" />)}
+      <Choices theme={theme} label={w.type} value={value.type} onChange={set('type')}
+        options={[[ '', w.allTypes ], ['actual', w.count], ['total', w.combinedFilter],
+          ...Object.entries(types).map(([id,key]) => [id,w[key]]), ['recurring-payment', w.paid]]} />
+      <Choices theme={theme} label={w.sort} value={value.sort} onChange={set('sort')}
+        options={['newest','oldest','high','low'].map(key => [key,w[key]])} />
+    </FormModal>
+  );
+}
+
+export function ExpensesScreen({ theme, lang, profile, store, current, revision, busy, runMutation, requestHold, composerRequest }) {
+  const w = WORDS[lang], t = INCOME[lang];
+  const [filters, setFilters] = useState({ ...defaults, month: current, end: '' });
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [editor, setEditor] = useState(null);
+  const [dateInput, setDateInput] = useState(null);
+  const [result, setResult] = useState(null);
+  const [retry, setRetry] = useState(0);
+  const { month, end } = filters;
+  useEffect(() => {
+    let currentRequest = true;
+    store.readPeriod(profile.id, month, end || month).then(
+      period => { if (currentRequest) setResult({ month, end, revision, period }); },
+      () => { if (currentRequest) setResult({ month, end, revision, error: true }); },
+    );
+    return () => { currentRequest = false; };
+  }, [store, profile.id, month, end, revision, retry]);
+
+  const view = result?.month === month && result?.end === end && result?.revision === revision ? result : null;
+  const period = view?.period;
+  const lastComposer = useRef(composerRequest);
+  useEffect(() => {
+    if (!period || composerRequest === lastComposer.current) return;
+    lastComposer.current = composerRequest;
+    setEditor({});
+  }, [composerRequest, period]);
+  const names = categoryList(profile, period?.categories ?? [], lang);
+  const display = row => paymentDisplayName(row, lang, profile) || names.get(row.categoryId) || w.uncat;
+  const date = dateInput ?? (month === current ? zurichDate() : month + '-01');
+  const checkedDate = validatePaymentDate(date, month);
+  const stat = (label, value) => <Text style={{ color: theme.ink }}>{label} · {formatChf(value, lang)}</Text>;
+  const heading = label => <Text accessibilityRole="header" style={[styles.heading,{ color: theme.ink }]}>{label}</Text>;
+  const overview = period && expenseOverview(period);
+  const journal = period && filterJournal(period.journal ?? period.rows, {
+    ...filters, min: filters.min.replace(',', '.'), max: filters.max.replace(',', '.'),
+  }, { locale: lang, displayName: display, known: period.journalKnown });
+  const count = [month !== current, end, filters.direction !== 'all', filters.category !== 'all',
+    filters.min, filters.max, filters.type, filters.sort !== 'newest'].filter(Boolean).length;
+  function mutate(work, message) {
+    return runMutation(db => {
+      if (db.state.activeProfileId !== profile.id) throw new Error('Profile changed');
+      return work(db);
+    }, message);
+  }
+  function remove(row) {
+    const paid = row.type === 'recurring-payment';
+    requestHold(paid ? w.confirmUndo : isIncome(row) ? w.deleteIncome : w.confirm, () =>
+      mutate(db => paid ? db.undoPayment(profile.id, row.id) : db.removeExpense(profile.id, row.id),
+        paid ? w.paymentSaved : tr(lang).toast.deleted));
+  }
+  async function save(item, editing) {
+    const saved = await mutate(db => db.saveExpense(item, editing), tr(lang).toast.saved);
+    if (saved) {
+      setEditor(null);
+      if (!editing || item.date.slice(0,7) !== month) {
+        setFilters({ ...defaults, month: item.date.slice(0,7), end: '' });
+        setDateInput(null);
+      }
+    }
+    return saved;
+  }
   return (
     <View style={styles.stack}>
-      <GlassCard theme={theme}>
-        <Text style={[styles.title, { color: theme.ink }]}>{w.addExpense}</Text>
-        <Text style={[styles.label, { color: theme.muted }]}>
-          {w.amountChf}
-        </Text>
-        <TextInput
-          value={amountInput}
-          onChangeText={setAmountInput}
-          placeholder="24.50"
-          placeholderTextColor={theme.muted}
-          keyboardType="decimal-pad"
-          style={[
-            styles.input,
-            TABULAR,
-            {
-              color: theme.ink,
-              backgroundColor: theme.panel,
-              borderColor: theme.line,
-            },
-          ]}
-        />
-
-        <Text style={[styles.label, { color: theme.muted }]}>{w.category}</Text>
-        <View style={styles.chips}>
-          {CATEGORIES.map((cat) => {
-            const active = cat.id === categoryId;
-            return (
-              <Pressable
-                key={cat.id}
-                onPress={() => setCategoryId(cat.id)}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: active ? theme.accent : theme.soft,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    { color: active ? theme.onAccent : theme.ink },
-                  ]}
-                >
-                  {cat[lang === 'ru' ? 'ru' : 'de']}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <Text style={[styles.label, { color: theme.muted }]}>
-          {w.noteOptional}
-        </Text>
-        <TextInput
-          value={note}
-          onChangeText={setNote}
-          placeholder="Coop / Migros"
-          placeholderTextColor={theme.muted}
-          style={[
-            styles.input,
-            {
-              color: theme.ink,
-              backgroundColor: theme.panel,
-              borderColor: theme.line,
-            },
-          ]}
-        />
-
-        {error ? (
-          <Text style={[styles.error, { color: theme.danger }]}>{error}</Text>
-        ) : null}
-
-        <Pressable
-          disabled={busy}
-          onPress={handleSave}
-          style={[
-            styles.primaryBtn,
-            { backgroundColor: theme.accent, opacity: busy ? 0.5 : 1 },
-          ]}
-        >
-          <Text style={[styles.primaryBtnText, { color: theme.onAccent }]}>
-            {w.saveExpense}
-          </Text>
-        </Pressable>
-      </GlassCard>
-
-      <GlassCard theme={theme}>
-        <View style={styles.rowBetween}>
-          <Text style={[styles.title, { color: theme.ink }]}>
-            {w.journal} ({journal.visible.length})
-          </Text>
-          <Text style={[styles.total, TABULAR, { color: theme.accent }]}>
-            {formatChf(journal.actualExpenses, lang)}
-          </Text>
-        </View>
-        {journal.visible.length === 0 ? (
-          <Text style={[styles.muted, { color: theme.muted }]}>
-            {w.noExpenses}
-          </Text>
-        ) : (
-          journal.visible.map((row) => {
-            const isPayment = row.type === 'recurring-payment';
-            return (
-              <View
-                key={row.id}
-                style={[styles.entryRow, { borderBottomColor: theme.line }]}
-              >
-                <View style={styles.entryInfo}>
-                  <Text style={[styles.entryTitle, { color: theme.ink }]}>
-                    {row.name || categoryLabel(row.categoryId, lang)}
+      <View style={styles.actions}>
+        {heading(t.journal)}
+        <Action theme={theme} label={w.filters + (count ? ' · ' + count : '')} onPress={() => setFilterOpen(true)} disabled={busy} />
+      </View>
+      <Text style={{ color: theme.muted }}>{w.month} · {month}{end ? ' – ' + end : ''}</Text>
+      {view?.error ? <Action theme={theme} label={w.readError + ' ↻'} onPress={() => setRetry(retry + 1)} /> : !period ?
+        <Text style={{ color: theme.muted }}>…</Text> : <>
+          <View style={styles.stats}>
+            {[[w.totalShort, formatChf(overview.actualExpenses, lang)],
+              [t.received, formatChf(overview.receivedIncome, lang)],
+              [w.additional, formatChf(overview.additionalExpenses, lang)],
+              [w.count, overview.count ?? '—']].map(([label, value]) => (
+                <GlassCard key={label} theme={theme} style={styles.stat}>
+                  <Text style={{ color: theme.muted }}>{label}</Text>
+                  <Text style={[styles.heading, { color: theme.ink }]}>{value}</Text>
+                </GlassCard>
+              ))}
+          </View>
+          <GlassCard theme={theme}>
+            <View style={styles.stack}>
+              {heading(overview.paymentRows.some(isIncome) ? t.paymentTitle : w.payments)}
+              {stat(w.scheduled, overview.planned)}
+              {stat(w.paid, overview.confirmed)}
+              {stat(w.remaining, overview.open)}
+              {overview.paymentRows.some(row => row.type === 'recurring' && !overview.paid.has(row.id)) && month <= current &&
+                <Field theme={theme} label={t.paymentDate + ' (YYYY-MM-DD)'} value={date} onChangeText={setDateInput} maxLength={10} />}
+              {overview.paymentRows.map(row => {
+                const paid = row.type === 'recurring-payment' ? row : overview.paid.get(row.id);
+                const income = isIncome(row);
+                return <View key={row.id} style={[styles.line, { borderColor: theme.line }]}>
+                  <Text style={{ color: theme.ink }}>{display(paid ?? row)} · {formatChf(cents((paid ?? row).amount), lang)}</Text>
+                  {paid && <Text style={{ color: theme.positive }}>{formatDate(paid.date, lang)} · {income ? t.confirmed : w.paid}</Text>}
+                  <Action theme={theme} label={paid ? income ? t.undo : w.undo : income ? t.confirm : w.confirmPayment}
+                    disabled={busy || (!paid && !checkedDate)}
+                    onPress={() => paid ? remove(paid) : mutate(db => db.confirmPayment(profile.id, month, row.id, date), w.paymentSaved)} />
+                </View>;
+              })}
+            </View>
+          </GlassCard>
+          <GlassCard theme={theme}>
+            <View style={styles.stack}>
+              <Field theme={theme} label={w.search} value={filters.search}
+                onChangeText={search => setFilters(previous => ({ ...previous, search }))} />
+              {heading(w.filtered + ' · ' + journal.visible.length)}
+              {stat(w.total, journal.actualExpenses)}
+              {stat(t.received, journal.receivedIncome)}
+              {!!journal.plans.length && stat(w.scheduled, journal.plannedRecurring)}
+              {!journal.visible.length && <Text style={{ color: theme.muted }}>{w.empty}</Text>}
+              {journal.visible.map((row,index) => {
+                const payment = row.type === 'recurring-payment';
+                const income = isIncome(row);
+                const sameDate = ['oldest','newest'].includes(filters.sort) && journal.visible[index - 1]?.date === row.date;
+                return <View key={row.id} style={[styles.line,{ borderColor: theme.line }]}>
+                  {!sameDate && <Text style={{ color: theme.muted }}>{formatDate(row.date, lang)}</Text>}
+                  <Text style={{ color: theme.ink }}>{display(row)} · {formatChf(cents(row.amount), lang)}</Text>
+                  <Text style={{ color: theme.muted }}>
+                    {income ? t[payment ? 'confirmed' : row.type === 'recurring' ? 'planned' : 'income'] : w[payment ? 'paid' : types[row.type]]}
+                    {row.note ? ' · ' + row.note : ''}
                   </Text>
-                  <Text style={[styles.entryMeta, { color: theme.muted }]}>
-                    {row.date}
-                    {row.note ? ` · ${row.note}` : ''}
-                  </Text>
-                </View>
-                <Text
-                  style={[styles.entryAmount, TABULAR, { color: theme.ink }]}
-                >
-                  −{formatChf(Math.round(row.amount * 100), lang)}
-                </Text>
-                <Pressable
-                  disabled={busy}
-                  onPress={() =>
-                    isPayment ? onUndoPayment(row.id) : onDeleteExpense(row.id)
-                  }
-                  style={[styles.delBtn, { backgroundColor: theme.soft }]}
-                >
-                  <Text style={[styles.delText, { color: theme.danger }]}>
-                    {isPayment ? w.undo : w.delete}
-                  </Text>
-                </Pressable>
-              </View>
-            );
-          })
-        )}
-      </GlassCard>
+                  <View style={styles.actions}>
+                    {!payment && <Action theme={theme} disabled={busy} label={w.edit} onPress={() => setEditor({ row })} />}
+                    <Action theme={theme} disabled={busy} danger label={payment ? income ? t.undo : w.undo : w.del}
+                      onPress={() => remove(row)} />
+                  </View>
+                </View>;
+              })}
+            </View>
+          </GlassCard>
+        </>}
+      {filterOpen && <JournalFilters {...{theme,lang,current}} initial={filters} close={() => setFilterOpen(false)}
+        options={[[ 'all', w.all ], ...names]} onApply={next => { setFilters(next); setDateInput(null); setFilterOpen(false); }} />}
+      {editor && <ExpenseEditor {...{theme,lang,profile,names,busy,save}} currentRow={editor.row} close={() => !busy && setEditor(null)} />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   stack: { gap: 12 },
-  rowBetween: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  title: { fontSize: 16, fontWeight: '700', marginBottom: 8 },
-  total: { fontSize: 15, fontWeight: '700' },
-  label: { fontSize: 12, fontWeight: '600', marginTop: 8, marginBottom: 4 },
-  input: {
-    borderWidth: 1,
-    borderRadius: RADIUS.sm,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 4,
-  },
-  chip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: RADIUS.pill,
-  },
-  chipText: { fontSize: 12, fontWeight: '600' },
-  error: { fontSize: 12, marginTop: 8 },
-  primaryBtn: {
-    marginTop: 14,
-    paddingVertical: 12,
-    borderRadius: RADIUS.md,
-    alignItems: 'center',
-  },
-  primaryBtnText: { fontSize: 14, fontWeight: '700' },
-  muted: { fontSize: 13 },
-  entryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 8,
-  },
-  entryInfo: { flex: 1 },
-  entryTitle: { fontSize: 14, fontWeight: '600' },
-  entryMeta: { fontSize: 12, marginTop: 2 },
-  entryAmount: { fontSize: 13, fontWeight: '700' },
-  delBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: RADIUS.sm,
-  },
-  delText: { fontSize: 11, fontWeight: '600' },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  stat: { flexBasis: '45%', flexGrow: 1 },
+  heading: { fontSize: 17, fontWeight: '700' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
+  line: { paddingVertical: 9, borderTopWidth: StyleSheet.hairlineWidth, gap: 5 },
 });
