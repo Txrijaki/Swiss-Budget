@@ -8,7 +8,7 @@ import { parseAmount } from '../budget.mjs';
 import { formatChf, tr } from '../i18n';
 import { categoryList, incomeCategory, INCOME, paymentDisplayName, WORDS } from '../../../js/modules/expense-labels.mjs';
 
-const defaults = { category: 'all', direction: 'all', type: '', min: '', max: '', sort: 'newest', search: '' };
+const defaults = { operation: '', category: 'all', direction: 'all', type: '', min: '', max: '', sort: 'newest', search: '' };
 const types = { regular: 'regular', recurring: 'recurring', 'one-time': 'once' };
 
 function ExpenseEditor({ theme, lang, profile, names, currentRow, busy, save, close }) {
@@ -88,9 +88,13 @@ function JournalFilters({ theme, lang, options, initial, current, onApply, close
   );
 }
 
-export function ExpensesScreen({ theme, lang, profile, store, current, revision, busy, runMutation, requestHold, composerRequest }) {
+export function ExpensesScreen({ theme, lang, profile, store, current, revision, busy, runMutation, requestHold, composerRequest, target }) {
   const w = WORDS[lang], t = INCOME[lang];
-  const [filters, setFilters] = useState({ ...defaults, month: current, end: '' });
+  const [filters, setFilters] = useState(() => ({
+    ...defaults, month: target?.month ?? current, end: '',
+    ...(target ? { operation: target.operation ?? '', category: target.category, direction: 'expense',
+      type: target.operation ? 'actual' : { actual:'actual', budget:'recurring', total:'total' }[target.mode] ?? '' } : {}),
+  }));
   const [filterOpen, setFilterOpen] = useState(false);
   const [editor, setEditor] = useState(null);
   const [dateInput, setDateInput] = useState(null);
@@ -193,8 +197,10 @@ export function ExpensesScreen({ theme, lang, profile, store, current, revision,
           <GlassCard theme={theme}>
             <View style={styles.stack}>
               <Field theme={theme} label={w.search} value={filters.search}
-                onChangeText={search => setFilters(previous => ({ ...previous, search }))} />
+                onChangeText={search => setFilters(previous => ({ ...previous, search, operation: '' }))} />
               {heading(w.filtered + ' · ' + journal.visible.length)}
+              {!!filters.operation && <Action theme={theme} label={w.clear}
+                onPress={() => setFilters(previous => ({ ...defaults, month: previous.month, end: '' }))} />}
               {stat(w.total, journal.actualExpenses)}
               {stat(t.received, journal.receivedIncome)}
               {!!journal.plans.length && stat(w.scheduled, journal.plannedRecurring)}

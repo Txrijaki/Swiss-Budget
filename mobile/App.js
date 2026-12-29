@@ -32,7 +32,7 @@ import { tr } from './src/i18n';
 import { BudgetScreen } from './src/screens/BudgetScreen';
 import { CategorySettings } from './src/components/CategorySettings';
 import { ExpensesScreen } from './src/screens/ExpensesScreen';
-import { HomeScreen } from './src/screens/HomeScreen';
+import { HomeLayoutSettings, HomeScreen } from './src/screens/HomeScreen';
 import {
   MoreScreen,
   MoreSubscreenHeader,
@@ -62,6 +62,10 @@ function SwissBudgetShell() {
   const [month, setMonth] = useState(() => zurichDate().slice(0, 7));
   const [route, setRoute] = useState('home');
   const [mode, setMode] = useState('actual');
+  const [selectedHome, setSelectedHome] = useState(null);
+  const [budgetTarget, setBudgetTarget] = useState(null);
+  const [journalTarget, setJournalTarget] = useState(null);
+  const [homeLayoutOpen, setHomeLayoutOpen] = useState(false);
   const [creatingProfile, setCreatingProfile] = useState(false);
   const [profilePickerOpen, setProfilePickerOpen] = useState(false);
   const [expenseComposerRequest, setExpenseComposerRequest] = useState(0);
@@ -503,19 +507,15 @@ function SwissBudgetShell() {
               }
             />
           ) : route === 'home' ? (
-            report ? (
-              <HomeScreen
-                theme={theme}
-                lang={lang}
-                month={month}
-                profile={activeProfile}
-                mode={mode}
-                onModeChange={setMode}
-                report={report}
-              />
-            ) : (
-              renderReadUnavailable()
-            )
+            <HomeScreen key={activeProfile.id} theme={theme} lang={lang}
+              month={selectedHome?.profileId === activeProfile.id ? selectedHome.month : month}
+              current={month} profile={activeProfile} period={period} store={store}
+              setMonth={target => setSelectedHome({ profileId: activeProfile.id, month: target })}
+              mode={mode} onModeChange={setMode} busy={busy}
+              openJournal={target => { setJournalTarget({ ...target, profileId: activeProfile.id }); setRoute('expenses'); }}
+              openBudget={target => { setBudgetTarget({ month: target, profileId: activeProfile.id }); setRoute('budget'); }}
+              openSettings={() => { setHomeLayoutOpen(true); setRoute('settings'); }}
+              saveModel={model => handleUpdateProfile({ model })} />
           ) : route === 'budget' ? (
             report ? (
               <BudgetScreen
@@ -527,6 +527,7 @@ function SwissBudgetShell() {
                 profile={activeProfile}
                 store={store}
                 current={month}
+                initialMonth={budgetTarget?.profileId === activeProfile.id ? budgetTarget.month : month}
                 recurring={period.recurring}
                 runMutation={runMutation}
                 requestHold={requestHoldConfirm}
@@ -540,7 +541,8 @@ function SwissBudgetShell() {
             <ExpensesScreen key={activeProfile.id + month} theme={theme} lang={lang}
               profile={activeProfile} store={store} current={month} revision={period}
               busy={busy} runMutation={runMutation} requestHold={requestHoldConfirm}
-              composerRequest={expenseComposerRequest} />
+              composerRequest={expenseComposerRequest}
+              target={journalTarget?.profileId === activeProfile.id ? journalTarget : null} />
           ) : route === 'more' ? (
             <MoreScreen
               theme={theme}
@@ -589,6 +591,16 @@ function SwissBudgetShell() {
                 onToggleTheme={handleToggleTheme}
                 onImportBackup={handleImportBackup}
               />
+              <GlassCard theme={theme}>
+                <Pressable onPress={() => setHomeLayoutOpen(value => !value)} accessibilityRole="button"
+                  accessibilityState={{ expanded: homeLayoutOpen }}>
+                  <Text style={{ color: theme.ink, fontWeight: '700', paddingVertical: 12 }}>
+                    {lang === 'ru' ? 'Вид и порядок блоков Home' : 'Ansicht & Layout'}
+                  </Text>
+                </Pressable>
+                {homeLayoutOpen && <HomeLayoutSettings theme={theme} lang={lang} profile={activeProfile}
+                  busy={busy} save={dashboard => handleUpdateProfile({ dashboard })} />}
+              </GlassCard>
               <CategorySettings key={activeProfile.id} theme={theme} lang={lang}
                 profile={activeProfile} categories={period?.categories} busy={busy}
                 runMutation={runMutation} requestHold={requestHoldConfirm} />
@@ -643,6 +655,10 @@ function SwissBudgetShell() {
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
                   onPress={() => {
+                    if (id !== activeTab) {
+                      if (id === 'expenses') setJournalTarget(null);
+                      if (id === 'budget') setBudgetTarget(null);
+                    }
                     setRoute(id);
                     Haptics.selectionAsync().catch(() => {});
                   }}

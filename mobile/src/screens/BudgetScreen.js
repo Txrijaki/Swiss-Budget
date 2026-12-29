@@ -88,8 +88,8 @@ function Editor({draft, theme, lang, close, commit}) {
 }
 
 export function BudgetScreen({theme, lang, profile, current, store, report:live, busy,
-  recurring, runMutation, requestHold, scroll, offset}) {
-  const [month,setMonth] = useState(current);
+  recurring, runMutation, requestHold, scroll, offset, initialMonth = current}) {
+  const [month,setMonth] = useState(initialMonth);
   const [selected,setSelected] = useState('');
   const [plan,setPlan] = useState(false);
   const [details,setDetails] = useState(false);

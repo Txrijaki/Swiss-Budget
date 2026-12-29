@@ -265,3 +265,36 @@ test('Native journal: recurring income, range filters, category archive and prof
     db.close();
   }
 });
+
+test('Native Home: current and previous reports remain consistent with frozen SQLite plans', async () => {
+  const { homePeriod, homeReports, homeLayout } = await import('../../mobile/src/home.mjs');
+  const db = adaptNodeSqlite(':memory:');
+  let now = new Date('2026-11-15T12:00:00Z');
+  try {
+    const store = await createSqliteStore(db, { now: () => now });
+    const state = store.state;
+    state.onboarded = true;
+    state.profiles[0].amounts.food = 70;
+    await store.save(state);
+    await store.confirmPayment('default', '2026-11', 'budget:food', '2026-11-15');
+    now = new Date('2026-12-02T12:00:00Z');
+    await store.rollover();
+    const next = store.state;
+    next.profiles[0].amounts.food = 110;
+    await store.save(next);
+    const period = await store.readPeriod('default', '2026-12');
+    const active = await homePeriod(store,next.profiles[0],'2026-12','2026-12',period);
+    const report = homeReports(active,'actual');
+    assert.equal(report.prior.actualExpenses,7000);
+    assert.equal(report.prior.categories.get('sys-food').plan,7000);
+    assert.equal(report.report.categories.get('sys-food').plan,11000);
+    assert.equal(report.forecast.remaining,report.forecast.planned);
+    assert.equal(report.differences.total.delta,-7000);
+    const old = await homePeriod(store,next.profiles[0],'2026-11','2026-12',period);
+    assert.equal(homeReports(old,'actual').report.actualExpenses,7000);
+    assert.deepEqual(homeLayout({order:['goal','structure','structure'],hidden:['metrics']}).order.slice(0,2),
+      ['structure','overview']);
+  } finally {
+    db.close();
+  }
+});
