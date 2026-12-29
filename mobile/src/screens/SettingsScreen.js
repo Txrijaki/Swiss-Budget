@@ -8,14 +8,18 @@ import {
   View,
 } from 'react-native';
 import { profileNumber } from '../core';
+import { haptics } from '../haptics';
 import { CantonPicker } from '../components/CantonPicker';
 import { AppearanceSettings, SettingsInfo } from '../components/SettingsInfo';
+import { CollapsibleSection, PillButton, SegmentedControl } from '../components/DesignSystem';
+import { AppIcon } from '../components/Icons';
+import { Field } from '../components/NativeForm';
 import { convertSalary } from '../settings.mjs';
 import { I18N } from '../../../js/modules/i18n.mjs';
 import { GlassCard } from '../components/GlassCard';
 import { PayrollEditor } from '../components/PayrollEditor';
 import { tr } from '../i18n';
-import { RADIUS, TABULAR } from '../theme';
+import { RADIUS, TABULAR, TOUCH_MIN, TYPOGRAPHY } from '../theme';
 
 const PERMITS = ['S', 'B', 'C', 'other'];
 const FAMILIES = ['single', 'married', 'children'];
@@ -24,28 +28,16 @@ const MODELS = ['comfort', 'balanced', 'saver'];
 function OptionChips({ theme, options, value, onChange }) {
   return (
     <View style={styles.chipRow}>
-      {options.map(([key, label]) => {
-        const active = key === value;
-        return (
-          <Pressable
-            key={String(key)}
-            onPress={() => onChange(key)}
-            style={[
-              styles.chip,
-              { backgroundColor: active ? theme.accent : theme.soft },
-            ]}
-          >
-            <Text
-              style={[
-                styles.chipText,
-                { color: active ? theme.onAccent : theme.ink },
-              ]}
-            >
-              {label}
-            </Text>
-          </Pressable>
-        );
-      })}
+      {options.map(([key, label]) => (
+        <PillButton
+          key={String(key)}
+          theme={theme}
+          compact
+          selected={key === value}
+          label={label}
+          onPress={() => onChange(key)}
+        />
+      ))}
     </View>
   );
 }
@@ -83,7 +75,10 @@ function profileToForm(profile) {
 export function SettingsScreen({
   theme,
   lang,
-  appearance, glass, swipe,
+  appearance,
+  glass,
+  swipe,
+  hapticsEnabled = true,
   currentPeriod,
   profiles,
   activeProfile,
@@ -94,15 +89,18 @@ export function SettingsScreen({
   onDeleteProfile,
   onSavePayroll,
   onToggleLang,
-  onSaveAppearance, onReset,
+  onSaveAppearance,
+  onReset,
   onImportBackup,
 }) {
   const w = tr(lang);
   const pf = w.profile;
   const i = I18N[lang];
+  const ru = lang === 'ru';
 
   const [form, setForm] = useState(() => profileToForm(activeProfile));
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [backupOpen, setBackupOpen] = useState(false);
   const [profileSaved, setProfileSaved] = useState('');
   const [backupJson, setBackupJson] = useState('');
   const [status, setStatus] = useState({ ok: false, text: '' });
@@ -152,6 +150,7 @@ export function SettingsScreen({
 
   function handleConfirmDelete() {
     if (profiles.length <= 1) {
+      haptics.warning();
       Alert.alert(pf.deleteProfile, pf.cannotDeleteLast);
       return;
     }
@@ -165,405 +164,240 @@ export function SettingsScreen({
       setBackupJson('');
       setStatus({ ok: true, text: w.importOk });
     } catch {
+      haptics.error();
       setStatus({ ok: false, text: w.importErr });
     }
   }
-
-  const inputStyle = [
-    styles.input,
-    TABULAR,
-    {
-      color: theme.ink,
-      backgroundColor: theme.panel,
-      borderColor: theme.line,
-    },
-  ];
 
   const payrollActive = Boolean(activeProfile.payroll?.enabled);
 
   return (
     <View style={styles.stack}>
+      {/* 1. Profiles & Personal Details */}
       <GlassCard theme={theme}>
-        <View style={styles.rowBetween}>
-          <Text style={[styles.title, { color: theme.ink }]}>{w.profiles}</Text>
-          <Pressable
-            disabled={busy}
-            onPress={onStartNewProfile}
-            style={[styles.btn, { backgroundColor: theme.soft }]}
-          >
-            <Text style={[styles.btnText, { color: theme.accent }]}>
-              {w.newProfile}
+        <View style={styles.stack}>
+          <View style={styles.rowBetween}>
+            <Text accessibilityRole="header" style={[TYPOGRAPHY.sectionTitle, { color: theme.ink }]}>
+              {w.profiles}
             </Text>
-          </Pressable>
-        </View>
-
-        <View style={styles.profileList}>
-          {profiles.map((p) => {
-            const active = p.id === activeProfile.id;
-            return (
-              <Pressable
-                key={p.id}
-                onPress={() => onSelectProfile(p.id)}
-                style={[
-                  styles.profileChip,
-                  {
-                    backgroundColor: active ? theme.accent : theme.soft,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.profileChipText,
-                    { color: active ? theme.onAccent : theme.ink },
-                  ]}
-                >
-                  {p.name}
-                  {active ? ` · ${w.active}` : ''}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <Pressable
-          onPress={() => setDetailsOpen((prev) => !prev)}
-          style={[styles.expandBtn, { backgroundColor: theme.soft }]}
-        >
-          <Text style={[styles.expandText, { color: theme.ink }]}>
-            {detailsOpen ? '▾ ' : '▸ '}
-            {pf.editDetails}
-          </Text>
-        </Pressable>
-
-        {detailsOpen ? (
-          <View style={styles.detailsBox}>
-            <Text style={[styles.label, { color: theme.muted }]}>{pf.name}</Text>
-            <TextInput
-              value={form.name}
-              onChangeText={(v) => setField('name', v)}
-              style={inputStyle}
-            />
-
-            <View style={styles.twoCol}>
-              <View style={styles.col}>
-                <Text style={[styles.label, { color: theme.muted }]}>
-                  {pf.age}
-                </Text>
-                <TextInput
-                  value={form.age}
-                  onChangeText={(v) => setField('age', v)}
-                  keyboardType="number-pad"
-                  style={inputStyle}
-                />
-              </View>
-              <View style={styles.col}>
-                <CantonPicker
-                  theme={theme}
-                  lang={lang}
-                  label={pf.canton}
-                  value={form.canton}
-                  onChange={(v) => setField('canton', v)}
-                />
-              </View>
-            </View>
-
-            <Text style={[styles.label, { color: theme.muted }]}>
-              {pf.municipality}
-            </Text>
-            <TextInput
-              value={form.municipality}
-              onChangeText={(v) => setField('municipality', v)}
-              style={inputStyle}
-            />
-
-            <Text style={[styles.label, { color: theme.muted }]}>
-              {pf.permit}
-            </Text>
-            <OptionChips
+            <PillButton
               theme={theme}
-              options={PERMITS.map((p) => [
-                p,
-                p === 'other' ? pf.permitOther : `Ausweis ${p}`,
-              ])}
-              value={form.permit}
-              onChange={(v) => setField('permit', v)}
-            />
-
-            <Text style={[styles.label, { color: theme.muted }]}>{i.taxTariff}</Text>
-            <OptionChips theme={theme} options={[[ 'A0N',i.tariffA0N ],['A0Y',i.tariffA0Y],['other',i.tariffOther]]}
-              value={form.taxTariff} onChange={value => setField('taxTariff',value)} />
-            <Text style={[styles.label, { color: theme.muted }]}>{i.region}</Text>
-            <OptionChips theme={theme} options={[[ '2',i.bernRegion ]]} value={form.region} onChange={value => setField('region',value)} />
-            <Text style={[styles.hint, { color: theme.amber }]}>{i.profileNote}</Text>
-
-            <Text style={[styles.label, { color: theme.muted }]}>
-              {pf.family}
-            </Text>
-            <OptionChips
-              theme={theme}
-              options={[
-                ['single', pf.single],
-                ['married', pf.married],
-                ['children', pf.childrenStatus],
-              ]}
-              value={form.family}
-              onChange={(v) => setField('family', v)}
-            />
-
-            <View style={styles.twoCol}>
-              <View style={styles.col}>
-                <Text style={[styles.label, { color: theme.muted }]}>
-                  {pf.children}
-                </Text>
-                <TextInput
-                  value={form.children}
-                  onChangeText={(v) => setField('children', v)}
-                  keyboardType="number-pad"
-                  style={inputStyle}
-                />
-              </View>
-              <View style={styles.col}>
-                <Text style={[styles.label, { color: theme.muted }]}>
-                  {pf.church}
-                </Text>
-                <OptionChips
-                  theme={theme}
-                  options={[
-                    ['no', pf.no],
-                    ['yes', pf.yes],
-                  ]}
-                  value={form.church}
-                  onChange={(v) => setField('church', v)}
-                />
-              </View>
-            </View>
-
-            <View style={styles.twoCol}>
-              <View style={styles.col}>
-                <Text style={[styles.label, { color: theme.muted }]}>
-                  {pf.rent}
-                </Text>
-                <TextInput
-                  value={form.rent}
-                  onChangeText={(v) => setField('rent', v)}
-                  keyboardType="decimal-pad"
-                  style={inputStyle}
-                />
-              </View>
-              <View style={styles.col}>
-                <Text style={[styles.label, { color: theme.muted }]}>
-                  {pf.health}
-                </Text>
-                <TextInput
-                  value={form.health}
-                  onChangeText={(v) => setField('health', v)}
-                  keyboardType="decimal-pad"
-                  style={inputStyle}
-                />
-              </View>
-            </View>
-
-            <View style={styles.twoCol}>
-              <View style={styles.col}>
-                <Text style={[styles.label, { color: theme.muted }]}>
-                  {pf.householdSize}
-                </Text>
-                <TextInput
-                  value={form.householdSize}
-                  onChangeText={(v) => setField('householdSize', v)}
-                  keyboardType="number-pad"
-                  style={inputStyle}
-                />
-              </View>
-              <View style={styles.col}>
-                <Text style={[styles.label, { color: theme.muted }]}>
-                  {pf.serafeAnnual}
-                </Text>
-                <TextInput
-                  value={form.serafeAnnual}
-                  onChangeText={(v) => setField('serafeAnnual', v)}
-                  keyboardType="decimal-pad"
-                  style={inputStyle}
-                />
-              </View>
-            </View>
-
-            <Text style={[styles.label, { color: theme.muted }]}>
-              {pf.model}
-            </Text>
-            <OptionChips
-              theme={theme}
-              options={MODELS.map((m) => [m, pf[m]])}
-              value={form.model}
-              onChange={(v) => setField('model', v)}
-            />
-
-            <Text style={[styles.subTitle, { color: theme.ink }]}>
-              {pf.incomeSection}
-            </Text>
-            {payrollActive ? (
-              <Text style={[styles.hint, { color: theme.muted }]}>
-                {pf.payrollActiveNotice}
-              </Text>
-            ) : (
-              <View>
-                <OptionChips
-                  theme={theme}
-                  options={[
-                    ['gross', pf.gross],
-                    ['net', pf.net],
-                  ]}
-                  value={form.salaryMode}
-                  onChange={mode => { setProfileSaved(''); setForm(previous => convertSalary(previous,mode)); }}
-                />
-                <View style={styles.twoCol}>
-                  <View style={styles.col}>
-                    <Text style={[styles.label, { color: theme.muted }]}>
-                      {form.salaryMode === 'net'
-                        ? pf.netAmount
-                        : pf.grossAmount}
-                    </Text>
-                    <TextInput
-                      value={
-                        form.salaryMode === 'net' ? form.netInput : form.gross
-                      }
-                      onChangeText={(v) =>
-                        setField(
-                          form.salaryMode === 'net' ? 'netInput' : 'gross',
-                          v,
-                        )
-                      }
-                      keyboardType="decimal-pad"
-                      style={inputStyle}
-                    />
-                  </View>
-                  <View style={styles.col}>
-                    <Text style={[styles.label, { color: theme.muted }]}>
-                      {pf.payments}
-                    </Text>
-                    <OptionChips
-                      theme={theme}
-                      options={[
-                        [12, '12×'],
-                        [13, '13×'],
-                      ]}
-                      value={form.payments}
-                      onChange={(v) => setField('payments', v)}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.twoCol}>
-                  <View style={styles.col}>
-                    <Text style={[styles.label, { color: theme.muted }]}>
-                      {pf.workHours}
-                    </Text>
-                    <TextInput
-                      value={form.workHours}
-                      onChangeText={(v) => setField('workHours', v)}
-                      keyboardType="decimal-pad"
-                      style={inputStyle}
-                    />
-                  </View>
-                  <View style={styles.col}>
-                    <Text style={[styles.label, { color: theme.muted }]}>
-                      {pf.socialRate}
-                    </Text>
-                    <TextInput
-                      value={form.socialRate}
-                      onChangeText={(v) => setField('socialRate', v)}
-                      keyboardType="decimal-pad"
-                      style={inputStyle}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.twoCol}>
-                  <View style={styles.col}>
-                    <Text style={[styles.label, { color: theme.muted }]}>
-                      {pf.taxRate}
-                    </Text>
-                    <TextInput
-                      value={form.taxRate}
-                      onChangeText={(v) => setField('taxRate', v)}
-                      keyboardType="decimal-pad"
-                      style={inputStyle}
-                    />
-                  </View>
-                  <View style={styles.col}>
-                    <Text style={[styles.label, { color: theme.muted }]}>
-                      {pf.nbuRate}
-                    </Text>
-                    <TextInput
-                      value={form.nbuRate}
-                      onChangeText={(v) => setField('nbuRate', v)}
-                      keyboardType="decimal-pad"
-                      style={inputStyle}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.twoCol}>
-                  <View style={styles.col}>
-                    <Text style={[styles.label, { color: theme.muted }]}>
-                      {pf.bvg}
-                    </Text>
-                    <TextInput
-                      value={form.bvg}
-                      onChangeText={(v) => setField('bvg', v)}
-                      keyboardType="decimal-pad"
-                      style={inputStyle}
-                    />
-                  </View>
-                  <View style={styles.col}>
-                    <Text style={[styles.label, { color: theme.muted }]}>
-                      {pf.otherDeduct}
-                    </Text>
-                    <TextInput
-                      value={form.otherDeduct}
-                      onChangeText={(v) => setField('otherDeduct', v)}
-                      keyboardType="decimal-pad"
-                      style={inputStyle}
-                    />
-                  </View>
-                </View>
-              </View>
-            )}
-
-            {profileSaved ? (
-              <Text style={[styles.statusText, { color: theme.positive }]}>
-                {profileSaved}
-              </Text>
-            ) : null}
-
-            <Pressable
+              compact
+              variant="tinted"
+              icon="plus"
+              label={w.newProfile.replace(/^\+\s*/, '')}
               disabled={busy}
-              onPress={handleSaveProfile}
-              style={[
-                styles.primaryBtn,
-                { backgroundColor: theme.accent, opacity: busy ? 0.5 : 1 },
-              ]}
-            >
-              <Text style={[styles.btnText, { color: theme.onAccent }]}>
-                {pf.saveProfile}
-              </Text>
-            </Pressable>
-
-            {profiles.length > 1 ? (
-              <Pressable
-                disabled={busy}
-                onPress={handleConfirmDelete}
-                style={[styles.dangerBtn, { backgroundColor: theme.soft }]}
-              >
-                <Text style={[styles.btnText, { color: theme.danger }]}>
-                  {pf.deleteProfile}
-                </Text>
-              </Pressable>
-            ) : null}
+              onPress={onStartNewProfile}
+            />
           </View>
-        ) : null}
+
+          <View style={styles.profileList}>
+            {profiles.map((p) => {
+              const active = p.id === activeProfile.id;
+              return (
+                <PillButton
+                  key={p.id}
+                  theme={theme}
+                  compact
+                  selected={active}
+                  label={`${p.name}${active ? ` · ${w.active}` : ''}`}
+                  onPress={() => onSelectProfile(p.id)}
+                />
+              );
+            })}
+          </View>
+
+          <CollapsibleSection
+            theme={theme}
+            title={pf.editDetails}
+            subtitle={`${form.canton} · ${pf[form.model] ?? form.model}`}
+            icon="user"
+            expanded={detailsOpen}
+            onToggle={setDetailsOpen}
+          >
+            <View style={styles.stack}>
+              <Text style={[styles.groupKicker, { color: theme.accent }]}>
+                {ru ? 'Основные данные' : 'Basisdaten'}
+              </Text>
+              <Field theme={theme} label={pf.name} value={form.name} onChangeText={(v) => setField('name', v)} />
+              <View style={styles.twoCol}>
+                <View style={styles.col}>
+                  <Field theme={theme} numeric label={pf.age} value={form.age} onChangeText={(v) => setField('age', v)} keyboardType="number-pad" />
+                </View>
+                <View style={styles.col}>
+                  <CantonPicker theme={theme} lang={lang} label={pf.canton} value={form.canton} onChange={(v) => setField('canton', v)} />
+                </View>
+              </View>
+              <Field theme={theme} label={pf.municipality} value={form.municipality} onChangeText={(v) => setField('municipality', v)} />
+
+              <Text style={[styles.label, { color: theme.muted }]}>{pf.permit}</Text>
+              <OptionChips
+                theme={theme}
+                options={PERMITS.map((p) => [p, p === 'other' ? pf.permitOther : `Ausweis ${p}`])}
+                value={form.permit}
+                onChange={(v) => setField('permit', v)}
+              />
+
+              <Text style={[styles.label, { color: theme.muted }]}>{i.taxTariff}</Text>
+              <OptionChips
+                theme={theme}
+                options={[['A0N', i.tariffA0N], ['A0Y', i.tariffA0Y], ['other', i.tariffOther]]}
+                value={form.taxTariff}
+                onChange={(value) => setField('taxTariff', value)}
+              />
+
+              <Text style={[styles.label, { color: theme.muted }]}>{i.region}</Text>
+              <OptionChips theme={theme} options={[['2', i.bernRegion]]} value={form.region} onChange={(value) => setField('region', value)} />
+
+              <View style={[styles.notePill, { backgroundColor: theme.amberSoft }]}>
+                <AppIcon name="info" size={14} color={theme.amber} />
+                <Text style={[styles.noteText, { color: theme.amber }]}>{i.profileNote}</Text>
+              </View>
+
+              <Text style={[styles.label, { color: theme.muted }]}>{pf.family}</Text>
+              <OptionChips
+                theme={theme}
+                options={[['single', pf.single], ['married', pf.married], ['children', pf.childrenStatus]]}
+                value={form.family}
+                onChange={(v) => setField('family', v)}
+              />
+
+              <View style={styles.twoCol}>
+                <View style={styles.col}>
+                  <Field theme={theme} numeric label={pf.children} value={form.children} onChangeText={(v) => setField('children', v)} keyboardType="number-pad" />
+                </View>
+                <View style={styles.col}>
+                  <Text style={[styles.label, { color: theme.muted }]}>{pf.church}</Text>
+                  <OptionChips theme={theme} options={[['no', pf.no], ['yes', pf.yes]]} value={form.church} onChange={(v) => setField('church', v)} />
+                </View>
+              </View>
+
+              <Text style={[styles.groupKicker, { color: theme.accent }]}>
+                {ru ? 'Жильё и фиксированные расходы' : 'Wohnen & Fixkosten'}
+              </Text>
+              <View style={styles.twoCol}>
+                <View style={styles.col}>
+                  <Field theme={theme} numeric label={pf.rent} value={form.rent} onChangeText={(v) => setField('rent', v)} keyboardType="decimal-pad" />
+                </View>
+                <View style={styles.col}>
+                  <Field theme={theme} numeric label={pf.health} value={form.health} onChangeText={(v) => setField('health', v)} keyboardType="decimal-pad" />
+                </View>
+              </View>
+              <View style={styles.twoCol}>
+                <View style={styles.col}>
+                  <Field theme={theme} numeric label={pf.householdSize} value={form.householdSize} onChangeText={(v) => setField('householdSize', v)} keyboardType="number-pad" />
+                </View>
+                <View style={styles.col}>
+                  <Field theme={theme} numeric label={pf.serafeAnnual} value={form.serafeAnnual} onChangeText={(v) => setField('serafeAnnual', v)} keyboardType="decimal-pad" />
+                </View>
+              </View>
+
+              <Text style={[styles.label, { color: theme.muted }]}>{pf.model}</Text>
+              <SegmentedControl
+                theme={theme}
+                compact
+                options={MODELS.map((m) => [m, pf[m]])}
+                value={form.model}
+                onChange={(v) => setField('model', v)}
+              />
+
+              <Text style={[styles.groupKicker, { color: theme.accent }]}>{pf.incomeSection}</Text>
+              {payrollActive ? (
+                <View style={[styles.infoPill, { backgroundColor: theme.accentSoft }]}>
+                  <AppIcon name="info" size={15} color={theme.accent} />
+                  <Text style={[styles.noteText, { color: theme.ink }]}>{pf.payrollActiveNotice}</Text>
+                </View>
+              ) : (
+                <View style={styles.stack}>
+                  <SegmentedControl
+                    theme={theme}
+                    compact
+                    options={[['gross', pf.gross], ['net', pf.net]]}
+                    value={form.salaryMode}
+                    onChange={(mode) => {
+                      setProfileSaved('');
+                      setForm((previous) => convertSalary(previous, mode));
+                    }}
+                  />
+                  <View style={styles.twoCol}>
+                    <View style={styles.col}>
+                      <Field
+                        theme={theme}
+                        numeric
+                        label={form.salaryMode === 'net' ? pf.netAmount : pf.grossAmount}
+                        value={form.salaryMode === 'net' ? form.netInput : form.gross}
+                        onChangeText={(v) => setField(form.salaryMode === 'net' ? 'netInput' : 'gross', v)}
+                        keyboardType="decimal-pad"
+                      />
+                    </View>
+                    <View style={styles.col}>
+                      <Text style={[styles.label, { color: theme.muted }]}>{pf.payments}</Text>
+                      <SegmentedControl
+                        theme={theme}
+                        compact
+                        options={[[12, '12×'], [13, '13×']]}
+                        value={form.payments}
+                        onChange={(v) => setField('payments', v)}
+                      />
+                    </View>
+                  </View>
+
+                  <View style={styles.twoCol}>
+                    <View style={styles.col}>
+                      <Field theme={theme} numeric label={pf.workHours} value={form.workHours} onChangeText={(v) => setField('workHours', v)} keyboardType="decimal-pad" />
+                    </View>
+                    <View style={styles.col}>
+                      <Field theme={theme} numeric label={pf.socialRate} value={form.socialRate} onChangeText={(v) => setField('socialRate', v)} keyboardType="decimal-pad" />
+                    </View>
+                  </View>
+                  <View style={styles.twoCol}>
+                    <View style={styles.col}>
+                      <Field theme={theme} numeric label={pf.taxRate} value={form.taxRate} onChangeText={(v) => setField('taxRate', v)} keyboardType="decimal-pad" />
+                    </View>
+                    <View style={styles.col}>
+                      <Field theme={theme} numeric label={pf.nbuRate} value={form.nbuRate} onChangeText={(v) => setField('nbuRate', v)} keyboardType="decimal-pad" />
+                    </View>
+                  </View>
+                  <View style={styles.twoCol}>
+                    <View style={styles.col}>
+                      <Field theme={theme} numeric label={pf.bvg} value={form.bvg} onChangeText={(v) => setField('bvg', v)} keyboardType="decimal-pad" />
+                    </View>
+                    <View style={styles.col}>
+                      <Field theme={theme} numeric label={pf.otherDeduct} value={form.otherDeduct} onChangeText={(v) => setField('otherDeduct', v)} keyboardType="decimal-pad" />
+                    </View>
+                  </View>
+                </View>
+              )}
+
+              {profileSaved ? (
+                <Text style={[styles.statusText, { color: theme.positive }]}>{profileSaved}</Text>
+              ) : null}
+
+              <PillButton
+                theme={theme}
+                variant="primary"
+                icon="check"
+                disabled={busy}
+                label={pf.saveProfile}
+                onPress={handleSaveProfile}
+              />
+
+              {profiles.length > 1 ? (
+                <PillButton
+                  theme={theme}
+                  variant="danger"
+                  icon="trash"
+                  disabled={busy}
+                  label={pf.deleteProfile}
+                  onPress={handleConfirmDelete}
+                />
+              ) : null}
+            </View>
+          </CollapsibleSection>
+        </View>
       </GlassCard>
 
+      {/* 2. Swiss Payroll Engine */}
       <PayrollEditor
         theme={theme}
         lang={lang}
@@ -573,76 +407,88 @@ export function SettingsScreen({
         onSavePayroll={onSavePayroll}
       />
 
+      {/* 3. Appearance, Language, Swipe & Haptics */}
       <GlassCard theme={theme}>
-        <View style={styles.rowBetween}>
-          <Text style={[styles.title, { color: theme.ink }]}>{w.language}</Text>
-          <Pressable
-            onPress={onToggleLang}
-            style={[styles.btn, { backgroundColor: theme.soft }]}
-          >
-            <Text style={[styles.btnText, { color: theme.ink }]}>
-              {lang === 'de' ? 'DE → RU' : 'RU → DE'}
-            </Text>
-          </Pressable>
+        <View style={styles.stack}>
+          <Text accessibilityRole="header" style={[TYPOGRAPHY.sectionTitle, { color: theme.ink }]}>
+            {ru ? 'Оформление и управление' : 'Darstellung & Bedienung'}
+          </Text>
+          <View style={{ gap: 6 }}>
+            <Text style={[styles.label, { color: theme.muted }]}>{w.language}</Text>
+            <SegmentedControl
+              theme={theme}
+              compact
+              value={lang}
+              options={[['de', 'Deutsch (DE)'], ['ru', 'Русский (RU)']]}
+              onChange={(next) => { if (next !== lang) onToggleLang(); }}
+            />
+          </View>
+          <AppearanceSettings
+            {...{ theme, lang, appearance, glass, swipe, hapticsEnabled, busy }}
+            save={onSaveAppearance}
+          />
         </View>
-        <AppearanceSettings {...{theme,lang,appearance,glass,swipe,busy}} save={onSaveAppearance} />
       </GlassCard>
 
-      <SettingsInfo {...{theme,lang}} profile={activeProfile} />
-      <GlassCard theme={theme}>
-        <Text style={[styles.hint, { color: theme.amber }]}>{i.taxDisclaimer}</Text>
-        <Pressable accessibilityRole="button" disabled={busy} onPress={onReset}
-          style={[styles.btn, { backgroundColor:theme.soft, minHeight:44, justifyContent:'center' }]}>
-          <Text style={{color:theme.danger}}>{lang === 'ru' ? 'Удалить все данные' : 'Daten löschen'}</Text>
-        </Pressable>
-      </GlassCard>
+      {/* 4. Information & Legal */}
+      <SettingsInfo {...{ theme, lang }} profile={activeProfile} />
 
+      {/* 5. JSON Backup Import (collapsible) */}
       <GlassCard theme={theme}>
-        <Text style={[styles.title, { color: theme.ink }]}>
-          {w.backupImport}
-        </Text>
-        <TextInput
-          value={backupJson}
-          onChangeText={setBackupJson}
-          placeholder={w.backupPlaceholder}
-          placeholderTextColor={theme.muted}
-          multiline
-          numberOfLines={4}
-          style={[
-            styles.input,
-            styles.multiline,
-            {
-              color: theme.ink,
-              backgroundColor: theme.panel,
-              borderColor: theme.line,
-            },
-          ]}
-        />
-        {status.text ? (
-          <Text
-            style={[
-              styles.statusText,
-              { color: status.ok ? theme.positive : theme.danger },
-            ]}
-          >
-            {status.text}
-          </Text>
-        ) : null}
-        <Pressable
-          disabled={busy || !backupJson.trim()}
-          onPress={handleImport}
-          style={[
-            styles.primaryBtn,
-            {
-              backgroundColor: theme.accent,
-              opacity: busy || !backupJson.trim() ? 0.5 : 1,
-            },
-          ]}
+        <CollapsibleSection
+          theme={theme}
+          title={w.backupImport}
+          icon="income"
+          expanded={backupOpen}
+          onToggle={setBackupOpen}
         >
-          <Text style={[styles.btnText, { color: theme.onAccent }]}>
-            {w.importNow}
-          </Text>
-        </Pressable>
+          <TextInput
+            value={backupJson}
+            onChangeText={setBackupJson}
+            placeholder={w.backupPlaceholder}
+            placeholderTextColor={theme.muted}
+            multiline
+            numberOfLines={4}
+            style={[
+              styles.multiline,
+              {
+                color: theme.ink,
+                backgroundColor: theme.panel,
+                borderColor: theme.line,
+              },
+            ]}
+          />
+          {status.text ? (
+            <Text style={[styles.statusText, { color: status.ok ? theme.positive : theme.danger }]}>
+              {status.text}
+            </Text>
+          ) : null}
+          <PillButton
+            theme={theme}
+            variant="primary"
+            disabled={busy || !backupJson.trim()}
+            label={w.importNow}
+            onPress={handleImport}
+          />
+        </CollapsibleSection>
+      </GlassCard>
+
+      {/* 6. Danger Zone */}
+      <GlassCard theme={theme} style={{ borderColor: theme.danger + '44' }}>
+        <View style={styles.stack}>
+          <View style={[styles.notePill, { backgroundColor: theme.amberSoft }]}>
+            <AppIcon name="alert" size={15} color={theme.amber} />
+            <Text style={[styles.noteText, { color: theme.ink }]}>{i.taxDisclaimer}</Text>
+          </View>
+          <PillButton
+            theme={theme}
+            variant="danger"
+            icon="trash"
+            disabled={busy}
+            label={ru ? 'Удалить все данные' : 'Daten löschen'}
+            onPress={onReset}
+          />
+        </View>
       </GlassCard>
     </View>
   );
@@ -650,65 +496,28 @@ export function SettingsScreen({
 
 const styles = StyleSheet.create({
   stack: { gap: 12 },
-  title: { fontSize: 16, fontWeight: '700', marginBottom: 8 },
-  subTitle: { fontSize: 14, fontWeight: '700', marginTop: 14, marginBottom: 4 },
-  label: { fontSize: 12, fontWeight: '600', marginTop: 8, marginBottom: 4 },
-  hint: { fontSize: 12, marginTop: 4, lineHeight: 17 },
-  profileList: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
-  profileChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: RADIUS.pill,
-  },
-  profileChipText: { fontSize: 13, fontWeight: '600' },
+  groupKicker: { fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.7, marginTop: 6 },
+  label: { fontSize: 12, fontWeight: '600', marginTop: 2 },
+  profileList: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: {
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: RADIUS.pill,
-  },
-  chipText: { fontSize: 12, fontWeight: '600' },
-  expandBtn: {
-    marginTop: 12,
-    paddingVertical: 9,
-    paddingHorizontal: 12,
-    borderRadius: RADIUS.sm,
-  },
-  expandText: { fontSize: 13, fontWeight: '700' },
-  detailsBox: { marginTop: 6 },
   twoCol: { flexDirection: 'row', gap: 8 },
   col: { flex: 1 },
   rowBetween: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
   },
-  mt10: { marginTop: 10 },
-  input: {
-    borderWidth: 1,
+  notePill: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 10, borderRadius: RADIUS.sm },
+  infoPill: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: RADIUS.sm },
+  noteText: { flex: 1, fontSize: 12, lineHeight: 17, fontWeight: '500' },
+  multiline: {
+    minHeight: 96,
+    borderWidth: 1.5,
     borderRadius: RADIUS.sm,
-    paddingHorizontal: 10,
-    paddingVertical: 9,
+    padding: 12,
     fontSize: 14,
+    textAlignVertical: 'top',
   },
-  multiline: { minHeight: 84, textAlignVertical: 'top' },
-  btn: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: RADIUS.sm,
-  },
-  primaryBtn: {
-    marginTop: 12,
-    paddingVertical: 12,
-    borderRadius: RADIUS.md,
-    alignItems: 'center',
-  },
-  dangerBtn: {
-    marginTop: 8,
-    paddingVertical: 11,
-    borderRadius: RADIUS.md,
-    alignItems: 'center',
-  },
-  btnText: { fontSize: 13, fontWeight: '700' },
-  statusText: { fontSize: 12, marginTop: 8, fontWeight: '600' },
+  statusText: { fontSize: 12, fontWeight: '700' },
 });
