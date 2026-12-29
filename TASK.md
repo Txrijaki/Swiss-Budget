@@ -1,19 +1,11 @@
-# 4.8A.4 Functional Parity
+# 4.8B Premium Product Experience
 
-Консолидация завершена и объединена ([PR #32](https://github.com/Txrijaki/Swiss-Budget/pull/32)). #30–32 merged. Владелец подтвердил весь чеклист 4.8A.3 на физическом iPhone и разрешил следующий этап.
+PR #33 (`4.8A.4 Functional Parity`, `8d33377`) merged в `main`. Владелец успешно прошёл все 11 проверок 4.8A.4 на физическом iPhone через Expo Go и разрешил переход к Module 4.8B.
 
-- [x] A · Ausgaben & Einnahmen (#3 FAB, #19–24, части #36/42).
-- [x] B · Home / Dashboard 2.0 (#6–14).
-- [x] C · Historie & Sparziele (#25–27).
-- [x] D · Settings & Profile (#29–32, #41).
-- [x] Общие unit 16/16, Expo export iOS/Android, git diff --check.
-- [ ] Проверка Expo Go на физическом iPhone и решение владельца по PR.
+Ветка: `feat/module-4-8b-premium-product-experience`. Дизайн-система: **Alpine Glass 3.0** ([docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md)). Без изменений PWA, `js/core/`, схемы SQLite и финансовых правил.
 
-Точные критерии в [ROADMAP.md](ROADMAP.md#48a4--functional-parity) и [матрице](docs/NATIVE-PWA-PARITY.md). После каждой подзадачи обновить HANDOFF.md и сделать commit. Проверка iPhone и приёмка 4.8A.4 ожидаются. Merge и 4.8B вне задачи.
-
-## Чеклист физического iPhone в Expo Go
-
-1. Ausgaben. Изменить период и диапазон, создать доход и расход всех типов, редактировать и удалить. Подтвердить и отменить регулярные расходы и доходы. Проверить фильтры, клавиатуру и архив категорий.
-2. Home. Сверить три режима и прогноз на одних данных с PWA, включая прошлый месяц. Проверить переходы в Budget и журнал, порядок, скрытие и сброс блоков.
-3. Historie и Sparziele. Сохранить и удалить накопления, изменить прошлый снимок, сверить оплату и факт в Budget. Пополнить цель и проверить ETA.
-4. Settings. На DE и RU проверить тариф, регион, конвертацию, темы, справку и ссылки. На тестовом профиле проверить удержание для полного сброса и возврат к onboarding.
+- [x] Checkpoint 1 · Зависимости (`react-native-svg@15.16.0`, `expo-linear-gradient@~58.0.4`), дизайн-система, SVG-иконки (`Icons.js`), централизованная хаптика (`haptics.js`), базовые примитивы (`DesignSystem.js`, `DatePickerSheet.js`, `GlassCard.js`, `NativeForm.js`, `HoldConfirmationModal.js`, `FeedbackOverlay.js`, `CantonPicker.js`, `ProfileSwitcherModal.js`) и 5 новых unit-тестов.
+- [x] Checkpoint 2 · Нативные SVG-графики (`Charts.js`), свайп-навигация и скользящая капсула дока (`App.js`), редизайн `HomeScreen`, `BudgetScreen`, `ExpensesScreen`.
+- [x] Checkpoint 3 · Редизайн `MoreScreen`, `PlanningScreens` (`Historie`, `Sparziele`), `SettingsScreen`, `PayrollEditor`, `CategorySettings`, `SettingsInfo`, `OnboardingFlow`.
+- [x] Checkpoint 4 · Интегрированный UX-аудит (исправлены `CantonPicker` под массив `CANTONS`, ветка `warning` в `runMutation`, двойная `checkbox` роль в `BudgetScreen`), документация, финальные проверки и публикация PR.
+- [ ] Ручная проверка на физическом iPhone (Expo Go) и Android, решение владельца по PR.

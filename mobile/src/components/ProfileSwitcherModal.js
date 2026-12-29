@@ -1,14 +1,10 @@
 import React from 'react';
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { haptics } from '../haptics';
 import { tr } from '../i18n';
-import { RADIUS } from '../theme';
+import { RADIUS, TOUCH_MIN } from '../theme';
+import { BottomSheet, PillButton } from './DesignSystem';
+import { AppIcon } from './Icons';
 
 export function ProfileSwitcherModal({
   visible,
@@ -22,139 +18,109 @@ export function ProfileSwitcherModal({
   onClose,
 }) {
   const w = tr(lang);
+  const pf = w.profile;
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
+      theme={theme}
+      title={w.profiles}
+      onClose={onClose}
+      closeLabel={w.close}
+      footer={
+        <PillButton
+          theme={theme}
+          variant="primary"
+          icon="plus"
+          label={w.newProfile.replace(/^\+\s*/, '')}
+          disabled={busy}
+          onPress={() => {
+            onClose();
+            onCreateNew();
+          }}
+          style={{ flex: 1 }}
+        />
+      }
     >
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable
-          style={[
-            styles.sheet,
-            { backgroundColor: theme.panel, borderColor: theme.line },
-          ]}
-          onPress={() => {}}
-        >
-          <View style={styles.header}>
-            <Text style={[styles.title, { color: theme.ink }]}>
-              {w.profiles}
-            </Text>
-            <Pressable onPress={onClose} hitSlop={8}>
-              <Text style={[styles.closeText, { color: theme.accent }]}>
-                {w.close}
-              </Text>
+      <View style={styles.list}>
+        {profiles.map((profile) => {
+          const active = profile.id === activeProfileId;
+          const initial = (profile.name || 'S').trim().slice(0, 1).toUpperCase();
+          const modelLabel = pf[profile.model] ?? profile.model;
+          return (
+            <Pressable
+              key={profile.id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active, disabled: Boolean(busy) }}
+              disabled={busy}
+              onPress={() => {
+                haptics.selection();
+                onClose();
+                if (!active) onSelect(profile.id);
+              }}
+              style={[
+                styles.row,
+                {
+                  backgroundColor: active ? theme.accentSoft : theme.soft,
+                  borderColor: active ? theme.accent : 'transparent',
+                  opacity: busy ? 0.6 : 1,
+                },
+              ]}
+            >
+              <View style={[styles.avatar, { backgroundColor: active ? theme.accent : theme.panel }]}>
+                <Text style={[styles.avatarText, { color: active ? theme.onAccent : theme.accent }]}>
+                  {initial}
+                </Text>
+              </View>
+              <View style={styles.info}>
+                <Text style={[styles.rowText, { color: theme.ink }]} numberOfLines={1}>
+                  {profile.name}
+                </Text>
+                <Text style={[styles.subText, { color: theme.muted }]} numberOfLines={1}>
+                  {profile.canton} · {modelLabel}{profile.payroll?.enabled ? ' · Payroll' : ''}
+                </Text>
+              </View>
+              {active ? (
+                <View style={[styles.checkPill, { backgroundColor: theme.accent }]}>
+                  <AppIcon name="check" size={14} color={theme.onAccent} strokeWidth={2.6} />
+                </View>
+              ) : null}
             </Pressable>
-          </View>
-
-          <ScrollView contentContainerStyle={styles.list}>
-            {profiles.map((profile) => {
-              const active = profile.id === activeProfileId;
-              return (
-                <Pressable
-                  key={profile.id}
-                  disabled={busy}
-                  onPress={() => {
-                    onClose();
-                    if (!active) onSelect(profile.id);
-                  }}
-                  style={[
-                    styles.row,
-                    {
-                      backgroundColor: active ? theme.accent : theme.soft,
-                      opacity: busy ? 0.6 : 1,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.rowText,
-                      { color: active ? theme.onAccent : theme.ink },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {profile.name}
-                  </Text>
-                  {active ? (
-                    <Text
-                      style={[styles.activeTag, { color: theme.onAccent }]}
-                    >
-                      {w.active}
-                    </Text>
-                  ) : null}
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-
-          <Pressable
-            disabled={busy}
-            onPress={() => {
-              onClose();
-              onCreateNew();
-            }}
-            style={[
-              styles.newBtn,
-              {
-                backgroundColor: theme.soft,
-                borderColor: theme.line,
-                opacity: busy ? 0.6 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.newBtnText, { color: theme.accent }]}>
-              {w.newProfile}
-            </Text>
-          </Pressable>
-        </Pressable>
-      </Pressable>
-    </Modal>
+          );
+        })}
+      </View>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(16, 26, 41, 0.52)',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  sheet: {
-    borderRadius: RADIUS.card,
-    borderWidth: 1,
-    padding: 16,
-    maxHeight: '70%',
-    gap: 12,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  title: { fontSize: 16, fontWeight: '700' },
-  closeText: { fontSize: 14, fontWeight: '700' },
   list: { gap: 8 },
   row: {
-    minHeight: 44,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    minHeight: Math.max(TOUCH_MIN, 58),
     borderRadius: RADIUS.md,
+    borderWidth: 1.5,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
+    gap: 12,
   },
-  rowText: { flex: 1, fontSize: 14, fontWeight: '600' },
-  activeTag: { fontSize: 12, fontWeight: '700' },
-  newBtn: {
-    minHeight: 44,
-    borderRadius: RADIUS.pill,
-    borderWidth: 1,
+  avatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 14,
   },
-  newBtnText: { fontSize: 13, fontWeight: '700' },
+  avatarText: { fontSize: 16, fontWeight: '800' },
+  info: { flex: 1 },
+  rowText: { fontSize: 15, fontWeight: '700' },
+  subText: { fontSize: 12, marginTop: 1 },
+  checkPill: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
 });

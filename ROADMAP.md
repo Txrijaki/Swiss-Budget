@@ -43,8 +43,8 @@
 | 4.8A.1 | Native: Payroll и управление профилями | Принят владельцем 23.12.2026 ([PR #26](https://github.com/Txrijaki/Swiss-Budget/pull/26)); проверен на физическом iPhone (Expo Go) 25.12.2026; полный паритет с PWA не принят |
 | 4.8A.2 | Native: Оболочка, навигация (`Mehr`), `HoldConfirmation` и устойчивость состояния | Merged #29, приёмка не подтверждена |
 | 4.8A.3 | Native: Budget (план, редактирование строк, группировка и оплаты) | Merged [PR #30](https://github.com/Txrijaki/Swiss-Budget/pull/30); unit и export пройдены; успешная проверка на физическом iPhone подтверждена владельцем; отдельная приёмка не подтверждена |
-| 4.8A.4 | Functional Parity (прежние 4.8A.4–4.8A.7) | Реализовано в ветке. Unit 16/16. Проверка на устройстве и приёмка ожидаются |
-| 4.8B | UI/UX Parity (прежние 4.8B.1–4.8B.3) | Запланировано |
+| 4.8A.4 | Functional Parity (прежние 4.8A.4–4.8A.7) | Merged [PR #33](https://github.com/Txrijaki/Swiss-Budget/pull/33); владелец подтвердил все 11 проверок на физическом iPhone (Expo Go) |
+| 4.8B | Premium Product Experience (прежние 4.8B.1–4.8B.3) | Реализовано в ветке `feat/module-4-8b-premium-product-experience`; unit 21/21 и export iOS/Android пройдены; проверка на устройстве и приёмка ожидаются |
 | 4.8C | Data & Reliability (прежние 4.8C–4.8D) | Запланировано |
 | 4.8D | Localization & Beta (прежние 4.8E и 4.9) | Запланировано |
 | 5.1–5.7 | Financial Intelligence (вкл. режим для статуса S) | Запланировано |
@@ -113,7 +113,9 @@
 - **Зависимости:** 4.8A.2, 4.8A.5.
 - **Критерии приёмки:** пункты `#29–#32, #41` из [docs/NATIVE-PWA-PARITY.md](docs/NATIVE-PWA-PARITY.md); полный сброс очищает все таблицы SQLite и возвращает к onboarding; внешние ссылки открываются системно.
 
-### 4.8B · UI/UX Parity
+### 4.8B · Premium Product Experience
+
+Единая дизайн-система **Alpine Glass 3.0** (архитектура информации Revolut × плавность и хаптика Apple Wallet): [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md). Все прежние требования 4.8B.1–4.8B.3 сохранены.
 
 #### Прежний 4.8B.1 · Native: Визуальный паритет Arctic Glass 3.0, иконки и типографика
 - **Цель:** довести визуальное соответствие Native к эталонной PWA Arctic Glass 3.0: перенести все 26 контурных SVG-иконок (`icons.mjs`) в нативный векторный компонент (без WebView), добавить градиентный фон, многослойные стеклянные поверхности и режимы `Auto`/`Full`/`Lite` (с учётом Reduce Transparency), оформить фирменную градиентную Hero Balance Card, бейдж `SB`, единую типографику (`kicker`/`h1`/`lead`/`tabular-nums`), pill-кнопки, отступы, светлую/тёмную темы и минимальные зоны нажатия ≥ 44×44 pt.

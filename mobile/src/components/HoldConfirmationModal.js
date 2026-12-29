@@ -12,14 +12,13 @@ import {
   View,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
-import * as Haptics from 'expo-haptics';
+import { haptics } from '../haptics';
 import { tr } from '../i18n';
-import { RADIUS } from '../theme';
+import { RADIUS, SPRING, TOUCH_MIN } from '../theme';
+import { AppIcon } from './Icons';
 
 const HOLD_DURATION_MS = 1000;
 
-// Mirrors PWA js/modules/arctic-view.mjs holdConfirmation():
-// 1000ms press-and-hold with animated progress + explicit checkbox fallback for accessibility.
 export function HoldConfirmationModal({
   visible,
   message,
@@ -33,9 +32,11 @@ export function HoldConfirmationModal({
   const [explicitChecked, setExplicitChecked] = useState(false);
   const [holding, setHolding] = useState(false);
   const progress = useRef(new Animated.Value(0)).current;
+  const btnScale = useRef(new Animated.Value(1)).current;
   const timerRef = useRef(null);
   const animRef = useRef(null);
   const completedRef = useRef(false);
+  const reduceMotion = Boolean(theme?.reduceMotion);
 
   const stopHold = useCallback(() => {
     if (timerRef.current) {
@@ -48,15 +49,14 @@ export function HoldConfirmationModal({
     }
     setHolding(false);
     progress.setValue(0);
-  }, [progress]);
+    btnScale.setValue(1);
+  }, [progress, btnScale]);
 
   const finishConfirm = useCallback(() => {
     if (completedRef.current) return;
     completedRef.current = true;
     stopHold();
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(
-      () => {},
-    );
+    haptics.holdComplete();
     onConfirm();
   }, [onConfirm, stopHold]);
 
@@ -70,7 +70,6 @@ export function HoldConfirmationModal({
     }
   }, [visible, stopHold]);
 
-  // Cancel active hold if the app leaves foreground (mirrors PWA window.blur / visibilitychange).
   useEffect(() => {
     if (!visible) return;
     const sub = AppState.addEventListener('change', (nextState) => {
@@ -86,11 +85,14 @@ export function HoldConfirmationModal({
     if (completedRef.current) return;
     stopHold();
     setHolding(true);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    haptics.impactLight();
+    if (!reduceMotion) {
+      Animated.spring(btnScale, { toValue: 0.975, ...SPRING.snappy }).start();
+    }
     animRef.current = Animated.timing(progress, {
       toValue: 1,
       duration: HOLD_DURATION_MS,
-      easing: Easing.linear,
+      easing: Easing.out(Easing.quad),
       useNativeDriver: false,
     });
     animRef.current.start();
@@ -108,112 +110,124 @@ export function HoldConfirmationModal({
     outputRange: ['0%', '100%'],
   });
 
+  const useBlur = Boolean(theme?.glassQuality?.useBlur && !theme?.liteGlass);
+
   return (
     <Modal
       visible={visible}
       transparent
-      animationType="fade"
+      animationType={reduceMotion ? 'none' : 'fade'}
+      statusBarTranslucent
       onRequestClose={() => {
         stopHold();
         onCancel();
       }}
     >
       <Pressable
-        style={styles.backdrop}
+        style={[styles.backdrop, { backgroundColor: theme.backdropOverlay }]}
         onPress={() => {
           stopHold();
           onCancel();
         }}
       >
         <Pressable
+          accessibilityViewIsModal
           style={[
             styles.dialog,
             {
-              backgroundColor: theme.glass,
+              backgroundColor: theme.liteGlass ? theme.panel : theme.glass,
               borderColor: theme.glassBorder,
               shadowColor: theme.shadowColor,
             },
           ]}
           onPress={() => {}}
         >
-          {!theme.liteGlass && <BlurView
-            intensity={Platform.OS === 'ios' ? 40 : 20}
-            tint={theme.blurTint}
-            style={StyleSheet.absoluteFill}
-          />}
+          {useBlur ? (
+            <BlurView
+              intensity={Platform.OS === 'ios' ? 44 : 22}
+              tint={theme.blurTint}
+              style={StyleSheet.absoluteFill}
+            />
+          ) : null}
           <View style={styles.content}>
-            <Text style={[styles.message, { color: theme.ink }]}>
-              {message}
-            </Text>
+            <View style={styles.iconRow}>
+              <View style={[styles.warnBadge, { backgroundColor: theme.dangerSoft }]}>
+                <AppIcon name="alert" size={22} color={theme.danger} />
+              </View>
+              <Text style={[styles.message, { color: theme.ink }]}>{message}</Text>
+            </View>
 
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={actionLabel || h.actionLabel}
-              onPressIn={handlePressIn}
-              onPressOut={handlePressOut}
-              style={[
-                styles.holdBtn,
-                {
-                  backgroundColor: theme.panel,
-                  borderColor: holding ? theme.accentBright : theme.danger,
-                },
-              ]}
-            >
-              <Animated.View
-                pointerEvents="none"
+            <Animated.View style={{ transform: [{ scale: btnScale }] }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={actionLabel || h.actionLabel}
+                onPressIn={handlePressIn}
+                onPressOut={handlePressOut}
                 style={[
-                  styles.holdFill,
+                  styles.holdBtn,
                   {
-                    width: fillWidth,
-                    backgroundColor: theme.accentBright,
+                    backgroundColor: theme.panel,
+                    borderColor: holding ? theme.danger : theme.danger + '88',
                   },
                 ]}
-              />
-              <Text style={[styles.holdBtnText, { color: theme.danger }]}>
-                {actionLabel || h.actionLabel}
-              </Text>
-            </Pressable>
+              >
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    styles.holdFill,
+                    {
+                      width: fillWidth,
+                      backgroundColor: theme.danger,
+                    },
+                  ]}
+                />
+                <View style={styles.holdLabelRow}>
+                  <AppIcon name="lock" size={16} color={theme.danger} />
+                  <Text style={[styles.holdBtnText, { color: theme.danger }]}>
+                    {actionLabel || h.actionLabel}
+                  </Text>
+                </View>
+              </Pressable>
+            </Animated.View>
+            <Text style={[styles.holdHint, { color: theme.muted }]}>{h.actionLabel}</Text>
 
-            <View
-              style={[
-                styles.fallbackBox,
-                { borderTopColor: theme.line },
-              ]}
-            >
+            <View style={[styles.fallbackBox, { borderTopColor: theme.line }]}>
               <View style={styles.switchRow}>
-                <Text style={[styles.switchLabel, { color: theme.muted }]}>
-                  {h.understand}
-                </Text>
+                <Text style={[styles.switchLabel, { color: theme.muted }]}>{h.understand}</Text>
                 <Switch
                   value={explicitChecked}
-                  onValueChange={setExplicitChecked}
-                  trackColor={{ false: theme.line, true: theme.accentBright }}
-                  thumbColor={theme.panel}
+                  onValueChange={(v) => {
+                    haptics.selection();
+                    setExplicitChecked(v);
+                  }}
+                  trackColor={{ false: theme.line, true: theme.danger }}
+                  thumbColor={theme.surfaceElevated ?? theme.panel}
                 />
               </View>
 
               <Pressable
                 disabled={!explicitChecked}
+                accessibilityRole="button"
                 onPress={finishConfirm}
                 style={[
                   styles.altConfirmBtn,
                   {
-                    backgroundColor: theme.soft,
-                    borderColor: theme.line,
+                    backgroundColor: explicitChecked ? theme.dangerSoft : theme.soft,
+                    borderColor: explicitChecked ? theme.danger + '55' : theme.line,
                     opacity: explicitChecked ? 1 : 0.45,
                   },
                 ]}
               >
-                <Text
-                  style={[styles.altConfirmText, { color: theme.danger }]}
-                >
+                <Text style={[styles.altConfirmText, { color: theme.danger }]}>
                   {h.keyboardConfirm}
                 </Text>
               </Pressable>
             </View>
 
             <Pressable
+              accessibilityRole="button"
               onPress={() => {
+                haptics.selection();
                 stopHold();
                 onCancel();
               }}
@@ -222,9 +236,7 @@ export function HoldConfirmationModal({
                 { backgroundColor: theme.soft, borderColor: theme.line },
               ]}
             >
-              <Text style={[styles.cancelText, { color: theme.ink }]}>
-                {h.cancel}
-              </Text>
+              <Text style={[styles.cancelText, { color: theme.ink }]}>{h.cancel}</Text>
             </Pressable>
           </View>
         </Pressable>
@@ -236,30 +248,42 @@ export function HoldConfirmationModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(16, 26, 41, 0.52)',
     justifyContent: 'center',
     padding: 20,
   },
   dialog: {
-    borderRadius: 24,
+    borderRadius: 26,
     borderWidth: 1,
     overflow: 'hidden',
-    shadowOpacity: 0.2,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 8,
+    shadowOpacity: 0.24,
+    shadowRadius: 26,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 10,
   },
   content: {
     padding: 20,
     gap: 12,
   },
+  iconRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  warnBadge: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   message: {
+    flex: 1,
     fontSize: 15,
     fontWeight: '600',
     lineHeight: 22,
   },
   holdBtn: {
-    minHeight: 48,
+    minHeight: 52,
     borderRadius: RADIUS.pill,
     borderWidth: 1.5,
     overflow: 'hidden',
@@ -271,12 +295,22 @@ const styles = StyleSheet.create({
     left: 0,
     top: 0,
     bottom: 0,
-    opacity: 0.35,
+    opacity: 0.22,
+  },
+  holdLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
   },
   holdBtnText: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
-    paddingHorizontal: 16,
+  },
+  holdHint: {
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: -6,
   },
   fallbackBox: {
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -288,13 +322,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
+    minHeight: TOUCH_MIN,
   },
   switchLabel: {
     flex: 1,
     fontSize: 13,
   },
   altConfirmBtn: {
-    minHeight: 44,
+    minHeight: TOUCH_MIN,
     borderRadius: RADIUS.pill,
     borderWidth: 1,
     justifyContent: 'center',
@@ -306,7 +341,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   cancelBtn: {
-    minHeight: 44,
+    minHeight: TOUCH_MIN,
     borderRadius: RADIUS.pill,
     borderWidth: 1,
     justifyContent: 'center',
@@ -314,6 +349,6 @@ const styles = StyleSheet.create({
   },
   cancelText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
   },
 });

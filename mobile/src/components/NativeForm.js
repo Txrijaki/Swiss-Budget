@@ -1,22 +1,47 @@
-import React from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useState } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { RADIUS, TABULAR, TOUCH_MIN } from '../theme';
+import { BottomSheet, PillButton } from './DesignSystem';
 
-export function Action({ theme, label, onPress, disabled, selected, danger, style }) {
+export function Action({ theme, label, onPress, disabled, selected, danger, icon, compact, style }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled, selected }}
-      onPress={onPress} disabled={disabled}
-      style={[styles.action, { backgroundColor: selected ? theme.accent : theme.soft, opacity: disabled ? 0.55 : 1 }, style]}>
-      <Text style={{ color: selected ? theme.onAccent : danger ? theme.danger : theme.ink, fontWeight: '600' }}>{label}</Text>
-    </Pressable>
+    <PillButton
+      theme={theme}
+      label={label}
+      icon={icon}
+      compact={compact}
+      onPress={onPress}
+      disabled={disabled}
+      selected={selected}
+      variant={danger ? 'danger' : selected ? 'primary' : 'secondary'}
+      style={style}
+    />
   );
 }
 
-export function Field({ theme, label, ...input }) {
+export function Field({ theme, label, numeric = false, error, style, ...input }) {
+  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
-      <Text style={{ color: theme.muted }}>{label}</Text>
-      <TextInput {...input} accessibilityLabel={label} placeholderTextColor={theme.muted}
-        style={[styles.input, { color: theme.ink, borderColor: theme.line }]} />
+      {label ? <Text style={[styles.label, { color: theme.muted }]}>{label}</Text> : null}
+      <TextInput
+        {...input}
+        accessibilityLabel={label}
+        placeholderTextColor={theme.muted}
+        onFocus={(e) => { setFocused(true); input.onFocus?.(e); }}
+        onBlur={(e) => { setFocused(false); input.onBlur?.(e); }}
+        style={[
+          styles.input,
+          numeric || input.keyboardType === 'decimal-pad' || input.keyboardType === 'number-pad' ? TABULAR : null,
+          {
+            color: theme.ink,
+            backgroundColor: theme.panel,
+            borderColor: error ? theme.danger : focused ? theme.accent : theme.line,
+          },
+          style,
+        ]}
+      />
+      {error ? <Text accessibilityRole="alert" style={[styles.error, { color: theme.danger }]}>{error}</Text> : null}
     </View>
   );
 }
@@ -24,36 +49,50 @@ export function Field({ theme, label, ...input }) {
 export function Choices({ theme, label, options, value, onChange, disabled }) {
   return (
     <View style={styles.field}>
-      <Text style={{ color: theme.muted }}>{label}</Text>
+      {label ? <Text style={[styles.label, { color: theme.muted }]}>{label}</Text> : null}
       <View style={styles.choices}>
         {[...options].map(([key, title]) => (
-          <Action key={key} {...{theme, disabled}} label={title} selected={key === value} onPress={() => onChange(key)} />
+          <PillButton
+            key={String(key)}
+            theme={theme}
+            compact
+            disabled={disabled}
+            label={title}
+            selected={key === value}
+            onPress={() => onChange(key)}
+          />
         ))}
       </View>
     </View>
   );
 }
 
-export function FormModal({ theme, title, onClose, footer, children }) {
+export function FormModal({ theme, title, subtitle, onClose, footer, children }) {
   return (
-    <Modal visible transparent onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.overlay}>
-        <View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: theme.panel }]}>
-          <Text accessibilityRole="header" style={{ color: theme.ink, fontSize: 19, fontWeight: '700' }}>{title}</Text>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.fields}>{children}</ScrollView>
-          <View style={styles.choices}>{footer}</View>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    <BottomSheet
+      visible
+      theme={theme}
+      title={title}
+      subtitle={subtitle}
+      onClose={onClose}
+      footer={footer}
+    >
+      {children}
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  action: { minHeight: 44, borderRadius: 12, padding: 10, justifyContent: 'center', alignItems: 'center' },
-  field: { gap: 5 },
+  field: { gap: 6 },
+  label: { fontSize: 12, fontWeight: '600' },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  input: { minHeight: 44, borderWidth: 1, borderRadius: 10, padding: 10, fontSize: 16 },
-  overlay: { flex: 1, paddingHorizontal: 18, paddingVertical: 30, justifyContent: 'center', backgroundColor: '#0006' },
-  sheet: { borderRadius: 18, padding: 16, maxHeight: '96%', gap: 10 },
-  fields: { gap: 12, paddingBottom: 8 },
+  input: {
+    minHeight: TOUCH_MIN,
+    borderWidth: 1.5,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 16,
+  },
+  error: { fontSize: 12, fontWeight: '600' },
 });
