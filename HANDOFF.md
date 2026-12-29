@@ -1,14 +1,22 @@
-# 4.8A.4 Functional Parity
+# 4.8B Premium Product Experience
 
-База main `ef2c2d7`, ветка `feat/module-4-8a4-functional-parity`. PR #30–32 merged. Владелец подтвердил полный чеклист 4.8A.3 на физическом iPhone и разрешил 4.8A.4. Объём 4.8A.4 и чеклист в TASK.md.
+База `main`: `8d33377` (PR #33 merged; владелец подтвердил все 11 проверок 4.8A.4 на физическом iPhone в Expo Go).
+Ветка: `feat/module-4-8b-premium-product-experience`.
 
-- A · `d2cf394`. ExpensesScreen читает диапазон через readPeriod и использует filterJournal. CategorySettings сохраняет категорию и её расходную бюджетную строку через saveCategory.
-- B · `631b0ff`. HomeScreen и home.mjs используют dashboard/comparison, readMonth и фильтры переходов. Настройки порядка и видимости хранятся в profile.dashboard.
-- C · `67ff9f3`. PlanningScreens и history.mjs сохраняют историю, цели и исторические снимки. Снимок сохраняет доходные планы и фактические оплаты. ETA использует summarizeMonth.
-- D · последний commit с сообщением `feat(mobile): complete native profile and settings parity`. SettingsScreen, SettingsInfo, PayrollEditor и OnboardingFlow покрывают параметры, конвертацию, оформление, источники и помощь. App использует HoldConfirmationModal и SQLite replace для полного сброса. nativeUi хранит параметры оформления, режим стекла и предпочтение свайпов.
+## Checkpoint-ы
 
-Все четыре целевых теста прошли. Общий npm run test:unit — 16/16. Expo export с EXPO_OFFLINE=1 создал Hermes-бандлы iOS и Android. git diff --check прошёл. Полная браузерная матрица не запускалась. Изменения PWA и платные EAS-сервисы не потребовались.
+- `ed1122e` — Checkpoint 1: `react-native-svg@15.16.0`, `expo-linear-gradient@~58.0.4`, `theme.js` (Alpine Glass 3.0), чистые модули `haptics-logic.mjs`, `date-picker-logic.mjs`, `charts-logic.mjs`, `gesture-logic.mjs`, `settings.mjs`, `haptics.js`, `Icons.js` (26+ SVG-иконок), `GlassCard.js`, `DesignSystem.js`, `DatePickerSheet.js`, `NativeForm.js`, `HoldConfirmationModal.js`, `FeedbackOverlay.js`, `CantonPicker.js`, `ProfileSwitcherModal.js`, `tests/unit/mobile-ui-48b.test.mjs`.
+- `1fcafdd` — Checkpoint 2: `Charts.js` (Donut, Savings Line/Area, Cashflow Bar, History Bar), `App.js` (AlpineBackdrop, Reduce Motion/Transparency, Keyboard hide dock/FAB, 4-tab swipe pager with per-profile scroll preservation, animated sliding dock capsule), `HomeScreen.js`, `BudgetScreen.js`, `ExpensesScreen.js`.
+- `a5f7ed9` — Checkpoint 3: `MoreScreen.js`, `PlanningScreens.js` (`Historie`, `Sparziele` с быстрыми `+50/+100/+250/+500` и `goalComplete` хаптикой), `SettingsScreen.js`, `PayrollEditor.js`, `CategorySettings.js`, `SettingsInfo.js` (переключатель `nativeUi.haptics`), `OnboardingFlow.js`.
+- Финальный commit (Checkpoint 4): UX-аудит (`CantonPicker` фикс для массива `CANTONS` + DE/RU имена 26 кантонов, ветка `warning` в `runMutation`, устранена двойная роль `checkbox` в `BudgetScreen`, `PressableScale` flex-хоистинг, `BottomSheet` `onCloseRef` + `onStartShouldSetPanResponder: () => false`, `Icons.js` `fill={color}` вместо `currentColor`, убраны неиспользуемые переменные), `docs/DESIGN-SYSTEM.md`, обновления `ROADMAP.md`, `ARCHITECTURE.md`, `docs/NATIVE-PWA-PARITY.md`, `docs/history/PROJECT-log.md`, `TASK.md`, `HANDOFF.md`.
 
-Ограничения 4.8B · SVG-графики, финальное оформление, жесты свайпа и анимации. Сейчас данные графиков доступны в числовом виде. Ввод дат в формах журнала, Home и Historie текстовый с проверкой. Физическая проверка 4.8A.4, приёмка и merge ожидаются.
+## Проверки и ограничения
 
-Следующее действие · открыть ветку PR на физическом iPhone в Expo Go через `cd mobile && npm start` и пройти TASK.md. Зафиксировать результаты и решение владельца в PR. Остановиться до решения владельца.
+- Автотесты и сборка: см. финальный прогон Checkpoint 4 (`npm run test:unit` — 21/21, `EXPO_OFFLINE=1 npm run export` iOS + Android Hermes, `git diff --check` — чисто).
+- PWA (`index.html`, `sw.js`, `*.css`, `js/*`), `js/core/` и схема SQLite не затрагивались.
+- Ограничение среды: в headless Linux отсутствуют физические iOS/Android устройства и симуляторы, поэтому визуальная контрастность, работа `BlurView`, плавность свайпов/анимаций, клавиатуры iOS/Android и тактильная отдача `expo-haptics` требуют проверки владельцем на физическом устройстве.
+- Резервные копии в Settings пока используют вставку JSON (файловый экспорт/импорт запланирован в Module 4.8C).
+
+## Следующее действие
+
+Открыть ветку PR на физическом iPhone (и по возможности Android) в Expo Go командой `cd mobile && npm start` и пройти единый чеклист приёмки из описания PR. Зафиксировать замечания в PR. Не мержить и не начинать Module 4.8C до решения владельца.

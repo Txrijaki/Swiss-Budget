@@ -239,8 +239,8 @@ export function BudgetScreen({
         ]}
       >
         <Pressable
-          accessibilityRole={plan ? 'button' : 'checkbox'}
-          accessibilityState={plan ? {} : { checked: !!paid }}
+          accessibilityRole="button"
+          accessibilityLabel={title}
           disabled={busy || locked || (!plan && !paid && !allowed(date))}
           onPress={() => (plan
             ? setDraft({ id: row.id, original: title, amount: String(row.amount / 100), paid })

@@ -84,8 +84,24 @@ export function PressableScale({
     onPress?.();
   }
 
+  const flat = StyleSheet.flatten(style) || {};
+  const outerKeys = new Set([
+    'flex', 'flexGrow', 'flexShrink', 'flexBasis', 'alignSelf',
+    'width', 'minWidth', 'maxWidth',
+    'margin', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'marginHorizontal', 'marginVertical',
+  ]);
+  const outerStyle = {};
+  const innerStyle = {};
+  for (const [k, v] of Object.entries(flat)) {
+    if (outerKeys.has(k)) outerStyle[k] = v;
+    else innerStyle[k] = v;
+  }
+  if (outerStyle.flex !== undefined || outerStyle.flexGrow !== undefined || outerStyle.width !== undefined) {
+    innerStyle.width = '100%';
+  }
+
   return (
-    <Animated.View style={{ transform: [{ scale }] }}>
+    <Animated.View style={[outerStyle, { transform: [{ scale }] }]}>
       <Pressable
         accessibilityRole={accessibilityRole}
         accessibilityLabel={accessibilityLabel}
@@ -96,7 +112,7 @@ export function PressableScale({
         onPressOut={() => animateTo(1)}
         onPress={handlePress}
         onLongPress={onLongPress}
-        style={style}
+        style={innerStyle}
       >
         {children}
       </Pressable>
@@ -382,9 +398,12 @@ export function BottomSheet({
     ]).start();
   }, [visible, reduceMotion, backdropOpacity, sheetY, translateY]);
 
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   const panResponder = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponder: () => false,
       onMoveShouldSetPanResponder: (_, gs) => gs.dy > 6 && Math.abs(gs.dy) > Math.abs(gs.dx),
       onPanResponderMove: (_, gs) => {
         if (gs.dy > 0) translateY.setValue(gs.dy);
@@ -392,7 +411,7 @@ export function BottomSheet({
       onPanResponderRelease: (_, gs) => {
         if (gs.dy > 95 || gs.vy > 0.65) {
           haptics.impactLight();
-          onClose?.();
+          onCloseRef.current?.();
         } else {
           Animated.spring(translateY, { toValue: 0, ...SPRING.snappy }).start();
         }

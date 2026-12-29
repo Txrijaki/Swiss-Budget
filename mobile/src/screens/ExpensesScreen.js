@@ -551,11 +551,11 @@ export function ExpensesScreen({
         <>
           <View style={styles.statsGrid}>
             {[
-              [w.totalShort, formatChf(overview.actualExpenses, lang), theme.ink, theme.soft],
-              [t.received, formatChf(overview.receivedIncome, lang), theme.positive, theme.positiveSoft],
-              [w.additional, formatChf(overview.additionalExpenses, lang), theme.ink, theme.soft],
-              [w.count, String(overview.count ?? '—'), theme.accent, theme.accentSoft],
-            ].map(([label, val, color, bg]) => (
+              [w.totalShort, formatChf(overview.actualExpenses, lang), theme.ink],
+              [t.received, formatChf(overview.receivedIncome, lang), theme.positive],
+              [w.additional, formatChf(overview.additionalExpenses, lang), theme.ink],
+              [w.count, String(overview.count ?? '—'), theme.accent],
+            ].map(([label, val, color]) => (
               <GlassCard key={label} theme={theme} style={styles.statCard} contentStyle={{ padding: 12, gap: 3 }}>
                 <Text style={[styles.statLabel, { color: theme.muted }]} numberOfLines={1}>{label}</Text>
                 <Text style={[styles.statVal, TABULAR, { color }]} numberOfLines={1} adjustsFontSizeToFit>

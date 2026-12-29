@@ -40,7 +40,7 @@ export function categoryIconName(categoryId = '') {
   return CATEGORY_ICON_MAP[key] ?? 'other';
 }
 
-function renderPaths(name) {
+function renderPaths(name, color) {
   switch (name) {
     // 26 icons mirrored from js/modules/icons.mjs
     case 'income':
@@ -49,7 +49,7 @@ function renderPaths(name) {
       return (
         <>
           <Circle cx="12" cy="12" r="9" />
-          <Path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor" stroke="none" />
+          <Path d="M12 3v18a9 9 0 0 0 0-18z" fill={color} stroke="none" />
         </>
       );
     case 'plus':
@@ -84,7 +84,7 @@ function renderPaths(name) {
         <>
           <Circle cx="12" cy="12" r="9" />
           <Circle cx="12" cy="12" r="5" />
-          <Circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
+          <Circle cx="12" cy="12" r="1.2" fill={color} stroke="none" />
         </>
       );
     case 'settings':
@@ -98,9 +98,9 @@ function renderPaths(name) {
     case 'more':
       return (
         <>
-          <Circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none" />
-          <Circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
-          <Circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none" />
+          <Circle cx="5" cy="12" r="1.5" fill={color} stroke="none" />
+          <Circle cx="12" cy="12" r="1.5" fill={color} stroke="none" />
+          <Circle cx="19" cy="12" r="1.5" fill={color} stroke="none" />
         </>
       );
     case 'food':
@@ -280,7 +280,7 @@ export function AppIcon({ name = 'other', size = 20, color = '#13243b', strokeWi
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {renderPaths(name)}
+      {renderPaths(name, color)}
     </Svg>
   );
 }

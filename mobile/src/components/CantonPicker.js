@@ -7,6 +7,41 @@ import { RADIUS, TOUCH_MIN } from '../theme';
 import { BottomSheet } from './DesignSystem';
 import { AppIcon } from './Icons';
 
+const CANTON_NAMES = {
+  AG: ['Aargau', 'Ааргау'],
+  AI: ['Appenzell Innerrhoden', 'Аппенцелль-Иннерроден'],
+  AR: ['Appenzell Ausserrhoden', 'Аппенцелль-Ауссерроден'],
+  BE: ['Bern', 'Берн'],
+  BL: ['Basel-Landschaft', 'Базель-Ланд'],
+  BS: ['Basel-Stadt', 'Базель-Штадт'],
+  FR: ['Freiburg / Fribourg', 'Фрибур'],
+  GE: ['Genf / Genève', 'Женева'],
+  GL: ['Glarus', 'Гларус'],
+  GR: ['Graubünden', 'Граубюнден'],
+  JU: ['Jura', 'Юра'],
+  LU: ['Luzern', 'Люцерн'],
+  NE: ['Neuenburg / Neuchâtel', 'Невшатель'],
+  NW: ['Nidwalden', 'Нидвальден'],
+  OW: ['Obwalden', 'Обвальден'],
+  SG: ['St. Gallen', 'Санкт-Галлен'],
+  SH: ['Schaffhausen', 'Шаффхаузен'],
+  SO: ['Solothurn', 'Золотурн'],
+  SZ: ['Schwyz', 'Швиц'],
+  TG: ['Thurgau', 'Тургау'],
+  TI: ['Tessin / Ticino', 'Тичино'],
+  UR: ['Uri', 'Ури'],
+  VD: ['Waadt / Vaud', 'Во'],
+  VS: ['Wallis / Valais', 'Вале'],
+  ZG: ['Zug', 'Цуг'],
+  ZH: ['Zürich', 'Цюрих'],
+};
+
+function cantonDisplayName(code, lang) {
+  const entry = CANTON_NAMES[code];
+  if (!entry) return '';
+  return entry[lang === 'ru' ? 1 : 0];
+}
+
 export function CantonPicker({ theme, lang, value, onChange, label }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -14,21 +49,20 @@ export function CantonPicker({ theme, lang, value, onChange, label }) {
   const ru = lang === 'ru';
 
   const entries = useMemo(() => {
-    const raw = Object.entries(CANTONS ?? {});
+    const codes = Array.isArray(CANTONS) ? CANTONS : Object.keys(CANTONS ?? {});
     const q = query.trim().toLowerCase();
-    if (!q) return raw;
-    return raw.filter(([code, info]) => {
-      const name = typeof info === 'string' ? info : (info?.name ?? info?.de ?? '');
-      return code.toLowerCase().includes(q) || String(name).toLowerCase().includes(q);
-    });
-  }, [query]);
+    return codes
+      .map((code) => [code, cantonDisplayName(code, lang)])
+      .filter(([code, name]) => {
+        if (!q) return true;
+        const altName = (CANTON_NAMES[code] ?? []).join(' ').toLowerCase();
+        return code.toLowerCase().includes(q) || name.toLowerCase().includes(q) || altName.includes(q);
+      });
+  }, [query, lang]);
 
-  const currentLabel = useMemo(() => {
-    const info = CANTONS?.[value];
-    if (!info) return value || 'BE';
-    const name = typeof info === 'string' ? info : (info?.name ?? info?.de ?? '');
-    return name ? `${value} · ${name}` : value;
-  }, [value]);
+  const currentCode = value || 'BE';
+  const currentName = cantonDisplayName(currentCode, lang);
+  const currentLabel = currentName ? `${currentCode} · ${currentName}` : currentCode;
 
   return (
     <View>
@@ -77,9 +111,8 @@ export function CantonPicker({ theme, lang, value, onChange, label }) {
         </View>
 
         <View style={styles.list}>
-          {entries.map(([code, info]) => {
-            const active = code === value;
-            const name = typeof info === 'string' ? info : (info?.name ?? info?.de ?? '');
+          {entries.map(([code, name]) => {
+            const active = code === currentCode;
             return (
               <Pressable
                 key={code}

@@ -22,7 +22,6 @@ import { tr } from '../i18n';
 import { RADIUS, TABULAR, TOUCH_MIN, TYPOGRAPHY } from '../theme';
 
 const PERMITS = ['S', 'B', 'C', 'other'];
-const FAMILIES = ['single', 'married', 'children'];
 const MODELS = ['comfort', 'balanced', 'saver'];
 
 function OptionChips({ theme, options, value, onChange }) {

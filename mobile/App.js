@@ -403,6 +403,7 @@ function SwissBudgetShell() {
         const hapticMode = options.haptic ?? (toastMessage ? 'success' : 'none');
         if (hapticMode === 'success') haptics.success();
         else if (hapticMode === 'goal') haptics.goalComplete();
+        else if (hapticMode === 'warning') haptics.warning();
         else if (hapticMode === 'selection') haptics.selection();
         if (toastMessage) showToast(toastMessage);
         return true;
