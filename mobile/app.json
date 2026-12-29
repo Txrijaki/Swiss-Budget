@@ -13,10 +13,21 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "ch.swissbudget.app"
+      "bundleIdentifier": "ch.swissbudget.app",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyTrackingDomains": [],
+        "NSPrivacyCollectedDataTypes": [],
+        "NSPrivacyAccessedAPITypes": []
+      }
     },
     "android": {
       "package": "ch.swissbudget.app",
+      "versionCode": 1,
       "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "foregroundImage": "../icon-maskable-512.png",
