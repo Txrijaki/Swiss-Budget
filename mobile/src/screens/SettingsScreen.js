@@ -4,11 +4,11 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { profileNumber } from '../core';
 import { haptics } from '../haptics';
+import { BackupExportSheet, BackupImportSheet } from '../components/BackupSheet';
 import { CantonPicker } from '../components/CantonPicker';
 import { SettingsInfo } from '../components/SettingsInfo';
 import {
@@ -335,6 +335,7 @@ export function SettingsScreen({
   profiles,
   activeProfile,
   busy,
+  recoveryInfo,
   onOpenProfileSwitcher,
   onOpenPayroll,
   onUpdateProfile,
@@ -342,12 +343,19 @@ export function SettingsScreen({
   onToggleLang,
   onSaveAppearance,
   onReset,
-  onImportBackup,
+  onExportProfile,
+  onExportFull,
+  onInspectBackup,
+  onImportFull,
+  onImportProfile,
+  onRestoreRecovery,
+  onRequestHoldConfirm,
   homeLayoutContent,
   categoryContent,
 }) {
   const w = tr(lang);
   const pf = w.profile;
+  const b = w.backup;
   const i = I18N[lang];
   const ru = lang === 'ru';
 
@@ -355,9 +363,8 @@ export function SettingsScreen({
   const [homeSheetOpen, setHomeSheetOpen] = useState(false);
   const [catSheetOpen, setCatSheetOpen] = useState(false);
   const [infoSheetOpen, setInfoSheetOpen] = useState(false);
-  const [backupSheetOpen, setBackupSheetOpen] = useState(false);
-  const [backupJson, setBackupJson] = useState('');
-  const [backupStatus, setBackupStatus] = useState({ ok: false, text: '' });
+  const [exportSheetOpen, setExportSheetOpen] = useState(false);
+  const [importSheetOpen, setImportSheetOpen] = useState(false);
 
   const payrollActive = Boolean(activeProfile.payroll?.enabled);
   const payrollYears = Object.keys(activeProfile.payroll?.years ?? {});
@@ -373,21 +380,9 @@ export function SettingsScreen({
     onDeleteProfile(activeProfile.id);
   }
 
-  async function handleImport() {
-    try {
-      const parsed = JSON.parse(backupJson);
-      const ok = await onImportBackup(parsed);
-      if (ok) {
-        setBackupJson('');
-        setBackupStatus({ ok: true, text: w.importOk });
-      } else {
-        setBackupStatus({ ok: false, text: w.importErr });
-      }
-    } catch {
-      haptics.error();
-      setBackupStatus({ ok: false, text: w.importErr });
-    }
-  }
+  const recoverySubtitle = recoveryInfo?.savedAt
+    ? `${new Intl.DateTimeFormat(ru ? 'ru-CH' : 'de-CH', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(recoveryInfo.savedAt))} · ${b.countsProfiles}: ${recoveryInfo.profileCount}`
+    : '';
 
   return (
     <View style={styles.stack}>
@@ -497,13 +492,36 @@ export function SettingsScreen({
           <ListRow
             theme={theme}
             hasIcon
-            left={<CategoryBadge iconName="income" color="#126b50" theme={theme} size={34} />}
-            title={ru ? 'Импорт копии (JSON)' : 'Backup importieren (JSON)'}
-            onPress={() => {
-              setBackupStatus({ ok: false, text: '' });
-              setBackupSheetOpen(true);
-            }}
+            left={<CategoryBadge iconName="share" color="#2d68b8" theme={theme} size={34} />}
+            title={b.exportTitle}
+            subtitle={b.exportSubtitle}
+            onPress={() => setExportSheetOpen(true)}
           />
+          <ListRow
+            theme={theme}
+            hasIcon
+            left={<CategoryBadge iconName="upload" color="#126b50" theme={theme} size={34} />}
+            title={b.importTitle}
+            subtitle={b.importSubtitle}
+            onPress={() => setImportSheetOpen(true)}
+          />
+          {recoveryInfo ? (
+            <ListRow
+              theme={theme}
+              hasIcon
+              left={<CategoryBadge iconName="shield" color="#b77213" theme={theme} size={34} />}
+              title={b.recoveryRowTitle}
+              subtitle={recoverySubtitle}
+              disabled={busy}
+              onPress={() => {
+                onRequestHoldConfirm?.(
+                  b.recoveryRestoreConfirm,
+                  () => onRestoreRecovery?.(),
+                  b.restoreButton,
+                );
+              }}
+            />
+          ) : null}
           <ListRow
             theme={theme}
             hasIcon
@@ -563,41 +581,31 @@ export function SettingsScreen({
         <SettingsInfo embedded theme={theme} lang={lang} profile={activeProfile} />
       </BottomSheet>
 
-      <BottomSheet
-        visible={backupSheetOpen}
+      <BackupExportSheet
+        visible={exportSheetOpen}
         theme={theme}
-        title={ru ? 'Импорт копии (JSON)' : 'Backup importieren (JSON)'}
-        onClose={() => setBackupSheetOpen(false)}
-        closeLabel={ru ? 'Отмена' : 'Abbrechen'}
-        footer={
-          <PillButton
-            theme={theme}
-            variant="primary"
-            disabled={busy || !backupJson.trim()}
-            label={w.importNow}
-            onPress={handleImport}
-            style={{ flex: 1 }}
-          />
-        }
-      >
-        <TextInput
-          value={backupJson}
-          onChangeText={setBackupJson}
-          placeholder={w.backupPlaceholder}
-          placeholderTextColor={theme.muted}
-          multiline
-          numberOfLines={6}
-          style={[
-            styles.multiline,
-            { color: theme.ink, backgroundColor: theme.soft },
-          ]}
-        />
-        {backupStatus.text ? (
-          <Text style={[styles.statusText, { color: backupStatus.ok ? theme.positive : theme.danger }]}>
-            {backupStatus.text}
-          </Text>
-        ) : null}
-      </BottomSheet>
+        lang={lang}
+        activeProfile={activeProfile}
+        profileCount={profiles.length}
+        busy={busy}
+        onExportProfile={onExportProfile}
+        onExportFull={onExportFull}
+        onClose={() => setExportSheetOpen(false)}
+      />
+
+      <BackupImportSheet
+        visible={importSheetOpen}
+        theme={theme}
+        lang={lang}
+        existingProfiles={profiles}
+        activeProfileId={activeProfile.id}
+        busy={busy}
+        onInspectBackup={onInspectBackup}
+        onImportFull={onImportFull}
+        onImportProfile={onImportProfile}
+        onRequestHoldConfirm={onRequestHoldConfirm}
+        onClose={() => setImportSheetOpen(false)}
+      />
     </View>
   );
 }
@@ -636,13 +644,6 @@ const styles = StyleSheet.create({
   },
   noteText: { flex: 1, minWidth: 0, fontSize: 12.5, lineHeight: 18 },
   noteHint: { fontSize: 12, lineHeight: 17 },
-  multiline: {
-    minHeight: 140,
-    borderRadius: RADIUS.md,
-    padding: 12,
-    fontSize: 14,
-    textAlignVertical: 'top',
-  },
   statusText: { fontSize: 13, fontWeight: '600' },
   disclaimer: { fontSize: 12, lineHeight: 17, paddingHorizontal: 6 },
 });

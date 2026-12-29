@@ -45,7 +45,10 @@ export function safeNum(value) {
 
 export function cents(value) {
   const number = Number(value);
-  return Math.round((number + Number.EPSILON * Math.abs(number)) * 100);
+  if (!Number.isFinite(number)) return NaN;
+  const sign = number < 0 ? -1 : 1;
+  const abs = Math.abs(number);
+  return sign * Math.round((abs + Number.EPSILON * abs) * 100) || 0;
 }
 
 export function localDate(now = new Date()) {

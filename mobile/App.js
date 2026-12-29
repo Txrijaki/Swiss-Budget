@@ -23,7 +23,18 @@ import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { dashboard, newProfile, newState, snapshot, zurichDate } from './src/core';
+import {
+  buildFullBackupEnvelope,
+  dashboard,
+  inspectBackup,
+  newProfile,
+  newState,
+  snapshot,
+  zurichDate,
+} from './src/core';
+import { formatBackupError, makeBackupFilename } from './src/backup-helpers.mjs';
+import { shareBackupJson } from './src/backup-io';
+import { BackupImportSheet } from './src/components/BackupSheet';
 import {
   StorageErrorBanner,
   ToastBanner,
@@ -96,6 +107,8 @@ function SwissBudgetShell() {
   const [homeLayoutOpen, setHomeLayoutOpen] = useState(false);
   const [creatingProfile, setCreatingProfile] = useState(false);
   const [profilePickerOpen, setProfilePickerOpen] = useState(false);
+  const [onboardingImportOpen, setOnboardingImportOpen] = useState(false);
+  const [recoveryInfo, setRecoveryInfo] = useState(null);
   const [expenseComposerRequest, setExpenseComposerRequest] = useState(0);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -219,8 +232,11 @@ function SwissBudgetShell() {
       .then(async (dbStore) => {
         if (!mounted) return;
         const initialMonth = zurichDate().slice(0, 7);
+        const recInfo = await dbStore.getRecoveryInfo?.().catch(() => null);
+        if (!mounted) return;
         setStore(dbStore);
         setMonth(initialMonth);
+        setRecoveryInfo(recInfo ?? null);
         await reloadPeriod(dbStore, dbStore.state, initialMonth);
       })
       .catch((error) => {
@@ -541,20 +557,163 @@ function SwissBudgetShell() {
           setSelectedHome(null);
           setBudgetTarget(null);
           setJournalTarget(null);
+          setRecoveryInfo(null);
         }
       },
       I18N[lang].delete,
     );
   }, [requestHoldConfirm, lang, runMutation]);
 
-  const handleImportBackup = useCallback(
-    async (parsed) => {
-      return runMutation(async (dbStore) => {
-        await dbStore.importJsonBackup(parsed);
-      }, w.importOk);
-    },
-    [runMutation, w.importOk],
-  );
+  const refreshRecoveryInfo = useCallback(async (dbStore) => {
+    try {
+      const info = await dbStore.getRecoveryInfo?.();
+      setRecoveryInfo(info ?? null);
+    } catch {
+      // Keep UI usable even if recovery metadata cannot be read.
+    }
+  }, []);
+
+  const handleExportProfile = useCallback(async () => {
+    if (!store || !activeProfile) return { ok: false, error: { code: 'PROFILE_NOT_FOUND' } };
+    try {
+      const payload = await store.exportProfileBackup(activeProfile.id, { sourceApp: 'native' });
+      const filename = makeBackupFilename({
+        kind: 'profile',
+        profileName: activeProfile.name,
+        date: zurichDate(),
+      });
+      await shareBackupJson({
+        filename,
+        payload,
+        dialogTitle: w.backup.exportProfileTitle,
+      });
+      return { ok: true, filename };
+    } catch (error) {
+      return { ok: false, error };
+    }
+  }, [store, activeProfile, w.backup.exportProfileTitle]);
+
+  const handleExportFull = useCallback(async () => {
+    if (!store) return { ok: false, error: { code: 'UNKNOWN' } };
+    try {
+      const payload = await store.exportFullBackup({ sourceApp: 'native' });
+      const filename = makeBackupFilename({
+        kind: 'full',
+        date: zurichDate(),
+      });
+      await shareBackupJson({
+        filename,
+        payload,
+        dialogTitle: w.backup.exportFullTitle,
+      });
+      return { ok: true, filename };
+    } catch (error) {
+      return { ok: false, error };
+    }
+  }, [store, w.backup.exportFullTitle]);
+
+  const handleInspectBackup = useCallback(async (rawText) => {
+    if (!store) return { ok: false, error: { code: 'UNKNOWN' } };
+    try {
+      const currentSnapshot = await store.backup();
+      const inspected = inspectBackup(rawText, currentSnapshot);
+      return { ok: true, inspected };
+    } catch (error) {
+      return { ok: false, error };
+    }
+  }, [store]);
+
+  const resetTransientTargets = useCallback(() => {
+    setSelectedHome(null);
+    setBudgetTarget(null);
+    setJournalTarget(null);
+    setCreatingProfile(false);
+    setOnboardingImportOpen(false);
+  }, []);
+
+  const handleImportFull = useCallback(async (inspected, { surfaceError = false } = {}) => {
+    if (!store || mutationRef.current || rolloverBusyRef.current) {
+      const error = { code: 'UNKNOWN' };
+      if (surfaceError) setStorageError(formatBackupError(error, lang).message);
+      return { ok: false, error };
+    }
+    mutationRef.current = true;
+    setBusy(true);
+    try {
+      const envelope = buildFullBackupEnvelope({
+        ...inspected.decoded,
+        version: inspected.formatVersion,
+      }, { sourceApp: inspected.sourceApp ?? 'pwa' });
+      await store.importFullBackup(envelope, { saveRecovery: true });
+      const latestMonth = zurichDate().slice(0, 7);
+      setMonth(latestMonth);
+      await reloadPeriod(store, store.state, latestMonth);
+      await refreshRecoveryInfo(store);
+      resetTransientTargets();
+      navigateToTab('home', { animated: false });
+      setStorageError('');
+      haptics.success();
+      showToast(w.backup.importFullOk);
+      return { ok: true };
+    } catch (error) {
+      haptics.error();
+      if (surfaceError) setStorageError(formatBackupError(error, lang).message);
+      return { ok: false, error };
+    } finally {
+      mutationRef.current = false;
+      setBusy(false);
+    }
+  }, [store, lang, reloadPeriod, refreshRecoveryInfo, resetTransientTargets, navigateToTab, showToast, w.backup.importFullOk]);
+
+  const handleImportProfile = useCallback(async (inspected, options = {}) => {
+    const surfaceError = Boolean(options.surfaceError);
+    if (!store || mutationRef.current || rolloverBusyRef.current) {
+      const error = { code: 'UNKNOWN' };
+      if (surfaceError) setStorageError(formatBackupError(error, lang).message);
+      return { ok: false, error };
+    }
+    mutationRef.current = true;
+    setBusy(true);
+    try {
+      const isReplace = options.strategy === 'replace';
+      await store.importProfileBackup(inspected, {
+        ...options,
+        saveRecovery: isReplace,
+      });
+      const latestMonth = zurichDate().slice(0, 7);
+      setMonth(latestMonth);
+      await reloadPeriod(store, store.state, latestMonth);
+      await refreshRecoveryInfo(store);
+      resetTransientTargets();
+      setStorageError('');
+      haptics.success();
+      showToast(isReplace ? w.backup.importProfileReplaceOk : w.backup.importProfileNewOk);
+      return { ok: true };
+    } catch (error) {
+      haptics.error();
+      if (surfaceError) setStorageError(formatBackupError(error, lang).message);
+      return { ok: false, error };
+    } finally {
+      mutationRef.current = false;
+      setBusy(false);
+    }
+  }, [store, lang, reloadPeriod, refreshRecoveryInfo, resetTransientTargets, showToast, w.backup.importProfileNewOk, w.backup.importProfileReplaceOk]);
+
+  const handleRestoreRecovery = useCallback(async () => {
+    const done = await runMutation(
+      async (dbStore) => {
+        await dbStore.restoreRecoverySnapshot();
+        await refreshRecoveryInfo(dbStore);
+      },
+      w.backup.recoveryRestored,
+      { haptic: 'warning' },
+    );
+    if (done) {
+      resetTransientTargets();
+      navigateToTab('home', { animated: false });
+    }
+    return done;
+  }, [runMutation, refreshRecoveryInfo, resetTransientTargets, navigateToTab, w.backup.recoveryRestored]);
 
   const openProfileSwitcher = useCallback(() => {
     haptics.selection();
@@ -693,6 +852,7 @@ function SwissBudgetShell() {
               busy={busy}
               onComplete={handleFinishOnboarding}
               onCancel={creatingProfile ? () => setCreatingProfile(false) : undefined}
+              onOpenImport={!creatingProfile ? () => setOnboardingImportOpen(true) : undefined}
             />
           </ScrollView>
         ) : (
@@ -924,6 +1084,7 @@ function SwissBudgetShell() {
                       profiles={appState.profiles}
                       activeProfile={activeProfile}
                       busy={busy}
+                      recoveryInfo={recoveryInfo}
                       onOpenProfileSwitcher={openProfileSwitcher}
                       onOpenPayroll={openPayrollRoute}
                       onUpdateProfile={handleUpdateProfile}
@@ -931,7 +1092,13 @@ function SwissBudgetShell() {
                       onToggleLang={handleToggleLang}
                       onSaveAppearance={handleSaveAppearance}
                       onReset={handleReset}
-                      onImportBackup={handleImportBackup}
+                      onExportProfile={handleExportProfile}
+                      onExportFull={handleExportFull}
+                      onInspectBackup={handleInspectBackup}
+                      onImportFull={handleImportFull}
+                      onImportProfile={handleImportProfile}
+                      onRestoreRecovery={handleRestoreRecovery}
+                      onRequestHoldConfirm={requestHoldConfirm}
                       homeLayoutContent={(
                         <HomeLayoutSettings
                           theme={theme}
@@ -1090,6 +1257,21 @@ function SwissBudgetShell() {
         onSelect={handleSelectProfile}
         onCreateNew={() => setCreatingProfile(true)}
         onClose={() => setProfilePickerOpen(false)}
+      />
+
+      <BackupImportSheet
+        visible={onboardingImportOpen}
+        theme={theme}
+        lang={lang}
+        existingProfiles={appState.onboarded ? appState.profiles : []}
+        activeProfileId={activeProfile.id}
+        busy={busy}
+        allowFullRestore
+        onInspectBackup={handleInspectBackup}
+        onImportFull={handleImportFull}
+        onImportProfile={handleImportProfile}
+        onRequestHoldConfirm={appState.onboarded ? requestHoldConfirm : undefined}
+        onClose={() => setOnboardingImportOpen(false)}
       />
 
       <HoldConfirmationModal

@@ -8,5 +8,6 @@ export * from './finance.mjs';
 export * from './months.mjs';
 export * from './dashboard.mjs';
 export * from './state.mjs';
+export * from './backup.mjs';
 export * from './operations.mjs';
 export * from './memory-store.mjs';

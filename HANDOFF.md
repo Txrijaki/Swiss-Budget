@@ -1,25 +1,28 @@
-# 4.8B Premium Native Experience Refinement (Swiss Clarity)
+# 4.8C Data & Reliability
 
-База `main`: `c7a8a9d` (PR #34 merged).
-Ветка: `feat/module-4-8b-ux-refinement`.
-Коммиты:
-- `3551af1` — Checkpoint 1: `react-native-pager-view@9.0.7`, `hold-payment-logic.mjs`, `PaymentHoldButton`, Swiss Clarity `theme.js` / `GlassCard` / `DesignSystem`, кеширование `Intl`, unit-тесты.
-- `3f72676` — Checkpoint 2: `App.js` (без глобального хедера, нативный `PagerView`, скрытие дока на подэкранах/клавиатуре), редизайн `HomeScreen` и `BudgetScreen`.
-- `01c52f1` — Checkpoint 3: редизайн `ExpensesScreen`, `MoreScreen`, `PlanningScreens`, иконка `undo`.
-- `48431a1` — Checkpoint 4: `SettingsScreen`, выделенный `PayrollEditor`, `CategorySettings`, `SettingsInfo`, `OnboardingFlow` + аудит-правки (сохранение скролла в `ExpensesScreen`, `kbHeight` в `BottomSheet`, `pressRetentionOffset`, boolean из `handleSavePayroll`/`handleImportBackup`, удаление дублей хаптики, веса `'700'`, фикс относительных импортов `SettingsScreen.js`).
-- Checkpoint 5 (текущий): документация (`DESIGN-SYSTEM.md`, `ROADMAP.md`, `ARCHITECTURE.md`, `NATIVE-PWA-PARITY.md`, `PROJECT-log.md`), финальный прогон и PR.
+База `main`: `678d398` (PR #35, Module 4.8B Swiss Clarity merged и принят владельцем на физическом iPhone через Expo Go; дефект импорта/экспорта профилей закрывается в 4.8C).
+Ветка: `feat/module-4-8c-data-reliability`.
+
+## Статус контрольных точек
+
+- [x] Checkpoint 1 (`1af99ad`) — Expo SDK 58 пакеты (`expo-file-system@~58.0.18`, `expo-sharing@~58.0.25`, `expo-document-picker@~58.0.5`), `backup-helpers.mjs`, `backup-io.js`, иконки, DE/RU словарь, `backup-helpers.test.mjs`.
+- [x] Checkpoint 2 (`5619854`) — `BackupError`, `nativeUi`, `js/core/backup.mjs`, `sw.js` `sbo-pwa-v34`, `BackupSheet.js`, интеграция в `SettingsScreen`/`OnboardingFlow`/`App.js`, `backup-portability.test.mjs`.
+- [x] Checkpoint 3 (`6bc9fbd`) — Укрепление `sqlite-store.mjs` (`WAL`, `busy_timeout`, откат памяти, сериализованные чтения, проверка старта, `INSERT`, `recoveryBackup`, транзакционные backup/import/restore), фикс `cents()` в `js/core/finance.mjs`, `docs/FINANCIAL-AUDIT-48C.md`, `sqlite-reliability.test.mjs`, `financial-audit.test.mjs`.
+- [x] Checkpoint 4 (текущий) — Документация (`ROADMAP.md`, `ARCHITECTURE.md`, `docs/NATIVE-PWA-PARITY.md`, `docs/history/PROJECT-log.md`, `TASK.md`, `HANDOFF.md`), финальные проверки и один PR (без merge).
 
 ## Проверено автоматически
 
-- `npm run test:unit`: 23/23 pass.
-- `EXPO_OFFLINE=1 npm --prefix mobile run export`: Android & iOS Hermes bundles OK (`2.4MB` каждый).
-- `git diff --check` и проверка `git diff --name-only origin/main` (0 изменений PWA/`js/core/`/`sw.js`).
+- `APP_SHELL` (`sw.js`): **37/37** файлов на диске (`missing: []`).
+- `npm run test:unit`: **40/40 pass** (`795 ms`).
+- `EXPO_OFFLINE=1 npm --prefix mobile run export`: Android Hermes (`844` модуля, `2.5MB`) и iOS Hermes (`845` модулей, `2.5MB`) OK.
+- `git diff --check`: чисто.
 
-## Не проверено (требуется физическое устройство)
+## Не проверено (требуется физическое устройство / CI)
 
-- Физический iPhone (Expo Go) и Android: плавность `PagerView` и индикатора дока, тактильное ощущение `PaymentHoldButton` (1000 мс SVG ring) и `HoldConfirmationModal`, отсутствие переполнений на 375pt и увеличенных системных шрифтах, поведение реальной клавиатуры в `BottomSheet`, системные `Reduce Motion` / `Reduce Transparency`, Light/Dark и DE/RU.
+- Ручная приёмка на физическом iPhone (Expo Go) и Android: системный Share Sheet для профиля и полной копии, выбор `.json` через Files/iCloud Drive (`expo-document-picker`), перенос PWA ↔ Native, повторный импорт `as-new` и `replace` с `HoldConfirmationModal`, восстановление из `recoveryBackup`, DE/RU и Light/Dark.
+- Playwright E2E тесты PWA не запускались в этой среде (в checkout отсутствуют `node_modules` и браузеры Playwright).
 
 ## Следующее действие
 
 1. Владелец проверяет PR на физическом iPhone (Expo Go) по чеклисту.
-2. Не сливать PR и не начинать Module 4.8C без явного решения владельца.
+2. Не сливать PR и не начинать Module 4.8D без явного решения владельца.
