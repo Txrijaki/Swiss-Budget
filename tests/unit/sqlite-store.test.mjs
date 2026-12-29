@@ -222,3 +222,146 @@ test('Native Budget SQLite: restart, unique payments, frozen plans, undo and pro
     db.close();
   }
 });
+
+test('Native journal: recurring income, range filters, category archive and profile isolation', async () => {
+  const { expenseOverview, makeExpense, prepareCategory } = await import('../../mobile/src/expenses.mjs');
+  const db = adaptNodeSqlite(':memory:');
+  const clock = new Date('2026-12-15T12:00:00Z');
+  const store = await createSqliteStore(db, { now: () => clock });
+  try {
+    const state = store.state;
+    state.profiles.push(core.newProfile('second'));
+    const category = { id: 'income-cat-extra', profileId: 'default', name: 'Bonus', createdAt: clock.toISOString() };
+    assert.equal(prepareCategory(state.profiles[0], [], 'de', category), true);
+    assert.equal(prepareCategory(state.profiles[0], [category], 'de', category), false);
+    await store.saveCategory(category, state);
+    const draft = { direction: 'income', name: 'Bonus', note: 'Abrechnung', amount: '180,25',
+      date: '2026-11-11', categoryId: category.id, type: 'recurring' };
+    const plan = makeExpense(draft, 'default', 'income-plan', clock.toISOString());
+    await store.saveExpense(plan);
+    const pay = () => store.confirmPayment('default', '2026-12', plan.id, '2026-12-11');
+    await Promise.all([pay(), pay()]);
+    const range = await store.readPeriod('default', '2026-11', '2026-12');
+    const result = core.filterJournal(range.journal, {
+      type: 'actual', direction: 'income', category: category.id, search: 'bonus',
+    }, { known: range.journalKnown });
+    assert.equal(result.visible.length, 1);
+    assert.equal(result.receivedIncome, 18025);
+    assert.equal(result.actualExpenses, 0);
+    const current = await store.readPeriod('default', '2026-12');
+    assert.equal(expenseOverview(current).receivedIncome, 18025);
+    assert.equal(expenseOverview(current).paymentRows.length, 1);
+    assert.equal(expenseOverview(current).open, 0);
+    assert.equal((await store.readPeriod('second', '2026-11', '2026-12')).journal.length, 0);
+    await assert.rejects(store.undoPayment('second', result.visible[0].id));
+    await store.undoPayment('default', result.visible[0].id);
+    const archived = store.state;
+    archived.profiles[0].archivedCategories[category.id] = category.name;
+    await store.save(archived);
+    await assert.rejects(store.saveExpense({ ...plan, id: 'another-income' }));
+    await store.saveExpense({ ...plan, amount: 200 }, true);
+    assert.equal((await store.readPeriod('default', '2026-12')).schedule[0].amount, 200);
+  } finally {
+    db.close();
+  }
+});
+
+test('Native Home: current and previous reports remain consistent with frozen SQLite plans', async () => {
+  const { homePeriod, homeReports, homeLayout } = await import('../../mobile/src/home.mjs');
+  const db = adaptNodeSqlite(':memory:');
+  let now = new Date('2026-11-15T12:00:00Z');
+  try {
+    const store = await createSqliteStore(db, { now: () => now });
+    const state = store.state;
+    state.onboarded = true;
+    state.profiles[0].amounts.food = 70;
+    await store.save(state);
+    await store.confirmPayment('default', '2026-11', 'budget:food', '2026-11-15');
+    now = new Date('2026-12-02T12:00:00Z');
+    await store.rollover();
+    const next = store.state;
+    next.profiles[0].amounts.food = 110;
+    await store.save(next);
+    const period = await store.readPeriod('default', '2026-12');
+    const active = await homePeriod(store,next.profiles[0],'2026-12','2026-12',period);
+    const report = homeReports(active,'actual');
+    assert.equal(report.prior.actualExpenses,7000);
+    assert.equal(report.prior.categories.get('sys-food').plan,7000);
+    assert.equal(report.report.categories.get('sys-food').plan,11000);
+    assert.equal(report.forecast.remaining,report.forecast.planned);
+    assert.equal(report.differences.total.delta,-7000);
+    const old = await homePeriod(store,next.profiles[0],'2026-11','2026-12',period);
+    assert.equal(homeReports(old,'actual').report.actualExpenses,7000);
+    assert.deepEqual(homeLayout({order:['goal','structure','structure'],hidden:['metrics']}).order.slice(0,2),
+      ['structure','overview']);
+  } finally {
+    db.close();
+  }
+});
+
+test('Native history: editing a past snapshot preserves paid facts and other profiles', async () => {
+  const { editedSnapshot, goalProgress, setHistory } = await import('../../mobile/src/history.mjs');
+  const db = adaptNodeSqlite(':memory:');
+  let now = new Date('2026-11-12T12:00:00Z');
+  try {
+    const store = await createSqliteStore(db,{now:()=>now});
+    const state = store.state;
+    state.onboarded = true;
+    state.profiles.push(core.newProfile('second'));
+    state.profiles[0].amounts.food = 70;
+    setHistory(state,'default','2026-11',{actual:123.45,note:'test'});
+    await store.save(state);
+    await store.confirmPayment('default','2026-11','budget:food','2026-11-12');
+    now = new Date('2026-12-01T12:00:00Z');
+    await store.rollover();
+    const before = await store.readMonth('default','2026-11');
+    const other = await store.readMonth('second','2026-11');
+    const budget = before.base.budget.map(row => row.id === 'food' ? {...row,amount:12300} : row);
+    await store.saveMonth(editedSnapshot(before,'default','2026-11',before.base.payroll,budget,[]));
+    const edited = await store.readMonth('default','2026-11');
+    assert.equal(edited.actualExpenses,7000);
+    assert.equal(edited.actualSavings,12345);
+    assert.equal(edited.planned-before.planned,5300);
+    assert.deepEqual(await store.readMonth('second','2026-11'),other);
+    assert.equal(goalProgress({...state.profiles[0],goal:{target:100,saved:100}},'2026-12',null).remaining,0);
+    await assert.rejects(store.saveMonth({...edited.base,month:'2026-12'}));
+  } finally {
+    db.close();
+  }
+});
+
+test('Native settings: salary conversion and confirmed reset data contract', async () => {
+  const { convertSalary, resolveTheme } = await import('../../mobile/src/settings.mjs');
+  const profile = { ...core.newProfile(), gross: 5000, payments: 13 };
+  const netProfile = convertSalary(profile,'net');
+  assert.equal(Number(netProfile.netInput),core.cents(core.calculatePayroll(profile).net)/100);
+  const roundTrip = convertSalary(netProfile,'gross');
+  assert.ok(Math.abs(Number(roundTrip.gross)-5000) < 0.03);
+  assert.equal(resolveTheme({theme:'light',nativeUi:{appearance:'system'}},'dark'),'dark');
+  assert.equal(resolveTheme({theme:'light',nativeUi:{appearance:'light'}},'dark'),'light');
+  const db = adaptNodeSqlite(':memory:');
+  try {
+    const now = () => new Date('2026-12-15T12:00:00Z');
+    let store = await createSqliteStore(db,{now});
+    const state = store.state;
+    state.onboarded = true;
+    state.nativeUi = { appearance:'system',glass:'lite',swipe:false };
+    state.history = [{profileId:'default',month:'2026-11',actual:1,note:''}];
+    await store.save(state);
+    await store.saveCategory({id:'cat-reset',profileId:'default',name:'Reset',createdAt:now().toISOString()},state);
+    await store.saveMonth(core.snapshot(profile,'2026-11',[],[]));
+    await store.confirmPayment('default','2026-12','budget:food','2026-12-15');
+    store = await createSqliteStore(db,{now});
+    assert.deepEqual(store.state.nativeUi,state.nativeUi);
+    await store.replace(core.newState(),{expenses:[],categories:[]},[]);
+    store = await createSqliteStore(db,{now});
+    assert.equal(store.state.onboarded,false);
+    assert.equal(store.state.history.length,0);
+    assert.equal(store.state.nativeUi,undefined);
+    assert.equal((await store.readPeriod('default','2026-12')).rows.length,0);
+    assert.equal((await store.readPeriod('default','2026-12')).categories.length,0);
+    assert.equal((await store.readMonth('default','2026-11')).base,undefined);
+  } finally {
+    db.close();
+  }
+});

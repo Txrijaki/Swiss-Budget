@@ -1,3 +1,4 @@
+import { PayrollSources } from './SettingsInfo';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
@@ -684,6 +685,7 @@ export function PayrollEditor({
           ) : null}
         </View>
       ) : null}
+      <PayrollSources {...{theme,lang}} />
     </GlassCard>
   );
 }

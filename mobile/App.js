@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   AppState,
   BackHandler,
@@ -19,7 +20,7 @@ import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { dashboard, newProfile, snapshot, zurichDate } from './src/core';
+import { dashboard, newProfile, newState, snapshot, zurichDate } from './src/core';
 import {
   StorageErrorBanner,
   ToastBanner,
@@ -30,13 +31,16 @@ import { OnboardingFlow } from './src/components/OnboardingFlow';
 import { ProfileSwitcherModal } from './src/components/ProfileSwitcherModal';
 import { tr } from './src/i18n';
 import { BudgetScreen } from './src/screens/BudgetScreen';
+import { CategorySettings } from './src/components/CategorySettings';
 import { ExpensesScreen } from './src/screens/ExpensesScreen';
-import { HomeScreen } from './src/screens/HomeScreen';
+import { HomeLayoutSettings, HomeScreen } from './src/screens/HomeScreen';
 import {
   MoreScreen,
   MoreSubscreenHeader,
-  MoreSubscreenPlaceholder,
 } from './src/screens/MoreScreen';
+import { GoalsScreen, HistoryScreen } from './src/screens/PlanningScreens';
+import { resolveTheme } from './src/settings.mjs';
+import { I18N } from '../js/modules/i18n.mjs';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import {
   MAIN_TABS,
@@ -61,8 +65,13 @@ function SwissBudgetShell() {
   const [month, setMonth] = useState(() => zurichDate().slice(0, 7));
   const [route, setRoute] = useState('home');
   const [mode, setMode] = useState('actual');
+  const [selectedHome, setSelectedHome] = useState(null);
+  const [budgetTarget, setBudgetTarget] = useState(null);
+  const [journalTarget, setJournalTarget] = useState(null);
+  const [homeLayoutOpen, setHomeLayoutOpen] = useState(false);
   const [creatingProfile, setCreatingProfile] = useState(false);
   const [profilePickerOpen, setProfilePickerOpen] = useState(false);
+  const [expenseComposerRequest, setExpenseComposerRequest] = useState(0);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [storageError, setStorageError] = useState('');
@@ -71,18 +80,32 @@ function SwissBudgetShell() {
 
   const scroll = useRef(null);
   const offset = useRef(0);
+  const loadedProfileRef = useRef(null);
   const readGuardRef = useRef(createRequestGuard());
   const toastTimerRef = useRef(null);
+  const mutationRef = useRef(false);
   const rolloverBusyRef = useRef(false);
 
   const lang = appState?.lang === 'ru' ? 'ru' : 'de';
-  const themeMode =
-    appState?.theme === 'dark' || appState?.theme === 'light'
-      ? appState.theme
-      : systemScheme === 'dark'
-        ? 'dark'
-        : 'light';
-  const theme = PALETTES[themeMode];
+  const [reduceTransparency, setReduceTransparency] = useState(false);
+  const themeMode = resolveTheme(appState, systemScheme);
+  const appearance = appState?.nativeUi?.appearance ?? themeMode;
+  const glass = appState?.nativeUi?.glass ?? 'auto';
+  const swipe = appState?.nativeUi?.swipe ?? true;
+  const liteGlass = glass === 'lite' || (glass === 'auto' && reduceTransparency);
+  const theme = useMemo(() => ({
+    ...PALETTES[themeMode], liteGlass,
+    ...(liteGlass ? { glass: PALETTES[themeMode].panel } : {}),
+  }), [themeMode,liteGlass]);
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    let active = true;
+    AccessibilityInfo.isReduceTransparencyEnabled().then(value => {
+      if (active) setReduceTransparency(value);
+    }).catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('reduceTransparencyChanged',setReduceTransparency);
+    return () => { active = false; sub.remove(); };
+  }, []);
   const w = tr(lang);
 
   const showToast = useCallback((message) => {
@@ -102,13 +125,15 @@ function SwissBudgetShell() {
   }, []);
 
   const reloadPeriod = useCallback(
-    async (activeStore, nextState, targetMonth = month) => {
+    async (activeStore, nextState, targetMonth = zurichDate().slice(0, 7)) => {
       const token = readGuardRef.current.next();
       const profileId = nextState.activeProfileId;
+      if (loadedProfileRef.current !== profileId) setPeriod(null);
       setAppState(nextState);
       try {
         const data = await activeStore.readPeriod(profileId, targetMonth);
         if (!readGuardRef.current.isCurrent(token)) return;
+        loadedProfileRef.current = profileId;
         setPeriod(data);
         setStorageError('');
       } catch {
@@ -117,7 +142,7 @@ function SwissBudgetShell() {
         setStorageError(tr(nextState.lang === 'ru' ? 'ru' : 'de').errors.readError);
       }
     },
-    [month],
+    [],
   );
 
   // Initial SQLite open & load.
@@ -142,7 +167,7 @@ function SwissBudgetShell() {
 
   // Check Europe/Zurich month rollover on foreground resume and periodically (mirrors PWA).
   const checkMonthRollover = useCallback(async () => {
-    if (!store || rolloverBusyRef.current) return;
+    if (!store || rolloverBusyRef.current || mutationRef.current) return;
     const { currentMonth, shouldRollover } = needsMonthRollover(
       store.observedMonth,
     );
@@ -213,7 +238,8 @@ function SwissBudgetShell() {
 
   const runMutation = useCallback(
     async (work, toastMessage = '') => {
-      if (!store) return false;
+      if (!store || mutationRef.current || rolloverBusyRef.current) return false;
+      mutationRef.current = true;
       setBusy(true);
       try {
         await work(store);
@@ -228,6 +254,7 @@ function SwissBudgetShell() {
         setStorageError(w.errors.storageError);
         return false;
       } finally {
+        mutationRef.current = false;
         setBusy(false);
       }
     },
@@ -271,12 +298,12 @@ function SwissBudgetShell() {
   }
 
   async function handleUpdateProfile(patch) {
-    await runMutation(async (dbStore) => {
+    return runMutation(async (dbStore) => {
       const next = dbStore.state;
-      const idx = next.profiles.findIndex(
-        (p) => p.id === next.activeProfileId,
-      );
-      if (idx >= 0) next.profiles[idx] = { ...next.profiles[idx], ...patch };
+      if (next.activeProfileId !== activeProfile.id) throw new Error('Profile changed');
+      const idx = next.profiles.findIndex(p => p.id === activeProfile.id);
+      if (idx < 0) throw new Error('Profile unavailable');
+      next.profiles[idx] = { ...next.profiles[idx], ...patch };
       await dbStore.save(next);
     }, w.toast.saved);
   }
@@ -305,43 +332,6 @@ function SwissBudgetShell() {
     }, w.toast.saved);
   }
 
-  async function handleAddExpense({ amount, categoryId, note }) {
-    const today = zurichDate();
-    const nowIso = new Date().toISOString();
-    await runMutation(async (dbStore) => {
-      await dbStore.saveExpense({
-        id: `exp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-        profileId: activeProfile.id,
-        name: '',
-        categoryId,
-        amount,
-        note,
-        type: 'regular',
-        date: today,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      });
-    }, w.toast.saved);
-  }
-
-  function handleDeleteExpense(id) {
-    requestHoldConfirm(w.hold.confirmDeleteExpense, () => {
-      runMutation(
-        (dbStore) => dbStore.removeExpense(activeProfile.id, id),
-        w.toast.deleted,
-      );
-    });
-  }
-
-  function handleUndoPayment(id) {
-    requestHoldConfirm(w.hold.confirmUndoPayment, () => {
-      runMutation(
-        (dbStore) => dbStore.undoPayment(activeProfile.id, id),
-        w.toast.paymentSaved,
-      );
-    });
-  }
-
   async function handleSelectProfile(profileId) {
     await runMutation(async (dbStore) => {
       const next = dbStore.state;
@@ -358,12 +348,34 @@ function SwissBudgetShell() {
     });
   }
 
-  async function handleToggleTheme() {
-    await runMutation(async (dbStore) => {
-      const next = dbStore.state;
-      next.theme = themeMode === 'dark' ? 'light' : 'dark';
-      await dbStore.save(next);
+  function handleSaveAppearance(key, value) {
+    return runMutation(async db => {
+      const next = db.state;
+      next.nativeUi = { ...next.nativeUi, [key]:value };
+      if (key === 'appearance' && value !== 'system') next.theme = value;
+      await db.save(next);
     });
+  }
+
+  function handleToggleTheme() {
+    return handleSaveAppearance('appearance',themeMode === 'dark' ? 'light' : 'dark');
+  }
+
+  function handleReset() {
+    requestHoldConfirm(I18N[lang].confirmReset, async () => {
+      const reset = newState();
+      reset.lang = lang;
+      reset.profiles = [newProfile(reset.activeProfileId, lang)];
+      const done = await runMutation(db => db.replace(reset,{ expenses:[],categories:[] },[]));
+      if (done) {
+        setRoute('home');
+        setMode('actual');
+        setCreatingProfile(false);
+        setSelectedHome(null);
+        setBudgetTarget(null);
+        setJournalTarget(null);
+      }
+    }, I18N[lang].delete);
   }
 
   async function handleImportBackup(parsed) {
@@ -532,19 +544,15 @@ function SwissBudgetShell() {
               }
             />
           ) : route === 'home' ? (
-            report ? (
-              <HomeScreen
-                theme={theme}
-                lang={lang}
-                month={month}
-                profile={activeProfile}
-                mode={mode}
-                onModeChange={setMode}
-                report={report}
-              />
-            ) : (
-              renderReadUnavailable()
-            )
+            <HomeScreen key={activeProfile.id} theme={theme} lang={lang}
+              month={selectedHome?.profileId === activeProfile.id ? selectedHome.month : month}
+              current={month} profile={activeProfile} period={period} store={store} history={appState.history}
+              setMonth={target => setSelectedHome({ profileId: activeProfile.id, month: target })}
+              mode={mode} onModeChange={setMode} busy={busy}
+              openJournal={target => { setJournalTarget({ ...target, profileId: activeProfile.id }); setRoute('expenses'); }}
+              openBudget={target => { setBudgetTarget({ month: target, profileId: activeProfile.id }); setRoute('budget'); }}
+              openSettings={() => { setHomeLayoutOpen(true); setRoute('settings'); }}
+              saveModel={model => handleUpdateProfile({ model })} />
           ) : route === 'budget' ? (
             report ? (
               <BudgetScreen
@@ -556,6 +564,7 @@ function SwissBudgetShell() {
                 profile={activeProfile}
                 store={store}
                 current={month}
+                initialMonth={budgetTarget?.profileId === activeProfile.id ? budgetTarget.month : month}
                 recurring={period.recurring}
                 runMutation={runMutation}
                 requestHold={requestHoldConfirm}
@@ -566,20 +575,11 @@ function SwissBudgetShell() {
               renderReadUnavailable()
             )
           ) : route === 'expenses' ? (
-            period ? (
-              <ExpensesScreen
-                theme={theme}
-                lang={lang}
-                rows={period.rows}
-                known={period.known}
-                busy={busy}
-                onAddExpense={handleAddExpense}
-                onDeleteExpense={handleDeleteExpense}
-                onUndoPayment={handleUndoPayment}
-              />
-            ) : (
-              renderReadUnavailable()
-            )
+            <ExpensesScreen key={activeProfile.id + month} theme={theme} lang={lang}
+              profile={activeProfile} store={store} current={month} revision={period}
+              busy={busy} runMutation={runMutation} requestHold={requestHoldConfirm}
+              composerRequest={expenseComposerRequest}
+              target={journalTarget?.profileId === activeProfile.id ? journalTarget : null} />
           ) : route === 'more' ? (
             <MoreScreen
               theme={theme}
@@ -590,19 +590,18 @@ function SwissBudgetShell() {
               }}
             />
           ) : route === 'history' ? (
-            <MoreSubscreenPlaceholder
-              theme={theme}
-              lang={lang}
-              title={w.moreHub.historyTitle}
-              onBack={() => setRoute('more')}
-            />
+            <View style={styles.subscreenStack}>
+              <MoreSubscreenHeader theme={theme} lang={lang} title={w.moreHub.historyTitle} onBack={() => setRoute('more')} />
+              <HistoryScreen key={activeProfile.id} theme={theme} lang={lang} profile={activeProfile}
+                history={appState.history} current={month} store={store} revision={period} busy={busy}
+                runMutation={runMutation} requestHold={requestHoldConfirm} />
+            </View>
           ) : route === 'goals' ? (
-            <MoreSubscreenPlaceholder
-              theme={theme}
-              lang={lang}
-              title={w.moreHub.goalsTitle}
-              onBack={() => setRoute('more')}
-            />
+            <View style={styles.subscreenStack}>
+              <MoreSubscreenHeader theme={theme} lang={lang} title={w.moreHub.goalsTitle} onBack={() => setRoute('more')} />
+              <GoalsScreen key={activeProfile.id} theme={theme} lang={lang} profile={activeProfile}
+                current={month} period={period} busy={busy} save={goal => handleUpdateProfile({ goal })} />
+            </View>
           ) : (
             <View style={styles.subscreenStack}>
               <MoreSubscreenHeader
@@ -614,7 +613,7 @@ function SwissBudgetShell() {
               <SettingsScreen
                 theme={theme}
                 lang={lang}
-                themeMode={themeMode}
+                appearance={appearance} glass={glass} swipe={swipe}
                 currentPeriod={month}
                 profiles={appState.profiles}
                 activeProfile={activeProfile}
@@ -625,13 +624,34 @@ function SwissBudgetShell() {
                 onDeleteProfile={handleDeleteProfile}
                 onSavePayroll={handleSavePayroll}
                 onToggleLang={handleToggleLang}
-                onToggleTheme={handleToggleTheme}
+                onSaveAppearance={handleSaveAppearance} onReset={handleReset}
                 onImportBackup={handleImportBackup}
               />
+              <GlassCard theme={theme}>
+                <Pressable onPress={() => setHomeLayoutOpen(value => !value)} accessibilityRole="button"
+                  accessibilityState={{ expanded: homeLayoutOpen }}>
+                  <Text style={{ color: theme.ink, fontWeight: '700', paddingVertical: 12 }}>
+                    {lang === 'ru' ? 'Вид и порядок блоков Home' : 'Ansicht & Layout'}
+                  </Text>
+                </Pressable>
+                {homeLayoutOpen && <HomeLayoutSettings theme={theme} lang={lang} profile={activeProfile}
+                  busy={busy} save={dashboard => handleUpdateProfile({ dashboard })} />}
+              </GlassCard>
+              <CategorySettings key={activeProfile.id} theme={theme} lang={lang}
+                profile={activeProfile} categories={period?.categories} busy={busy}
+                runMutation={runMutation} requestHold={requestHoldConfirm} />
             </View>
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {!showOnboarding && route === 'expenses' && (
+        <Pressable accessibilityRole="button" accessibilityLabel={lang === 'ru' ? 'Добавить операцию' : 'Buchung hinzufügen'}
+          disabled={busy} onPress={() => setExpenseComposerRequest(value => value + 1)}
+          style={[styles.expenseFab, { bottom: insets.bottom + 84, backgroundColor: theme.accent }]}>
+          <Text style={{ fontSize: 28, color: theme.onAccent }}>＋</Text>
+        </Pressable>
+      )}
 
       <ToastBanner
         message={toast}
@@ -658,11 +678,11 @@ function SwissBudgetShell() {
               },
             ]}
           >
-            <BlurView
+            {!theme.liteGlass && <BlurView
               intensity={Platform.OS === 'ios' ? 40 : 20}
               tint={theme.blurTint}
               style={StyleSheet.absoluteFill}
-            />
+            />}
             {MAIN_TABS.map((id) => {
               const active = id === activeTab;
               return (
@@ -671,6 +691,10 @@ function SwissBudgetShell() {
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
                   onPress={() => {
+                    if (id !== activeTab) {
+                      if (id === 'expenses') setJournalTarget(null);
+                      if (id === 'budget') setBudgetTarget(null);
+                    }
                     setRoute(id);
                     Haptics.selectionAsync().catch(() => {});
                   }}
@@ -729,6 +753,10 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  expenseFab: {
+    position: 'absolute', right: 18, width: 52, height: 52, borderRadius: 26,
+    alignItems: 'center', justifyContent: 'center',
+  },
   root: { flex: 1 },
   flex1: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },

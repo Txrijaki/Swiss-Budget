@@ -16,11 +16,11 @@ export function GlassCard({ theme, style, children }) {
         style,
       ]}
     >
-      <BlurView
+      {!theme.liteGlass && <BlurView
         intensity={Platform.OS === 'ios' ? 32 : 18}
         tint={theme.blurTint}
         style={StyleSheet.absoluteFill}
-      />
+      />}
       <View style={styles.content}>{children}</View>
     </View>
   );

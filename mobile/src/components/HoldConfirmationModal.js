@@ -136,11 +136,11 @@ export function HoldConfirmationModal({
           ]}
           onPress={() => {}}
         >
-          <BlurView
+          {!theme.liteGlass && <BlurView
             intensity={Platform.OS === 'ios' ? 40 : 20}
             tint={theme.blurTint}
             style={StyleSheet.absoluteFill}
-          />
+          />}
           <View style={styles.content}>
             <Text style={[styles.message, { color: theme.ink }]}>
               {message}

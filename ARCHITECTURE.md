@@ -41,6 +41,9 @@
 - Нативный UI (`mobile/App.js`, `mobile/src/shell-helpers.mjs`, `mobile/src/screens/{HomeScreen,BudgetScreen,ExpensesScreen,MoreScreen,SettingsScreen}.js`, `mobile/src/components/{GlassCard,CantonPicker,OnboardingFlow,PayrollEditor,HoldConfirmationModal,ProfileSwitcherModal,FeedbackOverlay}.js`) использует `expo-blur`, `react-native-safe-area-context`, `expo-haptics`, `AppState`, `BackHandler` и токены Arctic Glass (Light/Dark, DE/RU, CHF). Полный редактор Payroll и 3-шаговый onboarding перенесены в Module 4.8A.1; навигация `Home`/`Budget`/`Ausgaben`/`Mehr`, шапка с профилем и темой, `HoldConfirmation`, `Toast`/ошибки и `AppState` rollover — в Module 4.8A.2. Инструкция запуска: [mobile/README.md](mobile/README.md).
 - В 4.8A.3 Metro также видит js/modules для импорта словарей i18n.mjs и expense-labels.mjs без DOM. mobile/src/budget.mjs адаптирует readMonth к dashboard и применяет изменения плана к копии store.state перед save. Выбранный месяц Budget локален экрану. Схема SQLite не менялась.
 
+- В 4.8A.4 Native Journal использует SQLite readPeriod и общий filterJournal. Home строит отчёты текущего и исторического месяца через dashboard/comparison. Historie сохраняет записи по профилю и месяцу и редактирует снимки через readMonth/saveMonth. Фактические платежи остаются отдельными записями с существующим уникальным индексом.
+- Порядок Home хранится в profile.dashboard. Настройки Native (режим оформления, качество стекла, предпочтение свайпов) хранятся в nativeUi в локальном состоянии SQLite. Резервные копии продолжают использовать действующий контракт. Сброс использует транзакционную замену данных с пустыми журналом, категориями и снимками.
+
 ## Адаптеры и UI PWA в `js/modules/`
 
 | Слой | Модуль | Назначение | Импортирует |

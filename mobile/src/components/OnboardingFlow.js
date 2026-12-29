@@ -1,3 +1,5 @@
+import { I18N } from '../../../js/modules/i18n.mjs';
+import { convertSalary } from '../settings.mjs';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { calculatePayroll, cents, newProfile, profileNumber } from '../core';
@@ -50,12 +52,14 @@ export function OnboardingFlow({
   const w = tr(lang);
   const o = w.onboarding;
   const pf = w.profile;
+  const i = I18N[lang];
   const seed = initialProfile ?? newProfile('default', lang);
 
   const [step, setStep] = useState(0);
   const [name, setName] = useState(seed.name);
   const [age, setAge] = useState(String(seed.age));
   const [permit, setPermit] = useState(seed.permit);
+  const [taxTariff,setTaxTariff] = useState(seed.taxTariff);
   const [family, setFamily] = useState(seed.family);
   const [children, setChildren] = useState(String(seed.children));
   const [church, setChurch] = useState(seed.church);
@@ -87,6 +91,7 @@ export function OnboardingFlow({
       name: name.trim() || seed.name,
       age: Math.round(num('age', age)),
       permit,
+      taxTariff,
       family,
       children: Math.round(num('children', children)),
       church,
@@ -113,6 +118,7 @@ export function OnboardingFlow({
       name,
       age,
       permit,
+      taxTariff,
       family,
       children,
       church,
@@ -235,6 +241,10 @@ export function OnboardingFlow({
             onChange={setPermit}
           />
 
+          <Text style={[styles.label, { color: theme.muted }]}>{i.taxTariff}</Text>
+          <OptionRow theme={theme} value={taxTariff} onChange={setTaxTariff}
+            options={[[ 'A0N',i.tariffA0N ],['A0Y',i.tariffA0Y],['other',i.tariffOther]]} />
+          <Text style={[styles.hint, { color: theme.amber }]}>{i.profileNote}</Text>
           <Text style={[styles.label, { color: theme.muted }]}>
             {pf.family}
           </Text>
@@ -346,7 +356,12 @@ export function OnboardingFlow({
               ['net', pf.net],
             ]}
             value={salaryMode}
-            onChange={setSalaryMode}
+            onChange={mode => {
+              const next = convertSalary(draftProfile,mode);
+              setSalaryMode(mode);
+              setGross(String(next.gross));
+              setNetInput(String(next.netInput));
+            }}
           />
 
           <View style={styles.twoCol}>
