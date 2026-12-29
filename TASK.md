@@ -1,11 +1,11 @@
-# 4.8B Premium Native Experience Refinement
+# 4.8B Premium Native Experience Refinement (Swiss Clarity)
 
-PR #34 (`c7a8a9d`) merged в `main`. Владелец протестировал Alpine Glass 3.0 на физическом iPhone (Expo Go) и передал список UX/layout-проблем: переполнение сумм и итогов групп в Budget, обрезка длинных подписей и опций сортировки, переполнение `BottomSheet` и футеров, перекрытие контента нижним доком, избыточная текстовая/жирная плотность и вложенные карточки, «десктопный» вид Payroll/Settings, недостаточно плавные жесты/анимации.
+PR #34 (`c7a8a9d`, Alpine Glass 3.0) merged в `main`. Владелец протестировал сборку на физическом iPhone (Expo Go) и запросил глубокую доработку UX, визуальной иерархии, анимаций и жестов.
 
-Ветка: `feat/module-4-8b-ux-refinement`. Направление: **Swiss Clarity** (нативный iOS/Revolut стиль без глобальной шапки и технических переключателей, `BlurView` только на плавающем хроме, `react-native-pager-view@9.0.7`, inline hold-to-reverse 1000 мс с кольцевым SVG-прогрессом). Без изменений PWA, `js/core/`, схемы SQLite и финансовых формул.
+Ветка: `feat/module-4-8b-ux-refinement`. Направление: **Swiss Clarity** ([docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md)). Без изменений PWA, `sw.js`, `js/core/`, схемы SQLite и финансовых формул.
 
-- [x] Checkpoint 1 · Ветка, `react-native-pager-view@9.0.7`, `hold-payment-logic.mjs`, `gesture-logic.mjs`, `shell-helpers.mjs`, кеширование `Intl`, `theme.js`, `GlassCard.js`, `DesignSystem.js`, `PaymentHoldButton.js`, unit-тесты (`3551af1`).
-- [x] Checkpoint 2 · `App.js` (без глобального хедера, `PagerView`, скрытие дока на подэкранах/клавиатуре, `route === 'payroll'`), редизайн `HomeScreen` и `BudgetScreen` (`3f72676`).
-- [x] Checkpoint 3 · Редизайн `ExpensesScreen` (быстрые фильтры, 2×2 KPI, `RadioList` сортировки/фильтров, топ-3 недавних категорий, inline hold-to-reverse), `MoreScreen`, `PlanningScreens` (`Historie`, `Sparziele`), иконка `undo`.
-- [ ] Checkpoint 4 · Нативный `SettingsScreen` (язык и тема здесь, без `Glass-Qualität`/`Haptics`/`Swipe`), выделенный `PayrollEditor` (`route === 'payroll'`), `CategorySettings`, `SettingsInfo`, `OnboardingFlow`.
-- [ ] Checkpoint 5 · Интегрированный UX-аудит, обновление `docs/DESIGN-SYSTEM.md`, `ROADMAP.md` (пункт про автоматизированное emulator/visual regression тестирование), `ARCHITECTURE.md`, `docs/NATIVE-PWA-PARITY.md`, `docs/history/PROJECT-log.md`, `HANDOFF.md`, полный прогон `npm run test:unit`, `EXPO_OFFLINE=1 npm run export`, `git diff --check` и один PR.
+- [x] Checkpoint 1 · Ветка, `react-native-pager-view@9.0.7`, `hold-payment-logic.mjs`, `dockProgressToOffset`, подмаршрут `'payroll'`, кеширование `Intl`, `theme.js`, `GlassCard.js`, `PaymentHoldButton.js`, `DesignSystem.js`, `NativeForm.js`, unit-тесты (`3551af1`).
+- [x] Checkpoint 2 · `App.js` (без глобальной шапки, нативный `PagerView`, скрытие дока на подэкранах/клавиатуре, `route === 'payroll'`), редизайн `HomeScreen` и `BudgetScreen` (`3f72676`).
+- [x] Checkpoint 3 · Редизайн `ExpensesScreen`, `MoreScreen`, `PlanningScreens`, иконка `undo` (`01c52f1`).
+- [x] Checkpoint 4 · `SettingsScreen`, выделенный `PayrollEditor`, `CategorySettings`, `SettingsInfo`, `OnboardingFlow` + аудит-правки скролла, клавиатуры `BottomSheet`, `pressRetentionOffset`, возврата boolean, дублей хаптики и весов `'700'` (`48431a1`).
+- [x] Checkpoint 5 · Обновление документации (`DESIGN-SYSTEM.md`, `ROADMAP.md` с будущим пунктом эмуляторного/визуального тестирования, `ARCHITECTURE.md`, `NATIVE-PWA-PARITY.md`, `PROJECT-log.md`), финальные проверки и один PR (ожидает ручной проверки на физическом iPhone).
