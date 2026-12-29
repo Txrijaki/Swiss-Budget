@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
+  Keyboard,
   KeyboardAvoidingView,
   LayoutAnimation,
   Modal,
@@ -11,36 +12,18 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { haptics } from '../haptics';
 import { RADIUS, SPACING, SPRING, TABULAR, TOUCH_MIN, TYPOGRAPHY } from '../theme';
 import { AppIcon } from './Icons';
 
 export function AlpineBackdrop({ theme, children }) {
-  const lite = Boolean(theme?.liteGlass);
   return (
     <View style={[styles.flex1, { backgroundColor: theme.bg }]}>
-      {!lite ? (
-        <>
-          <LinearGradient
-            colors={[theme.bgStart, theme.bgMid, theme.bgEnd]}
-            start={{ x: 0.1, y: 0 }}
-            end={{ x: 0.9, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
-          <LinearGradient
-            colors={[theme.bgGlow + (theme.mode === 'dark' ? '66' : 'aa'), 'transparent']}
-            start={{ x: 1, y: 0 }}
-            end={{ x: 0.25, y: 0.55 }}
-            style={styles.topGlow}
-            pointerEvents="none"
-          />
-        </>
-      ) : null}
       {children}
     </View>
   );
@@ -54,7 +37,7 @@ export function PressableScale({
   style,
   theme,
   haptic,
-  scaleTo = 0.97,
+  scaleTo = 0.975,
   accessibilityRole = 'button',
   accessibilityLabel,
   accessibilityState,
@@ -71,7 +54,7 @@ export function PressableScale({
     Animated.spring(scale, {
       toValue: target,
       tension: 340,
-      friction: 22,
+      friction: 24,
       useNativeDriver: true,
     }).start();
   }
@@ -147,7 +130,7 @@ export function PillButton({
   } else if (resolvedVariant === 'danger') {
     bg = theme.dangerSoft;
     fg = theme.danger;
-    borderColor = theme.danger + '33';
+    borderColor = theme.danger + '28';
   } else if (resolvedVariant === 'ghost') {
     bg = 'transparent';
     fg = theme.accent;
@@ -157,7 +140,7 @@ export function PillButton({
   } else if (resolvedVariant === 'surface') {
     bg = theme.panel;
     fg = theme.ink;
-    borderColor = theme.line;
+    borderColor = theme.cardBorder ?? theme.line;
   }
 
   return (
@@ -174,8 +157,8 @@ export function PillButton({
         {
           backgroundColor: bg,
           borderColor,
-          borderWidth: borderColor !== 'transparent' ? 1 : 0,
-          opacity: disabled ? 0.45 : 1,
+          borderWidth: borderColor !== 'transparent' ? StyleSheet.hairlineWidth : 0,
+          opacity: disabled ? 0.42 : 1,
         },
         style,
       ]}
@@ -188,6 +171,8 @@ export function PillButton({
           {label ? (
             <Text
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
               style={[compact ? styles.pillTextCompact : styles.pillText, { color: fg }, textStyle]}
             >
               {label}
@@ -232,7 +217,7 @@ export function SegmentedControl({
 
   const trackBg = inverted ? 'rgba(255,255,255,0.14)' : theme.soft;
   const thumbBg = inverted ? 'rgba(255,255,255,0.96)' : theme.surfaceElevated;
-  const activeInk = inverted ? '#102442' : theme.ink;
+  const activeInk = inverted ? '#0f2340' : theme.ink;
   const idleInk = inverted ? 'rgba(246,250,255,0.82)' : theme.muted;
 
   return (
@@ -244,8 +229,8 @@ export function SegmentedControl({
         compact ? styles.segCompact : styles.segRegular,
         {
           backgroundColor: trackBg,
-          borderColor: inverted ? 'rgba(255,255,255,0.22)' : theme.line,
-          opacity: disabled ? 0.55 : 1,
+          borderColor: inverted ? 'rgba(255,255,255,0.18)' : theme.line,
+          opacity: disabled ? 0.5 : 1,
         },
         style,
       ]}
@@ -282,9 +267,11 @@ export function SegmentedControl({
           >
             <Text
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.82}
               style={[
                 compact ? styles.segTextCompact : styles.segText,
-                { color: active ? activeInk : idleInk, fontWeight: active ? '700' : '600' },
+                { color: active ? activeInk : idleInk, fontWeight: active ? '600' : '500' },
               ]}
             >
               {label}
@@ -292,6 +279,224 @@ export function SegmentedControl({
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+// Section header positioned outside grouped cards (iOS/Revolut style).
+// Guarantees zero horizontal overflow even with long Russian labels and large CHF totals.
+export function SectionHeaderRow({ title, right, rightColor, theme, style }) {
+  return (
+    <View style={[styles.sectionHeaderRow, style]}>
+      <Text
+        accessibilityRole="header"
+        numberOfLines={2}
+        style={[styles.sectionHeaderTitle, { color: theme.muted }]}
+      >
+        {title}
+      </Text>
+      {right ? (
+        <Text
+          numberOfLines={1}
+          style={[styles.sectionHeaderRight, TABULAR, { color: rightColor ?? theme.muted }]}
+        >
+          {right}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+// Clean inset-divider row for native grouped lists.
+export function ListRow({
+  theme,
+  left,
+  title,
+  subtitle,
+  value,
+  valueColor,
+  accessory = 'chevron',
+  onPress,
+  disabled,
+  showDivider = true,
+  hasIcon = false,
+  titleNumberOfLines = 1,
+  danger = false,
+  rightSlot,
+}) {
+  const inner = (
+    <View style={styles.listRowInner}>
+      {left ? <View style={styles.listRowLeft}>{left}</View> : null}
+      <View style={styles.listRowTextCol}>
+        <Text
+          numberOfLines={titleNumberOfLines}
+          style={[styles.listRowTitle, { color: danger ? theme.danger : theme.ink }]}
+        >
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text numberOfLines={2} style={[styles.listRowSub, { color: theme.muted }]}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+      <View style={styles.listRowRight}>
+        {value ? (
+          <Text
+            numberOfLines={1}
+            style={[styles.listRowValue, TABULAR, { color: valueColor ?? theme.muted }]}
+          >
+            {value}
+          </Text>
+        ) : null}
+        {rightSlot}
+        {accessory === 'chevron' ? (
+          <AppIcon name="chevron-right" size={16} color={theme.muted} />
+        ) : accessory === 'lock' ? (
+          <AppIcon name="lock" size={15} color={theme.muted} />
+        ) : accessory === 'check' ? (
+          <AppIcon name="check" size={17} color={theme.accent} strokeWidth={2.5} />
+        ) : null}
+      </View>
+    </View>
+  );
+
+  return (
+    <View>
+      {onPress ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: Boolean(disabled) }}
+          disabled={disabled}
+          onPress={() => {
+            if (!disabled) {
+              haptics.selection();
+              onPress();
+            }
+          }}
+          style={({ pressed }) => [
+            styles.listRowTouch,
+            pressed && { backgroundColor: theme.soft },
+            disabled && { opacity: 0.5 },
+          ]}
+        >
+          {inner}
+        </Pressable>
+      ) : (
+        <View style={styles.listRowTouch}>{inner}</View>
+      )}
+      {showDivider ? (
+        <View
+          style={[
+            styles.insetDivider,
+            { backgroundColor: theme.line, marginLeft: hasIcon ? 62 : 16 },
+          ]}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+// Full-width selectable radio list eliminating truncation on sort/filter/tax/permit options.
+export function RadioList({ theme, options, value, onChange, disabled, style }) {
+  return (
+    <View
+      accessibilityRole="radiogroup"
+      style={[
+        styles.radioWrap,
+        { backgroundColor: theme.panel, borderColor: theme.cardBorder ?? theme.line },
+        style,
+      ]}
+    >
+      {options.map(([key, label, subtitle], idx) => {
+        const active = key === value;
+        const isLast = idx === options.length - 1;
+        return (
+          <View key={String(key)}>
+            <Pressable
+              accessibilityRole="radio"
+              accessibilityState={{ checked: active, disabled: Boolean(disabled) }}
+              disabled={disabled}
+              onPress={() => {
+                if (!disabled && !active) {
+                  haptics.selection();
+                  onChange(key);
+                }
+              }}
+              style={({ pressed }) => [
+                styles.radioRow,
+                active && { backgroundColor: theme.accentSoft },
+                pressed && !active && { backgroundColor: theme.soft },
+                disabled && { opacity: 0.5 },
+              ]}
+            >
+              <View style={styles.listRowTextCol}>
+                <Text
+                  numberOfLines={2}
+                  style={[
+                    styles.radioLabel,
+                    { color: active ? theme.accent : theme.ink, fontWeight: active ? '600' : '400' },
+                  ]}
+                >
+                  {label}
+                </Text>
+                {subtitle ? (
+                  <Text numberOfLines={2} style={[styles.listRowSub, { color: theme.muted }]}>
+                    {subtitle}
+                  </Text>
+                ) : null}
+              </View>
+              {active ? <AppIcon name="check" size={18} color={theme.accent} strokeWidth={2.5} /> : null}
+            </Pressable>
+            {!isLast ? <View style={[styles.insetDivider, { backgroundColor: theme.line, marginLeft: 14 }]} /> : null}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+// Minimal iOS-style native subscreen header respecting Safe Area top inset.
+export function SubscreenHeader({ theme, title, backLabel, onBack, right }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      style={[
+        styles.subBar,
+        {
+          paddingTop: insets.top + 6,
+          backgroundColor: theme.bg,
+          borderBottomColor: theme.line,
+        },
+      ]}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={backLabel}
+        hitSlop={8}
+        onPress={() => {
+          haptics.selection();
+          onBack?.();
+        }}
+        style={styles.subBarBack}
+      >
+        <AppIcon name="chevron-left" size={22} color={theme.accent} strokeWidth={2.2} />
+        {backLabel ? (
+          <Text numberOfLines={1} style={[styles.subBarBackText, { color: theme.accent }]}>
+            {backLabel}
+          </Text>
+        ) : null}
+      </Pressable>
+
+      <Text
+        accessibilityRole="header"
+        numberOfLines={1}
+        style={[styles.subBarTitle, { color: theme.ink }]}
+      >
+        {title}
+      </Text>
+
+      <View style={styles.subBarRight}>{right}</View>
     </View>
   );
 }
@@ -336,9 +541,9 @@ export function CollapsibleSection({
         ]}
       >
         <View style={styles.collapseLeft}>
-          {icon ? <AppIcon name={icon} size={18} color={expanded ? theme.accent : theme.muted} /> : null}
-          <View style={styles.flex1}>
-            <Text style={[styles.collapseTitle, { color: theme.ink }]} numberOfLines={1}>
+          {icon ? <AppIcon name={icon} size={17} color={expanded ? theme.accent : theme.muted} /> : null}
+          <View style={styles.listRowTextCol}>
+            <Text style={[styles.collapseTitle, { color: theme.ink }]} numberOfLines={2}>
               {title}
             </Text>
             {subtitle ? (
@@ -366,21 +571,37 @@ export function CollapsibleSection({
   );
 }
 
+// Bottom sheet with explicit window-based maxHeight, flexShrink ScrollView,
+// optional headerAction, and keyboard-aware sticky footer so buttons never clip.
 export function BottomSheet({
   visible,
   theme,
   title,
   subtitle,
+  headerAction,
   onClose,
   footer,
   children,
   closeLabel = 'Close',
 }) {
   const insets = useSafeAreaInsets();
+  const { height: winHeight } = useWindowDimensions();
+  const [kbOpen, setKbOpen] = useState(false);
   const translateY = useRef(new Animated.Value(0)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
   const sheetY = useRef(new Animated.Value(48)).current;
   const reduceMotion = Boolean(theme?.reduceMotion);
+
+  useEffect(() => {
+    const sEv = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hEv = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const sSub = Keyboard.addListener(sEv, () => setKbOpen(true));
+    const hSub = Keyboard.addListener(hEv, () => setKbOpen(false));
+    return () => {
+      sSub.remove();
+      hSub.remove();
+    };
+  }, []);
 
   useEffect(() => {
     if (!visible) return;
@@ -393,7 +614,7 @@ export function BottomSheet({
     backdropOpacity.setValue(0);
     sheetY.setValue(48);
     Animated.parallel([
-      Animated.timing(backdropOpacity, { toValue: 1, duration: 190, useNativeDriver: true }),
+      Animated.timing(backdropOpacity, { toValue: 1, duration: 180, useNativeDriver: true }),
       Animated.spring(sheetY, { toValue: 0, ...SPRING.sheet }),
     ]).start();
   }, [visible, reduceMotion, backdropOpacity, sheetY, translateY]);
@@ -409,7 +630,7 @@ export function BottomSheet({
         if (gs.dy > 0) translateY.setValue(gs.dy);
       },
       onPanResponderRelease: (_, gs) => {
-        if (gs.dy > 95 || gs.vy > 0.65) {
+        if (gs.dy > 90 || gs.vy > 0.6) {
           haptics.impactLight();
           onCloseRef.current?.();
         } else {
@@ -422,6 +643,8 @@ export function BottomSheet({
   if (!visible) return null;
 
   const useBlur = Boolean(theme?.glassQuality?.useBlur && !theme?.liteGlass);
+  const sheetMaxHeight = Math.max(260, Math.round(winHeight * 0.88) - insets.top);
+  const bottomPad = kbOpen ? 10 : Math.max(insets.bottom, 14);
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
@@ -443,10 +666,11 @@ export function BottomSheet({
           style={[
             styles.sheetSurface,
             {
+              maxHeight: sheetMaxHeight,
               backgroundColor: theme.liteGlass ? theme.panel : theme.glass,
               borderColor: theme.glassBorder,
               shadowColor: theme.shadowColor,
-              paddingBottom: Math.max(insets.bottom, 14),
+              paddingBottom: bottomPad,
               transform: [{ translateY: Animated.add(sheetY, translateY) }],
             },
           ]}
@@ -462,7 +686,7 @@ export function BottomSheet({
           <View {...panResponder.panHandlers} style={styles.sheetHandleZone}>
             <View style={[styles.sheetHandle, { backgroundColor: theme.lineStrong }]} />
             <View style={styles.sheetHeaderRow}>
-              <View style={styles.flex1}>
+              <View style={styles.listRowTextCol}>
                 <Text accessibilityRole="header" style={[styles.sheetTitle, { color: theme.ink }]} numberOfLines={2}>
                   {title}
                 </Text>
@@ -472,6 +696,7 @@ export function BottomSheet({
                   </Text>
                 ) : null}
               </View>
+              {headerAction}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={closeLabel}
@@ -488,6 +713,7 @@ export function BottomSheet({
           </View>
 
           <ScrollView
+            style={styles.sheetScroll}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.sheetBody}
@@ -506,55 +732,6 @@ export function BottomSheet({
   );
 }
 
-export function PaymentCheckButton({
-  checked,
-  disabled,
-  theme,
-  onPress,
-  accessibilityLabel,
-}) {
-  const scale = useRef(new Animated.Value(1)).current;
-  const prevChecked = useRef(checked);
-
-  useEffect(() => {
-    if (prevChecked.current !== checked) {
-      prevChecked.current = checked;
-      if (!theme?.reduceMotion) {
-        scale.setValue(0.76);
-        Animated.spring(scale, { toValue: 1, ...SPRING.pop }).start();
-      }
-    }
-  }, [checked, theme?.reduceMotion, scale]);
-
-  return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: Boolean(checked), disabled: Boolean(disabled) }}
-      accessibilityLabel={accessibilityLabel}
-      disabled={disabled}
-      hitSlop={4}
-      onPress={() => {
-        if (!disabled) onPress?.();
-      }}
-      style={styles.checkTouch}
-    >
-      <Animated.View
-        style={[
-          styles.checkCircle,
-          {
-            backgroundColor: checked ? theme.positive : 'transparent',
-            borderColor: checked ? theme.positive : disabled ? theme.line : theme.accent,
-            opacity: disabled && !checked ? 0.45 : 1,
-            transform: [{ scale }],
-          },
-        ]}
-      >
-        {checked ? <AppIcon name="check" size={16} color="#ffffff" strokeWidth={2.6} /> : null}
-      </Animated.View>
-    </Pressable>
-  );
-}
-
 export function AnimatedBalance({ value, theme, style, color }) {
   const opacity = useRef(new Animated.Value(1)).current;
   const offsetY = useRef(new Animated.Value(0)).current;
@@ -568,10 +745,10 @@ export function AnimatedBalance({ value, theme, style, color }) {
       offsetY.setValue(0);
       return;
     }
-    opacity.setValue(0.25);
-    offsetY.setValue(6);
+    opacity.setValue(0.3);
+    offsetY.setValue(5);
     Animated.parallel([
-      Animated.timing(opacity, { toValue: 1, duration: 220, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 1, duration: 200, useNativeDriver: true }),
       Animated.spring(offsetY, { toValue: 0, ...SPRING.snappy }),
     ]).start();
   }, [value, theme?.reduceMotion, opacity, offsetY]);
@@ -580,7 +757,7 @@ export function AnimatedBalance({ value, theme, style, color }) {
     <Animated.Text
       numberOfLines={1}
       adjustsFontSizeToFit
-      minimumFontScale={0.72}
+      minimumFontScale={0.68}
       style={[
         TYPOGRAPHY.heroAmount,
         TABULAR,
@@ -593,7 +770,7 @@ export function AnimatedBalance({ value, theme, style, color }) {
   );
 }
 
-export function ProgressBar({ percent, theme, height = 8, color, style, accessibilityLabel }) {
+export function ProgressBar({ percent, theme, height = 6, color, style, accessibilityLabel }) {
   if (percent === null || percent === undefined || !Number.isFinite(percent)) return null;
   const clamped = Math.min(100, Math.max(0, percent));
   const over = percent > 100;
@@ -620,7 +797,7 @@ export function ProgressBar({ percent, theme, height = 8, color, style, accessib
 export function ScreenHeader({ kicker, title, theme, right }) {
   return (
     <View style={styles.screenHeader}>
-      <View style={styles.flex1}>
+      <View style={styles.listRowTextCol}>
         {kicker ? <Text style={[TYPOGRAPHY.kicker, { color: theme.accent }]}>{kicker}</Text> : null}
         <Text accessibilityRole="header" style={[TYPOGRAPHY.screenTitle, { color: theme.ink }]} numberOfLines={1}>
           {title}
@@ -634,7 +811,7 @@ export function ScreenHeader({ kicker, title, theme, right }) {
 export function SectionHeader({ title, subtitle, theme, right }) {
   return (
     <View style={styles.sectionHeader}>
-      <View style={styles.flex1}>
+      <View style={styles.listRowTextCol}>
         <Text accessibilityRole="header" style={[TYPOGRAPHY.sectionTitle, { color: theme.ink }]} numberOfLines={1}>
           {title}
         </Text>
@@ -653,7 +830,7 @@ export function EmptyState({ icon = 'sparkles', title, hint, actionLabel, onActi
   return (
     <View style={styles.emptyWrap}>
       <View style={[styles.emptyIcon, { backgroundColor: theme.soft }]}>
-        <AppIcon name={icon} size={24} color={theme.accent} />
+        <AppIcon name={icon} size={22} color={theme.muted} />
       </View>
       <Text style={[TYPOGRAPHY.bodyStrong, { color: theme.ink, textAlign: 'center' }]}>{title}</Text>
       {hint ? (
@@ -676,7 +853,7 @@ export function LoadingState({ theme, rows = 3 }) {
     }
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 0.9, duration: 700, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.85, duration: 700, useNativeDriver: true }),
         Animated.timing(pulse, { toValue: 0.45, duration: 700, useNativeDriver: true }),
       ]),
     );
@@ -692,7 +869,7 @@ export function LoadingState({ theme, rows = 3 }) {
           style={[
             styles.skeletonBar,
             {
-              height: i === 0 ? 110 : 54,
+              height: i === 0 ? 116 : 56,
               backgroundColor: theme.soft,
               opacity: pulse,
             },
@@ -705,22 +882,21 @@ export function LoadingState({ theme, rows = 3 }) {
 
 const styles = StyleSheet.create({
   flex1: { flex: 1 },
-  topGlow: { position: 'absolute', top: 0, left: 0, right: 0, height: 340 },
   pillBtn: { borderRadius: RADIUS.pill, justifyContent: 'center', alignItems: 'center' },
   pillBtnRegular: { minHeight: TOUCH_MIN, paddingHorizontal: 16, paddingVertical: 10 },
-  pillBtnCompact: { minHeight: 38, paddingHorizontal: 12, paddingVertical: 8 },
+  pillBtnCompact: { minHeight: 38, paddingHorizontal: 12, paddingVertical: 7 },
   pillInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  pillText: { fontSize: 14, fontWeight: '700' },
-  pillTextCompact: { fontSize: 13, fontWeight: '700' },
+  pillText: { fontSize: 14, fontWeight: '600' },
+  pillTextCompact: { fontSize: 13, fontWeight: '600' },
   segTrack: {
     flexDirection: 'row',
     borderRadius: RADIUS.pill,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: 3,
     position: 'relative',
     alignItems: 'center',
   },
-  segRegular: { minHeight: TOUCH_MIN },
+  segRegular: { minHeight: TOUCH_MIN - 2 },
   segCompact: { minHeight: 36 },
   segThumb: {
     position: 'absolute',
@@ -728,9 +904,9 @@ const styles = StyleSheet.create({
     top: 3,
     bottom: 3,
     borderRadius: RADIUS.pill,
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 5,
+    shadowOffset: { width: 0, height: 1 },
     elevation: 2,
   },
   segItem: {
@@ -743,6 +919,85 @@ const styles = StyleSheet.create({
   },
   segText: { fontSize: 13 },
   segTextCompact: { fontSize: 12 },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 6,
+    marginTop: 6,
+    marginBottom: -4,
+  },
+  sectionHeaderTitle: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+  },
+  sectionHeaderRight: {
+    flexShrink: 0,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  listRowTouch: {
+    minHeight: 54,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    justifyContent: 'center',
+  },
+  listRowInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  listRowLeft: { flexShrink: 0 },
+  listRowTextCol: { flex: 1, minWidth: 0 },
+  listRowTitle: { fontSize: 15, fontWeight: '500', lineHeight: 20 },
+  listRowSub: { fontSize: 13, fontWeight: '400', marginTop: 1, lineHeight: 17 },
+  listRowRight: {
+    flexShrink: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  listRowValue: { fontSize: 15, fontWeight: '600' },
+  insetDivider: { height: StyleSheet.hairlineWidth },
+  radioWrap: {
+    borderRadius: RADIUS.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  radioRow: {
+    minHeight: TOUCH_MIN + 4,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  radioLabel: { fontSize: 15, lineHeight: 20 },
+  subBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingBottom: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 8,
+  },
+  subBarBack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: TOUCH_MIN - 4,
+    paddingRight: 6,
+    maxWidth: 128,
+  },
+  subBarBackText: { fontSize: 16, fontWeight: '500' },
+  subBarTitle: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '600', letterSpacing: -0.2 },
+  subBarRight: { minWidth: 64, alignItems: 'flex-end' },
   collapseWrap: { gap: 8 },
   collapseHeader: {
     minHeight: TOUCH_MIN,
@@ -754,24 +1009,23 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
   },
-  collapseLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  collapseRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  collapseTitle: { fontSize: 14, fontWeight: '700' },
+  collapseLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  collapseRight: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  collapseTitle: { fontSize: 14, fontWeight: '600' },
   collapseSub: { fontSize: 12, marginTop: 1 },
   collapseBody: { gap: 10, paddingTop: 2 },
   badgePill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: RADIUS.pill },
-  badgeText: { fontSize: 11, fontWeight: '700' },
+  badgeText: { fontSize: 11, fontWeight: '600' },
   sheetRoot: { flex: 1, justifyContent: 'flex-end' },
   sheetSurface: {
     borderTopLeftRadius: RADIUS.sheet,
     borderTopRightRadius: RADIUS.sheet,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: 0,
-    maxHeight: '90%',
     overflow: 'hidden',
-    shadowOpacity: 0.25,
-    shadowRadius: 28,
-    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.22,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: -6 },
     elevation: 16,
   },
   sheetHandleZone: {
@@ -780,54 +1034,43 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.sm,
   },
   sheetHandle: {
-    width: 40,
+    width: 38,
     height: 4.5,
     borderRadius: 3,
     alignSelf: 'center',
-    marginBottom: 12,
+    marginBottom: 10,
   },
   sheetHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
-  sheetTitle: { fontSize: 19, fontWeight: '800', letterSpacing: -0.3 },
+  sheetTitle: { fontSize: 18, fontWeight: '700', letterSpacing: -0.3 },
   sheetSub: { fontSize: 12, marginTop: 2 },
   sheetCloseBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  sheetScroll: {
+    flexShrink: 1,
   },
   sheetBody: {
     paddingHorizontal: SPACING.lg,
     paddingTop: 6,
-    paddingBottom: SPACING.lg,
+    paddingBottom: SPACING.md,
     gap: 12,
   },
   sheetFooter: {
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: SPACING.lg,
     paddingTop: 12,
-    paddingBottom: 4,
+    paddingBottom: 2,
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: 8,
-  },
-  checkTouch: {
-    width: TOUCH_MIN,
-    height: TOUCH_MIN,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  checkCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 2,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   progressTrack: {
     borderRadius: RADIUS.pill,
@@ -838,12 +1081,12 @@ const styles = StyleSheet.create({
   },
   screenHeader: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
     paddingHorizontal: 2,
   },
-  screenHeaderRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  screenHeaderRight: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -858,12 +1101,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   emptyIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 18,
+    width: 48,
+    height: 48,
+    borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 4,
+    marginBottom: 2,
   },
   loadingWrap: { gap: 12 },
   skeletonBar: { borderRadius: RADIUS.card },

@@ -475,16 +475,24 @@ export function categoryLabel(id, lang) {
   return id?.replace(/^(sys-|budget-)/, '') || '—';
 }
 
+const chfFmtCache = new Map();
+
 export function formatChf(rappen, lang = 'de') {
   if (rappen == null || !Number.isFinite(rappen)) return '—';
   const chf = rappen / 100;
   try {
-    return new Intl.NumberFormat(lang === 'ru' ? 'ru-CH' : 'de-CH', {
-      style: 'currency',
-      currency: 'CHF',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(chf);
+    const locale = lang === 'ru' ? 'ru-CH' : 'de-CH';
+    let fmt = chfFmtCache.get(locale);
+    if (!fmt) {
+      fmt = new Intl.NumberFormat(locale, {
+        style: 'currency',
+        currency: 'CHF',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+      chfFmtCache.set(locale, fmt);
+    }
+    return fmt.format(chf);
   } catch {
     return `CHF ${chf.toFixed(2)}`;
   }

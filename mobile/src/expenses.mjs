@@ -53,10 +53,16 @@ export function prepareCategory(profile, categories, lang, item) {
   return true;
 }
 
+const dateFmtCache = new Map();
+
 export function formatDate(date, lang) {
-  return new Intl.DateTimeFormat(lang === 'ru' ? 'ru-CH' : 'de-CH', {
-    dateStyle: 'medium', timeZone: 'UTC',
-  }).format(new Date(date + 'T00:00:00Z'));
+  const locale = lang === 'ru' ? 'ru-CH' : 'de-CH';
+  let fmt = dateFmtCache.get(locale);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+    dateFmtCache.set(locale, fmt);
+  }
+  return fmt.format(new Date(date + 'T00:00:00Z'));
 }
 
 export function newId(prefix) {
