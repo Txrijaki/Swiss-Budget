@@ -19,7 +19,6 @@ export const MoreScreen = memo(function MoreScreen({
 }) {
   const w = tr(lang);
   const pf = w.profile;
-  const ru = lang === 'ru';
 
   const profileHistory = profile
     ? history.filter((row) => row.profileId === profile.id)
@@ -35,8 +34,8 @@ export const MoreScreen = memo(function MoreScreen({
       route: 'history',
       title: w.tabs.history,
       subtitle: profileHistory.length
-        ? `${formatChf(totalSaved, lang)} · ${profileHistory.length} ${ru ? 'мес.' : 'Mt.'}`
-        : ru ? 'Фактические накопления и снимки' : 'Ersparnisse & Monatssnapshots',
+        ? `${formatChf(totalSaved, lang)} · ${profileHistory.length} ${w.more.monthsShort}`
+        : w.more.historyFallbackSub,
       icon: 'history',
       color: '#2d68b8',
     },
@@ -45,15 +44,15 @@ export const MoreScreen = memo(function MoreScreen({
       title: w.tabs.goals,
       subtitle: profile?.goal?.name
         ? `${profile.goal.name}${goalPct != null ? ` · ${goalPct}%` : ''}`
-        : ru ? 'Цели и прогноз срока' : 'Sparziel & ETA',
+        : w.more.goalsFallbackSub,
       icon: 'goals',
       color: '#126b50',
     },
     {
       route: 'settings',
       title: w.tabs.settings,
-      subtitle: `${lang.toUpperCase()} · ${themeMode === 'dark' ? w.dark : themeMode === 'system' ? 'System' : w.light} · ${
-        profile?.payroll?.enabled ? 'Payroll' : (ru ? 'Базовая модель' : 'Basismodell')
+      subtitle: `${lang.toUpperCase()} · ${themeMode === 'dark' ? w.dark : themeMode === 'system' ? w.common.system : w.light} · ${
+        profile?.payroll?.enabled ? w.common.payroll : w.common.basicModel
       }`,
       icon: 'settings',
       color: '#5b67ca',
@@ -91,7 +90,7 @@ export const MoreScreen = memo(function MoreScreen({
             </View>
             <View style={[styles.switchPill, { backgroundColor: theme.soft }]}>
               <Text style={[styles.switchText, { color: theme.accent }]} numberOfLines={1}>
-                {ru ? 'Сменить' : 'Wechseln'}
+                {w.more.switchProfile}
               </Text>
               <AppIcon name="chevron-right" size={14} color={theme.accent} />
             </View>
@@ -123,7 +122,7 @@ export const MoreScreen = memo(function MoreScreen({
 
 export function MoreSubscreenHeader({ theme, lang, title, onBack }) {
   const m = tr(lang).moreHub;
-  const label = m.backToMore.replace(/^←\s*/, '');
+  const label = m.backToMore;
   return (
     <View style={styles.subHeader}>
       <Pressable
@@ -140,18 +139,6 @@ export function MoreSubscreenHeader({ theme, lang, title, onBack }) {
       <Text accessibilityRole="header" style={[styles.subTitle, { color: theme.ink }]} numberOfLines={1}>
         {title}
       </Text>
-    </View>
-  );
-}
-
-export function MoreSubscreenPlaceholder({ theme, lang, title, onBack }) {
-  const m = tr(lang).moreHub;
-  return (
-    <View style={styles.stack}>
-      <MoreSubscreenHeader theme={theme} lang={lang} title={title} onBack={onBack} />
-      <GlassCard theme={theme}>
-        <Text style={[styles.placeholderText, { color: theme.muted }]}>{m.scheduled48a6}</Text>
-      </GlassCard>
     </View>
   );
 }

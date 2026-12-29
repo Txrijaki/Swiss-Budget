@@ -10,6 +10,7 @@ import {
   weekdayLabels,
 } from '../date-picker-logic.mjs';
 import { haptics } from '../haptics';
+import { formatDateUtc, tr } from '../i18n';
 import { RADIUS, TABULAR, TOUCH_MIN } from '../theme';
 import { BottomSheet, PillButton } from './DesignSystem';
 import { AppIcon } from './Icons';
@@ -26,7 +27,7 @@ export function MonthPickerSheet({
   onClear,
   onClose,
 }) {
-  const ru = lang === 'ru';
+  const c = tr(lang).common;
   const current = zurichDate().slice(0, 7);
   const initialYear = validMonth(value) ? Number(value.slice(0, 4)) : Number(current.slice(0, 4));
   const [year, setYear] = useState(initialYear);
@@ -43,17 +44,17 @@ export function MonthPickerSheet({
     <BottomSheet
       visible={visible}
       theme={theme}
-      title={title ?? (ru ? 'Выбрать месяц' : 'Monat wählen')}
+      title={title ?? c.selectMonth}
       subtitle={validMonth(value) ? formatMonthLong(value, lang) : undefined}
       onClose={onClose}
-      closeLabel={ru ? 'Закрыть' : 'Schliessen'}
+      closeLabel={c.close}
       footer={
         <>
           {allowClear && onClear ? (
             <PillButton
               theme={theme}
               variant="ghost"
-              label={ru ? 'Очистить' : 'Leeren'}
+              label={c.clear}
               onPress={() => { onClear(); onClose(); }}
               style={{ flex: 1 }}
             />
@@ -62,7 +63,7 @@ export function MonthPickerSheet({
             <PillButton
               theme={theme}
               variant="tinted"
-              label={ru ? 'Текущий месяц' : 'Aktueller Monat'}
+              label={c.currentMonth}
               onPress={() => {
                 onSelect(current);
                 onClose();
@@ -76,7 +77,7 @@ export function MonthPickerSheet({
       <View style={styles.yearRow}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={ru ? 'Предыдущий год' : 'Vorheriges Jahr'}
+          accessibilityLabel={c.prevYear}
           onPress={() => { haptics.selection(); setYear((y) => Math.max(1970, y - 1)); }}
           style={[styles.stepBtn, { backgroundColor: theme.soft }]}
         >
@@ -85,7 +86,7 @@ export function MonthPickerSheet({
         <Text style={[styles.yearLabel, TABULAR, { color: theme.ink }]}>{year}</Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={ru ? 'Следующий год' : 'Nächstes Jahr'}
+          accessibilityLabel={c.nextYear}
           disabled={year >= maxYear}
           onPress={() => { haptics.selection(); setYear((y) => Math.min(maxYear, y + 1)); }}
           style={[styles.stepBtn, { backgroundColor: theme.soft, opacity: year >= maxYear ? 0.4 : 1 }]}
@@ -146,7 +147,7 @@ export function DatePickerSheet({
   onSelect,
   onClose,
 }) {
-  const ru = lang === 'ru';
+  const c = tr(lang).common;
   const today = zurichDate();
   const yesterday = shiftDate(today, -1);
   const initialMonth = validDate(value) ? value.slice(0, 7) : today.slice(0, 7);
@@ -170,10 +171,10 @@ export function DatePickerSheet({
     <BottomSheet
       visible={visible}
       theme={theme}
-      title={title ?? (ru ? 'Выбрать дату' : 'Datum wählen')}
-      subtitle={validDate(value) ? value : undefined}
+      title={title ?? c.selectDate}
+      subtitle={validDate(value) ? formatDateUtc(value, lang) : undefined}
       onClose={onClose}
-      closeLabel={ru ? 'Закрыть' : 'Schliessen'}
+      closeLabel={c.close}
       footer={
         <>
           <PillButton
@@ -181,7 +182,7 @@ export function DatePickerSheet({
             variant="ghost"
             compact
             icon="edit"
-            label={manualOpen ? (ru ? 'Календарь' : 'Kalender') : 'YYYY-MM-DD'}
+            label={manualOpen ? c.calendar : 'YYYY-MM-DD'}
             onPress={() => setManualOpen((v) => !v)}
           />
           {manualOpen ? (
@@ -190,7 +191,7 @@ export function DatePickerSheet({
               variant="primary"
               compact
               disabled={!canPickManual}
-              label={ru ? 'Применить' : 'Übernehmen'}
+              label={c.apply}
               onPress={() => {
                 onSelect(manualText);
                 onClose();
@@ -203,8 +204,8 @@ export function DatePickerSheet({
     >
       <View style={styles.quickRow}>
         {[
-          [ru ? 'Сегодня' : 'Heute', today],
-          [ru ? 'Вчера' : 'Gestern', yesterday],
+          [c.today, today],
+          [c.yesterday, yesterday],
         ].map(([label, d]) => {
           const allowed = checkAllowed(d);
           const active = value === d;
@@ -247,7 +248,7 @@ export function DatePickerSheet({
           <View style={styles.yearRow}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={ru ? 'Предыдущий месяц' : 'Vorheriger Monat'}
+              accessibilityLabel={c.prevMonth}
               onPress={() => { haptics.selection(); setViewMonth((m) => shiftMonth(m, -1)); }}
               style={[styles.stepBtn, { backgroundColor: theme.soft }]}
             >
@@ -258,7 +259,7 @@ export function DatePickerSheet({
             </Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={ru ? 'Следующий месяц' : 'Nächster Monat'}
+              accessibilityLabel={c.nextMonth}
               onPress={() => { haptics.selection(); setViewMonth((m) => shiftMonth(m, 1)); }}
               style={[styles.stepBtn, { backgroundColor: theme.soft }]}
             >
@@ -285,7 +286,7 @@ export function DatePickerSheet({
                 <Pressable
                   key={dateStr}
                   accessibilityRole="button"
-                  accessibilityLabel={dateStr}
+                  accessibilityLabel={formatDateUtc(dateStr, lang)}
                   accessibilityState={{ selected: active, disabled: !allowed }}
                   disabled={!allowed}
                   onPress={() => {

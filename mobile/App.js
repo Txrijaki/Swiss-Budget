@@ -33,7 +33,7 @@ import {
   zurichDate,
 } from './src/core';
 import { formatBackupError, makeBackupFilename } from './src/backup-helpers.mjs';
-import { shareBackupJson } from './src/backup-io';
+import { cleanupTemporaryBackupFiles, shareBackupJson } from './src/backup-io';
 import { BackupImportSheet } from './src/components/BackupSheet';
 import {
   StorageErrorBanner,
@@ -42,6 +42,7 @@ import {
 import {
   AlpineBackdrop,
   CollapsibleSection,
+  PillButton,
   PressableScale,
   SubscreenHeader,
 } from './src/components/DesignSystem';
@@ -53,7 +54,7 @@ import { PayrollEditor } from './src/components/PayrollEditor';
 import { ProfileSwitcherModal } from './src/components/ProfileSwitcherModal';
 import { dockProgressToOffset } from './src/gesture-logic.mjs';
 import { haptics } from './src/haptics';
-import { tr } from './src/i18n';
+import { normalizeLang, tr } from './src/i18n';
 import { BudgetScreen } from './src/screens/BudgetScreen';
 import { CategorySettings } from './src/components/CategorySettings';
 import { ExpensesScreen } from './src/screens/ExpensesScreen';
@@ -141,7 +142,7 @@ function SwissBudgetShell() {
   const dockIndicatorX = useRef(new Animated.Value(0)).current;
   const subTransition = useRef(new Animated.Value(1)).current;
 
-  const lang = appState?.lang === 'ru' ? 'ru' : 'de';
+  const lang = normalizeLang(appState?.lang);
   const themeMode = resolveTheme(appState, systemScheme);
   const appearance = appState?.nativeUi?.appearance ?? themeMode;
 
@@ -150,6 +151,11 @@ function SwissBudgetShell() {
     [themeMode, reduceTransparency, reduceMotion],
   );
   const w = tr(lang);
+  const onboardingDraftProfile = useMemo(
+    () => (creatingProfile ? newProfile(`draft-${Date.now()}`, lang) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [creatingProfile, appState?.profiles?.length],
+  );
 
   // Haptics are enabled automatically with platform-safe fallback (no manual toggle in UI).
   useEffect(() => {
@@ -219,15 +225,22 @@ function SwissBudgetShell() {
       } catch {
         if (!readGuardRef.current.isCurrent(token)) return;
         setPeriod(null);
-        setStorageError(tr(nextState.lang === 'ru' ? 'ru' : 'de').errors.readError);
+        setStorageError(tr(normalizeLang(nextState.lang)).errors.readError);
       }
     },
     [],
   );
 
-  // Initial SQLite open & load.
+  // Initial SQLite open & load (retryable without exposing raw exception paths).
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const retryLoadStore = useCallback(() => {
+    setLoadError('');
+    setLoadAttempt((n) => n + 1);
+  }, []);
+
   useEffect(() => {
     let mounted = true;
+    cleanupTemporaryBackupFiles().catch(() => {});
     openSqliteStore()
       .then(async (dbStore) => {
         if (!mounted) return;
@@ -239,14 +252,14 @@ function SwissBudgetShell() {
         setRecoveryInfo(recInfo ?? null);
         await reloadPeriod(dbStore, dbStore.state, initialMonth);
       })
-      .catch((error) => {
-        if (mounted) setLoadError(String(error?.message || error));
+      .catch(() => {
+        if (mounted) setLoadError('STARTUP_ERROR');
       });
     return () => {
       mounted = false;
       readGuardRef.current.invalidate();
     };
-  }, [reloadPeriod]);
+  }, [reloadPeriod, loadAttempt]);
 
   // Check Europe/Zurich month rollover on foreground resume and periodically.
   const checkMonthRollover = useCallback(async () => {
@@ -371,6 +384,7 @@ function SwissBudgetShell() {
         const y = scrollOffsetsRef.current[`${activeProfile.id}:${tab}`] ?? 0;
         map[tab].current?.scrollTo({ y, animated: false });
         if (tab === 'budget') budgetOffsetRef.current = y;
+        if (tab === 'expenses') expensesOffsetRef.current = y;
       }
     });
   }, [activeProfile?.id]);
@@ -518,11 +532,13 @@ function SwissBudgetShell() {
     [runMutation],
   );
 
-  const handleToggleLang = useCallback(async () => {
+  const handleChangeLang = useCallback(async (nextLang) => {
+    const normalized = normalizeLang(nextLang);
     haptics.selection();
     await runMutation(async (dbStore) => {
       const next = dbStore.state;
-      next.lang = next.lang === 'ru' ? 'de' : 'ru';
+      if (next.lang === normalized) return;
+      next.lang = normalized;
       await dbStore.save(next);
     }, '', { haptic: 'none' });
   }, [runMutation]);
@@ -539,8 +555,9 @@ function SwissBudgetShell() {
   );
 
   const handleReset = useCallback(() => {
+    const dict = I18N[lang] ?? I18N.de;
     requestHoldConfirm(
-      I18N[lang].confirmReset,
+      dict.confirmReset,
       async () => {
         const reset = newState();
         reset.lang = lang;
@@ -551,6 +568,7 @@ function SwissBudgetShell() {
           { haptic: 'warning' },
         );
         if (done) {
+          cleanupTemporaryBackupFiles().catch(() => {});
           setRoute('home');
           setMode('actual');
           setCreatingProfile(false);
@@ -560,7 +578,7 @@ function SwissBudgetShell() {
           setRecoveryInfo(null);
         }
       },
-      I18N[lang].delete,
+      dict.delete,
     );
   }, [requestHoldConfirm, lang, runMutation]);
 
@@ -761,12 +779,25 @@ function SwissBudgetShell() {
 
   if (loadError) {
     return (
-      <View style={[styles.center, { backgroundColor: PALETTES.light.bg }]}>
-        <AppIcon name="alert" size={32} color={PALETTES.light.danger} />
-        <Text style={{ color: PALETTES.light.danger, padding: 20, textAlign: 'center', fontWeight: '600' }}>
-          {loadError}
-        </Text>
-      </View>
+      <AlpineBackdrop theme={theme}>
+        <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
+        <View style={[styles.center, { paddingHorizontal: 24, gap: 14 }]}>
+          <AppIcon name="alert" size={34} color={theme.danger} />
+          <Text
+            accessibilityRole="alert"
+            style={{ color: theme.ink, textAlign: 'center', fontSize: 15, fontWeight: '600', lineHeight: 22 }}
+          >
+            {w.errors.startupError}
+          </Text>
+          <PillButton
+            theme={theme}
+            variant="primary"
+            icon="refresh"
+            label={w.errors.retry}
+            onPress={retryLoadStore}
+          />
+        </View>
+      </AlpineBackdrop>
     );
   }
 
@@ -847,8 +878,8 @@ function SwissBudgetShell() {
             <OnboardingFlow
               theme={theme}
               lang={lang}
-              onToggleLang={handleToggleLang}
-              initialProfile={creatingProfile ? newProfile(`draft-${Date.now()}`, lang) : activeProfile}
+              onChangeLang={handleChangeLang}
+              initialProfile={creatingProfile ? onboardingDraftProfile : activeProfile}
               busy={busy}
               onComplete={handleFinishOnboarding}
               onCancel={creatingProfile ? () => setCreatingProfile(false) : undefined}
@@ -1089,7 +1120,7 @@ function SwissBudgetShell() {
                       onOpenPayroll={openPayrollRoute}
                       onUpdateProfile={handleUpdateProfile}
                       onDeleteProfile={handleDeleteProfile}
-                      onToggleLang={handleToggleLang}
+                      onChangeLang={handleChangeLang}
                       onSaveAppearance={handleSaveAppearance}
                       onReset={handleReset}
                       onExportProfile={handleExportProfile}
@@ -1135,7 +1166,7 @@ function SwissBudgetShell() {
           <PressableScale
             theme={theme}
             haptic="medium"
-            accessibilityLabel={lang === 'ru' ? 'Добавить операцию' : 'Buchung hinzufügen'}
+            accessibilityLabel={w.a11y.addOperation}
             disabled={busy}
             onPress={() => setExpenseComposerRequest((value) => value + 1)}
             style={[styles.expenseFab, { backgroundColor: theme.accent, shadowColor: theme.shadowColor }]}
@@ -1210,6 +1241,7 @@ function SwissBudgetShell() {
                   <Pressable
                     key={id}
                     accessibilityRole="tab"
+                    accessibilityLabel={w.tabs[id]}
                     accessibilityState={{ selected: active }}
                     onPress={() => {
                       haptics.selection();
@@ -1236,6 +1268,9 @@ function SwissBudgetShell() {
                         },
                       ]}
                       numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.78}
+                      maxFontSizeMultiplier={1.25}
                     >
                       {w.tabs[id]}
                     </Text>
@@ -1355,6 +1390,7 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_MIN,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 3,
     gap: 2,
     zIndex: 1,
   },

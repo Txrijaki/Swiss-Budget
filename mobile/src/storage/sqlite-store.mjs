@@ -673,7 +673,18 @@ export async function createSqliteStore(
             ...plan.history,
           ];
         } else {
-          nextState.profiles.push(plan.profile);
+          const isFreshPlaceholder =
+            !nextState.onboarded &&
+            nextState.profiles.length === 1 &&
+            currentSnapshot.expenseData.expenses.length === 0 &&
+            currentSnapshot.expenseData.categories.length === 0 &&
+            currentSnapshot.months.length === 0 &&
+            currentSnapshot.state.history.length === 0;
+          if (isFreshPlaceholder) {
+            nextState.profiles = [plan.profile];
+          } else {
+            nextState.profiles.push(plan.profile);
+          }
           nextState.history = [...nextState.history, ...plan.history];
         }
         nextState.onboarded = true;

@@ -10,7 +10,7 @@ import {
 import { formatBackupError } from '../backup-helpers.mjs';
 import { pickBackupJsonFile } from '../backup-io';
 import { haptics } from '../haptics';
-import { tr } from '../i18n';
+import { formatIsoDateZurich, tr } from '../i18n';
 import { RADIUS, TABULAR, TOUCH_MIN } from '../theme';
 import {
   BottomSheet,
@@ -69,18 +69,7 @@ function BackupErrorCard({ error, theme, lang }) {
 }
 
 function formatIsoDate(iso, lang) {
-  if (!iso || typeof iso !== 'string') return '';
-  try {
-    const dt = new Date(iso);
-    if (!Number.isFinite(dt.getTime())) return iso.slice(0, 10);
-    return new Intl.DateTimeFormat(lang === 'ru' ? 'ru-CH' : 'de-CH', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    }).format(dt);
-  } catch {
-    return iso.slice(0, 10);
-  }
+  return formatIsoDateZurich(iso, lang);
 }
 
 export function BackupExportSheet({
@@ -225,7 +214,6 @@ export function BackupImportSheet({
 }) {
   const b = tr(lang).backup;
   const w = tr(lang);
-  const ru = lang === 'ru';
 
   const [picking, setPicking] = useState(false);
   const [rawJson, setRawJson] = useState('');
@@ -447,7 +435,7 @@ export function BackupImportSheet({
       title={inspected ? b.previewTitle : b.importTitle}
       subtitle={inspected ? (fileName || b.formatFull) : b.importSubtitle}
       onClose={onClose}
-      closeLabel={ru ? 'Отмена' : 'Abbrechen'}
+      closeLabel={w.common.cancel}
       footer={
         inspected ? (
           <>
@@ -505,7 +493,7 @@ export function BackupImportSheet({
             <CollapsibleSection
               theme={theme}
               title={b.pasteFallback}
-              subtitle={ru ? 'JSON' : 'JSON'}
+              subtitle="JSON"
               icon="edit"
             >
               <Text style={[styles.cardHint, { color: theme.muted }]}>{b.pasteHint}</Text>
@@ -575,27 +563,27 @@ export function BackupImportSheet({
               <View style={styles.countGrid}>
                 <View style={[styles.countBox, { backgroundColor: theme.soft }]}>
                   <Text style={[styles.countVal, TABULAR, { color: theme.ink }]}>{activeCounts.profiles}</Text>
-                  <Text style={[styles.countLbl, { color: theme.muted }]}>{b.countsProfiles}</Text>
+                  <Text style={[styles.countLbl, { color: theme.muted }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82}>{b.countsProfiles}</Text>
                 </View>
                 <View style={[styles.countBox, { backgroundColor: theme.soft }]}>
                   <Text style={[styles.countVal, TABULAR, { color: theme.ink }]}>{activeCounts.operations}</Text>
-                  <Text style={[styles.countLbl, { color: theme.muted }]}>{b.countsOperations}</Text>
+                  <Text style={[styles.countLbl, { color: theme.muted }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82}>{b.countsOperations}</Text>
                 </View>
                 <View style={[styles.countBox, { backgroundColor: theme.soft }]}>
                   <Text style={[styles.countVal, TABULAR, { color: theme.ink }]}>{activeCounts.recurring}</Text>
-                  <Text style={[styles.countLbl, { color: theme.muted }]}>{b.countsRecurring}</Text>
+                  <Text style={[styles.countLbl, { color: theme.muted }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82}>{b.countsRecurring}</Text>
                 </View>
                 <View style={[styles.countBox, { backgroundColor: theme.soft }]}>
                   <Text style={[styles.countVal, TABULAR, { color: theme.ink }]}>{activeCounts.payments}</Text>
-                  <Text style={[styles.countLbl, { color: theme.muted }]}>{b.countsPayments}</Text>
+                  <Text style={[styles.countLbl, { color: theme.muted }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82}>{b.countsPayments}</Text>
                 </View>
                 <View style={[styles.countBox, { backgroundColor: theme.soft }]}>
                   <Text style={[styles.countVal, TABULAR, { color: theme.ink }]}>{activeCounts.categories}</Text>
-                  <Text style={[styles.countLbl, { color: theme.muted }]}>{b.countsCategories}</Text>
+                  <Text style={[styles.countLbl, { color: theme.muted }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82}>{b.countsCategories}</Text>
                 </View>
                 <View style={[styles.countBox, { backgroundColor: theme.soft }]}>
                   <Text style={[styles.countVal, TABULAR, { color: theme.ink }]}>{activeCounts.snapshots}</Text>
-                  <Text style={[styles.countLbl, { color: theme.muted }]}>{b.countsSnapshots}</Text>
+                  <Text style={[styles.countLbl, { color: theme.muted }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82}>{b.countsSnapshots}</Text>
                 </View>
               </View>
             ) : null}
@@ -728,7 +716,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   countVal: { fontSize: 17, fontWeight: '700' },
-  countLbl: { fontSize: 11, fontWeight: '600' },
+  countLbl: { fontSize: 11, fontWeight: '600', textAlign: 'center' },
   conflictCard: {
     borderRadius: RADIUS.md,
     borderWidth: 1,

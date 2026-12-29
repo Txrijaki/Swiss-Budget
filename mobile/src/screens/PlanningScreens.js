@@ -19,24 +19,19 @@ import { HistoryBarChart, SavingsLineChart } from '../components/Charts';
 import { MonthPickerSheet } from '../components/DatePickerSheet';
 import { AppIcon, CategoryBadge } from '../components/Icons';
 import { label as budgetLabel, parseAmount } from '../budget.mjs';
-import { formatDate, newId } from '../expenses.mjs';
+import { newId } from '../expenses.mjs';
 import { editedSnapshot, goalProgress, historicalPayroll, historySeries, savingsWindow, setHistory } from '../history.mjs';
-import { formatChf, tr } from '../i18n';
+import { formatChf, t, tp, tr } from '../i18n';
 import { I18N } from '../../../js/modules/i18n.mjs';
 import { categoryList, incomeCategory, WORDS, INCOME } from '../../../js/modules/expense-labels.mjs';
 import { RADIUS, TABULAR, TOUCH_MIN, TYPOGRAPHY } from '../theme';
 
-const payrollLabels = {
-  gross: ['Brutto', 'Брутто'], net: ['Netto', 'Нетто'], ahvIveo: ['AHV / IV / EO', 'AHV / IV / EO'],
-  alv: ['ALV', 'ALV'], tax: ['Quellensteuer', 'Налог у источника'],
-  nbu: ['NBU', 'NBU'], bvg: ['BVG', 'BVG'], other: ['Weitere Abzüge', 'Прочие удержания'],
-};
-
 const QUICK_TOPUP = [50, 100, 250, 500];
 
 function SnapshotEditor({ theme, lang, profile, month, data, save, close, busy }) {
-  const ru = lang === 'ru';
-  const w = WORDS[lang];
+  const native = tr(lang);
+  const payrollLabels = native.history.payrollFields;
+  const w = WORDS[lang] ?? WORDS.de;
   const base = data.base;
   const [section, setSection] = useState('payroll');
   const [payroll, setPayroll] = useState(() =>
@@ -98,7 +93,7 @@ function SnapshotEditor({ theme, lang, profile, month, data, save, close, busy }
     <BottomSheet
       visible
       theme={theme}
-      title={ru ? 'Снимок месяца' : 'Monatsdaten'}
+      title={native.history.snapshotEditorTitle}
       subtitle={formatMonthLong(month, lang)}
       onClose={close}
       closeLabel={w.cancel}
@@ -113,9 +108,9 @@ function SnapshotEditor({ theme, lang, profile, month, data, save, close, busy }
         theme={theme}
         compact
         options={[
-          ['payroll', ru ? 'Зарплата' : 'Lohn'],
-          ['budget', ru ? 'Бюджет' : 'Budget'],
-          ['recurring', ru ? 'Платежи' : 'Fixkosten'],
+          ['payroll', native.history.sectionPayroll],
+          ['budget', native.history.sectionBudget],
+          ['recurring', native.history.sectionRecurring],
         ]}
         value={section}
         onChange={setSection}
@@ -128,7 +123,7 @@ function SnapshotEditor({ theme, lang, profile, month, data, save, close, busy }
               <Field
                 theme={theme}
                 numeric
-                label={payrollLabels[key][Number(ru)]}
+                label={payrollLabels[key] ?? key}
                 value={payroll[key]}
                 keyboardType="numbers-and-punctuation"
                 onChangeText={(value) => setPayroll((previous) => ({ ...previous, [key]: value }))}
@@ -157,7 +152,7 @@ function SnapshotEditor({ theme, lang, profile, month, data, save, close, busy }
               <Field
                 theme={theme}
                 numeric
-                label={`${w.amount} (CHF)`}
+                label={w.amount}
                 value={row.input}
                 editable={row.id !== RESERVE_ID}
                 keyboardType="decimal-pad"
@@ -172,7 +167,7 @@ function SnapshotEditor({ theme, lang, profile, month, data, save, close, busy }
             theme={theme}
             variant="tinted"
             icon="plus"
-            label={ru ? 'Добавить статью' : 'Position hinzufügen'}
+            label={native.history.addPosition}
             onPress={() => {
               const id = newId('historical-');
               setBudget((rows) => [...rows, { id, categoryId: 'budget-' + id, displayed: '', input: '' }]);
@@ -199,7 +194,7 @@ function SnapshotEditor({ theme, lang, profile, month, data, save, close, busy }
               <Field
                 theme={theme}
                 numeric
-                label={`${w.amount} (CHF)`}
+                label={w.amount}
                 value={row.input}
                 keyboardType="decimal-pad"
                 onChangeText={(input) => patch(setRecurring, row.id, { input })}
@@ -211,7 +206,7 @@ function SnapshotEditor({ theme, lang, profile, month, data, save, close, busy }
             theme={theme}
             variant="tinted"
             icon="plus"
-            label={ru ? 'Добавить платёж' : 'Zahlung hinzufügen'}
+            label={native.history.addPayment}
             onPress={() =>
               setRecurring((rows) => [
                 ...rows,
@@ -233,9 +228,12 @@ function SnapshotEditor({ theme, lang, profile, month, data, save, close, busy }
 }
 
 export function HistoryScreen({ theme, lang, profile, history, current, store, revision, busy, runMutation, requestHold }) {
-  const w = WORDS[lang];
-  const i = I18N[lang];
-  const ru = lang === 'ru';
+  const native = tr(lang);
+  const h = native.history;
+  const payrollLabels = h.payrollFields;
+  const w = WORDS[lang] ?? WORDS.de;
+  const inc = INCOME[lang] ?? INCOME.de;
+  const i = I18N[lang] ?? I18N.de;
   const [month, setMonth] = useState(current);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [actual, setActual] = useState('');
@@ -275,14 +273,14 @@ export function HistoryScreen({ theme, lang, profile, history, current, store, r
       const state = db.state;
       setHistory(state, profile.id, target, entry);
       await db.save(state);
-    }, tr(lang).toast.saved);
+    }, native.toast.saved);
   }
 
   function saveSnapshot(base) {
     return runMutation((db) => {
       if (db.state.activeProfileId !== profile.id) throw new Error('Profile changed');
       return db.saveMonth(base);
-    }, tr(lang).toast.saved);
+    }, native.toast.saved);
   }
 
   const metric = (title, value, color) => (
@@ -303,7 +301,7 @@ export function HistoryScreen({ theme, lang, profile, history, current, store, r
       <GlassCard theme={theme}>
         <View style={styles.stackTight}>
           <Text style={[TYPOGRAPHY.caption, { color: theme.muted }]}>
-            {ru ? 'Всего накоплено' : 'Gesamt gespart'}
+            {h.totalSaved}
           </Text>
           <Text style={[styles.totalHero, TABULAR, { color: theme.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
             {formatChf(totalSaved, lang)}
@@ -311,7 +309,7 @@ export function HistoryScreen({ theme, lang, profile, history, current, store, r
           <SegmentedControl
             theme={theme}
             compact
-            options={[[3, '3M'], [6, '6M'], [12, ru ? '1Г' : '1J']]}
+            options={[[3, native.home.ranges.m3], [6, native.home.ranges.m6], [12, native.home.ranges.y1]]}
             value={windowSize}
             onChange={setWindowSize}
           />
@@ -320,14 +318,14 @@ export function HistoryScreen({ theme, lang, profile, history, current, store, r
       </GlassCard>
 
       <View style={styles.groupBlock}>
-        <SectionHeaderRow theme={theme} title={ru ? 'Последние 12 записей' : 'Letzte 12 Einträge'} />
+        <SectionHeaderRow theme={theme} title={h.last12} />
         <GlassCard theme={theme}>
           <HistoryBarChart rows={rows.slice(-12)} theme={theme} lang={lang} emptyLabel={i.noHistory} />
         </GlassCard>
       </View>
 
       <View style={styles.groupBlock}>
-        <SectionHeaderRow theme={theme} title={ru ? 'Запись накоплений' : 'Ersparnis erfassen'} />
+        <SectionHeaderRow theme={theme} title={h.recordSavings} />
         <GlassCard theme={theme}>
           <View style={styles.stackTight}>
             <Pressable
@@ -344,7 +342,7 @@ export function HistoryScreen({ theme, lang, profile, history, current, store, r
             <Field
               theme={theme}
               numeric
-              label={ru ? 'Фактические накопления (CHF)' : 'Tatsächliche Ersparnisse (CHF)'}
+              label={h.actualSavedLabel}
               value={actual}
               keyboardType="decimal-pad"
               onChangeText={setActual}
@@ -364,7 +362,7 @@ export function HistoryScreen({ theme, lang, profile, history, current, store, r
 
       {past ? (
         <View style={styles.groupBlock}>
-          <SectionHeaderRow theme={theme} title={ru ? 'Снимок месяца' : 'Monatsabschluss'} />
+          <SectionHeaderRow theme={theme} title={h.snapshotTitle} />
           <GlassCard theme={theme}>
             <View style={styles.stackTight}>
               {!data ? (
@@ -373,7 +371,7 @@ export function HistoryScreen({ theme, lang, profile, history, current, store, r
                     theme={theme}
                     icon="alert"
                     title={w.readError}
-                    actionLabel={tr(lang).errors.retry}
+                    actionLabel={native.errors.retry}
                     onAction={() => setRetry((r) => r + 1)}
                   />
                 ) : (
@@ -383,18 +381,18 @@ export function HistoryScreen({ theme, lang, profile, history, current, store, r
                 <>
                   {data.base?.carriedFrom ? (
                     <Text style={[styles.hint, { color: theme.muted }]}>
-                      {ru ? 'Перенесено из ' : 'Übernommen aus '}{data.base.carriedFrom}
+                      {t(lang, 'history.carriedFrom', { month: data.base.carriedFrom })}
                     </Text>
                   ) : null}
                   {!data.base?.budget ? (
                     <Text style={[styles.hint, { color: theme.amber }]}>
-                      {ru ? 'Полный план отсутствует' : 'Keine vollständigen Plandaten'}
+                      {h.incompletePlan}
                     </Text>
                   ) : null}
-                  {metric(payrollLabels.net[Number(ru)], data.base?.payroll.net)}
+                  {metric(payrollLabels.net, data.base?.payroll.net)}
                   {metric(w.total, data.actualExpenses)}
-                  {metric(ru ? 'Плановые накопления' : 'Geplante Ersparnisse', data.plannedSavings)}
-                  {metric(ru ? 'Фактические накопления' : 'Tatsächliche Ersparnisse', data.actualSavings, theme.positive)}
+                  {metric(h.plannedSavings, data.plannedSavings)}
+                  {metric(h.actualSavings, data.actualSavings, theme.positive)}
 
                   <Pressable
                     accessibilityRole="button"
@@ -406,31 +404,31 @@ export function HistoryScreen({ theme, lang, profile, history, current, store, r
                     style={[styles.detailToggle, { borderTopColor: theme.line }]}
                   >
                     <Text style={[styles.detailToggleText, { color: theme.accent }]}>
-                      {ru ? 'Подробная расшифровка' : 'Alle Details'}
+                      {h.allDetails}
                     </Text>
                     <AppIcon name={detailsOpen ? 'chevron-up' : 'chevron-down'} size={16} color={theme.accent} />
                   </Pressable>
 
                   {detailsOpen ? (
                     <View style={styles.stackMicro}>
-                      {metric(payrollLabels.gross[Number(ru)], data.base?.payroll.gross)}
+                      {metric(payrollLabels.gross, data.base?.payroll.gross)}
                       {payrollKeys.slice(2).map((key) => (
-                        <View key={key}>{metric(payrollLabels[key][Number(ru)], data.base?.payroll[key])}</View>
+                        <View key={key}>{metric(payrollLabels[key] ?? key, data.base?.payroll[key])}</View>
                       ))}
                       {data.base?.payrollDetails ? (
                         <>
-                          {metric(ru ? 'Налоговый резерв' : 'Steuerrücklage', data.base.payrollDetails.reserve.amount)}
+                          {metric(native.home.reserveLabel, data.base.payrollDetails.reserve.amount)}
                           <Text style={[styles.hint, { color: theme.muted }]}>
                             {data.base.payrollDetails.year} · {data.base.payrollDetails.canton}
                           </Text>
                         </>
                       ) : null}
-                      {metric(ru ? 'Бюджет' : 'Budget', data.planned)}
+                      {metric(native.common.budget, data.planned)}
                       {metric(w.scheduled, data.plannedRecurring)}
                       {metric(w.paid, data.confirmedRecurring)}
                       {metric(w.additional, data.additionalExpenses)}
-                      {metric(INCOME[lang].received, data.receivedIncome)}
-                      {metric(INCOME[lang].forecast, data.forecastIncome)}
+                      {metric(inc.received, data.receivedIncome)}
+                      {metric(inc.forecast, data.forecastIncome)}
                     </View>
                   ) : null}
 
@@ -451,54 +449,57 @@ export function HistoryScreen({ theme, lang, profile, history, current, store, r
 
       {rows.length ? (
         <View style={styles.groupBlock}>
-          <SectionHeaderRow theme={theme} title={ru ? 'Все записи' : 'Alle Einträge'} right={String(rows.length)} />
+          <SectionHeaderRow theme={theme} title={h.allEntries} right={String(rows.length)} />
           <GlassCard theme={theme} padded={false}>
-            {[...rows].reverse().map((row, idx) => (
-              <View
-                key={row.month}
-                style={[
-                  styles.entryRow,
-                  idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.line },
-                ]}
-              >
-                <View style={styles.flex1}>
-                  <Text style={[styles.entryTitle, TABULAR, { color: theme.ink }]} numberOfLines={1}>
-                    {formatDate(row.month + '-01', lang)}
-                  </Text>
-                  <Text
-                    style={[styles.entryAmt, TABULAR, { color: row.actual >= 0 ? theme.positive : theme.danger }]}
-                    numberOfLines={1}
-                  >
-                    {formatChf(cents(row.actual), lang)}
-                  </Text>
-                  {row.note ? <Text style={[styles.hint, { color: theme.muted }]} numberOfLines={2}>{row.note}</Text> : null}
+            {[...rows].reverse().map((row, idx) => {
+              const monthLabel = formatMonthLong(row.month, lang);
+              return (
+                <View
+                  key={row.month}
+                  style={[
+                    styles.entryRow,
+                    idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.line },
+                  ]}
+                >
+                  <View style={styles.flex1}>
+                    <Text style={[styles.entryTitle, TABULAR, { color: theme.ink }]} numberOfLines={1}>
+                      {monthLabel}
+                    </Text>
+                    <Text
+                      style={[styles.entryAmt, TABULAR, { color: row.actual >= 0 ? theme.positive : theme.danger }]}
+                      numberOfLines={1}
+                    >
+                      {formatChf(cents(row.actual), lang)}
+                    </Text>
+                    {row.note ? <Text style={[styles.hint, { color: theme.muted }]} numberOfLines={2}>{row.note}</Text> : null}
+                  </View>
+                  <View style={styles.entryActions}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${w.edit} ${monthLabel}`}
+                      hitSlop={4}
+                      onPress={() => {
+                        haptics.selection();
+                        setMonth(row.month);
+                      }}
+                      style={[styles.iconBtn, { backgroundColor: theme.soft }]}
+                    >
+                      <AppIcon name="edit" size={16} color={theme.ink} />
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${w.del} ${monthLabel}`}
+                      disabled={busy}
+                      hitSlop={4}
+                      onPress={() => requestHold(t(lang, 'history.deleteEntryConfirm', { month: monthLabel }), () => saveEntry(row.month, null), w.del)}
+                      style={[styles.iconBtn, { backgroundColor: theme.dangerSoft }, busy && { opacity: 0.45 }]}
+                    >
+                      <AppIcon name="trash" size={16} color={theme.danger} />
+                    </Pressable>
+                  </View>
                 </View>
-                <View style={styles.entryActions}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={w.edit}
-                    hitSlop={4}
-                    onPress={() => {
-                      haptics.selection();
-                      setMonth(row.month);
-                    }}
-                    style={[styles.iconBtn, { backgroundColor: theme.soft }]}
-                  >
-                    <AppIcon name="edit" size={16} color={theme.ink} />
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={w.del}
-                    disabled={busy}
-                    hitSlop={4}
-                    onPress={() => requestHold(`${w.del}?`, () => saveEntry(row.month, null), w.del)}
-                    style={[styles.iconBtn, { backgroundColor: theme.dangerSoft }, busy && { opacity: 0.45 }]}
-                  >
-                    <AppIcon name="trash" size={16} color={theme.danger} />
-                  </Pressable>
-                </View>
-              </View>
-            ))}
+              );
+            })}
           </GlassCard>
         </View>
       ) : null}
@@ -521,10 +522,10 @@ export function HistoryScreen({ theme, lang, profile, history, current, store, r
 }
 
 export function GoalsScreen({ theme, lang, profile, current, period, busy, save }) {
-  const i = I18N[lang];
-  const w = WORDS[lang];
+  const i = I18N[lang] ?? I18N.de;
+  const w = WORDS[lang] ?? WORDS.de;
   const native = tr(lang);
-  const ru = lang === 'ru';
+  const g = native.goals;
   const [name, setName] = useState(profile.goal.name);
   const [target, setTarget] = useState(String(profile.goal.target));
   const [saved, setSaved] = useState(String(profile.goal.saved));
@@ -549,7 +550,7 @@ export function GoalsScreen({ theme, lang, profile, current, period, busy, save 
       : progress.incomplete
         ? native.payroll.incomplete
         : progress.months !== null
-          ? `${i.goalEta} ${progress.months} ${i.months}`
+          ? t(lang, 'goals.etaInMonths', { months: tp(lang, 'common.monthsDative', progress.months) })
           : i.goalNoRate;
 
   async function applyContribution(rawAmount) {
@@ -576,7 +577,7 @@ export function GoalsScreen({ theme, lang, profile, current, period, busy, save 
               <CategoryBadge iconName="goals" color={theme.positive} theme={theme} size={40} />
               <View style={styles.flex1}>
                 <Text style={[TYPOGRAPHY.caption, { color: theme.positive }]}>
-                  {ru ? 'Финансовая цель' : 'Sparziel'}
+                  {g.kicker}
                 </Text>
                 <Text style={[TYPOGRAPHY.title, { color: theme.ink }]} numberOfLines={2}>
                   {profile.goal.name}
@@ -634,7 +635,7 @@ export function GoalsScreen({ theme, lang, profile, current, period, busy, save 
       </GlassCard>
 
       <View style={styles.groupBlock}>
-        <SectionHeaderRow theme={theme} title={ru ? 'Быстрое пополнение' : 'Schnell einzahlen'} />
+        <SectionHeaderRow theme={theme} title={g.quickTopUp} />
         <GlassCard theme={theme}>
           <View style={styles.stackTight}>
             <View style={styles.presetRow}>
@@ -654,7 +655,7 @@ export function GoalsScreen({ theme, lang, profile, current, period, busy, save 
             <Field
               theme={theme}
               numeric
-              label={ru ? 'Своя сумма (CHF)' : 'Beitrag (CHF)'}
+              label={g.customContribution}
               placeholder="0.00"
               value={add}
               keyboardType="decimal-pad"
@@ -664,7 +665,7 @@ export function GoalsScreen({ theme, lang, profile, current, period, busy, save 
               theme={theme}
               variant="primary"
               icon="plus"
-              label={ru ? 'Пополнить цель' : 'Beitrag hinzufügen'}
+              label={g.addContribution}
               disabled={busy || !(contribution > 0)}
               onPress={() => applyContribution(contribution)}
             />
@@ -677,7 +678,7 @@ export function GoalsScreen({ theme, lang, profile, current, period, busy, save 
           theme={theme}
           hasIcon
           left={<CategoryBadge iconName="edit" color={theme.accent} theme={theme} size={34} />}
-          title={ru ? 'Редактировать цель' : 'Ziel bearbeiten'}
+          title={g.editGoal}
           subtitle={`${formatChf(cents(profile.goal.target), lang)} · ${profile.goal.name}`}
           onPress={() => {
             setName(profile.goal.name);
@@ -692,7 +693,7 @@ export function GoalsScreen({ theme, lang, profile, current, period, busy, save 
       <BottomSheet
         visible={editOpen}
         theme={theme}
-        title={ru ? 'Редактировать цель' : 'Ziel bearbeiten'}
+        title={g.editGoal}
         onClose={() => setEditOpen(false)}
         closeLabel={w.cancel}
         footer={
@@ -718,7 +719,7 @@ export function GoalsScreen({ theme, lang, profile, current, period, busy, save 
       >
         <Field
           theme={theme}
-          label={ru ? 'Название цели' : 'Name des Sparziels'}
+          label={g.goalName}
           value={name}
           onChangeText={setName}
           maxLength={120}
@@ -726,7 +727,7 @@ export function GoalsScreen({ theme, lang, profile, current, period, busy, save 
         <Field
           theme={theme}
           numeric
-          label={ru ? 'Целевая сумма (CHF)' : 'Zielbetrag (CHF)'}
+          label={g.goalTarget}
           value={target}
           keyboardType="decimal-pad"
           onChangeText={setTarget}
@@ -734,7 +735,7 @@ export function GoalsScreen({ theme, lang, profile, current, period, busy, save 
         <Field
           theme={theme}
           numeric
-          label={ru ? 'Уже накоплено (CHF)' : 'Bereits gespart (CHF)'}
+          label={g.alreadySaved}
           value={saved}
           keyboardType="decimal-pad"
           onChangeText={setSaved}

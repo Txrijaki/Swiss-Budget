@@ -18,7 +18,7 @@ import {
 } from '../charts-logic.mjs';
 import { formatMonthShort } from '../date-picker-logic.mjs';
 import { haptics } from '../haptics';
-import { formatChf } from '../i18n';
+import { formatChf, tr } from '../i18n';
 import { RADIUS, TABULAR } from '../theme';
 import { AppIcon } from './Icons';
 
@@ -44,9 +44,7 @@ export function CategoryDonutChart({
   const selected = segments.find((s) => s.id === selectedId) ?? null;
   const centerLabel = selected
     ? resolveName?.(selected.id) ?? selected.id
-    : lang === 'ru'
-      ? 'Всего расходов'
-      : 'Ausgaben gesamt';
+    : tr(lang).charts.totalSpending;
   const centerValue = selected ? selected.amount : total;
   const centerSub = selected ? `${selected.percent.toFixed(1)}%` : null;
 

@@ -172,7 +172,7 @@ export function PillButton({
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
-              minimumFontScale={0.85}
+              minimumFontScale={0.78}
               style={[compact ? styles.pillTextCompact : styles.pillText, { color: fg }, textStyle]}
             >
               {label}
@@ -268,7 +268,7 @@ export function SegmentedControl({
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
-              minimumFontScale={0.82}
+              minimumFontScale={0.75}
               style={[
                 compact ? styles.segTextCompact : styles.segText,
                 { color: active ? activeInk : idleInk, fontWeight: active ? '600' : '500' },
@@ -298,6 +298,8 @@ export function SectionHeaderRow({ title, right, rightColor, theme, style }) {
       {right ? (
         <Text
           numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
           style={[styles.sectionHeaderRight, TABULAR, { color: rightColor ?? theme.muted }]}
         >
           {right}
@@ -482,7 +484,12 @@ export function SubscreenHeader({ theme, title, backLabel, onBack, right }) {
       >
         <AppIcon name="chevron-left" size={22} color={theme.accent} strokeWidth={2.2} />
         {backLabel ? (
-          <Text numberOfLines={1} style={[styles.subBarBackText, { color: theme.accent }]}>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+            style={[styles.subBarBackText, { color: theme.accent }]}
+          >
             {backLabel}
           </Text>
         ) : null}
@@ -491,12 +498,14 @@ export function SubscreenHeader({ theme, title, backLabel, onBack, right }) {
       <Text
         accessibilityRole="header"
         numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.82}
         style={[styles.subBarTitle, { color: theme.ink }]}
       >
         {title}
       </Text>
 
-      <View style={styles.subBarRight}>{right}</View>
+      <View style={[styles.subBarRight, { minWidth: right ? 64 : 28 }]}>{right}</View>
     </View>
   );
 }
@@ -666,7 +675,12 @@ export function BottomSheet({
             { backgroundColor: theme.backdropOverlay, opacity: backdropOpacity },
           ]}
         >
-          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={closeLabel}
+            style={StyleSheet.absoluteFill}
+            onPress={onClose}
+          />
         </Animated.View>
 
         <Animated.View
@@ -922,7 +936,7 @@ const styles = StyleSheet.create({
     minHeight: 30,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 6,
+    paddingHorizontal: 4,
     zIndex: 1,
   },
   segText: { fontSize: 13 },
@@ -946,6 +960,7 @@ const styles = StyleSheet.create({
   },
   sectionHeaderRight: {
     flexShrink: 0,
+    maxWidth: '58%',
     fontSize: 12,
     fontWeight: '600',
   },
@@ -999,9 +1014,9 @@ const styles = StyleSheet.create({
   subBarBack: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: TOUCH_MIN - 4,
+    minHeight: TOUCH_MIN,
     paddingRight: 6,
-    maxWidth: 128,
+    maxWidth: 112,
   },
   subBarBackText: { fontSize: 16, fontWeight: '500' },
   subBarTitle: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '600', letterSpacing: -0.2 },

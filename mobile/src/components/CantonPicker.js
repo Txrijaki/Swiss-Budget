@@ -4,60 +4,20 @@ import { CANTONS } from '../core';
 import { haptics } from '../haptics';
 import { tr } from '../i18n';
 import { RADIUS, TOUCH_MIN } from '../theme';
+import { cantonDisplayName, matchesCantonQuery } from '../i18n/cantons.mjs';
 import { BottomSheet } from './DesignSystem';
 import { AppIcon } from './Icons';
-
-const CANTON_NAMES = {
-  AG: ['Aargau', 'Ааргау'],
-  AI: ['Appenzell Innerrhoden', 'Аппенцелль-Иннерроден'],
-  AR: ['Appenzell Ausserrhoden', 'Аппенцелль-Ауссерроден'],
-  BE: ['Bern', 'Берн'],
-  BL: ['Basel-Landschaft', 'Базель-Ланд'],
-  BS: ['Basel-Stadt', 'Базель-Штадт'],
-  FR: ['Freiburg / Fribourg', 'Фрибур'],
-  GE: ['Genf / Genève', 'Женева'],
-  GL: ['Glarus', 'Гларус'],
-  GR: ['Graubünden', 'Граубюнден'],
-  JU: ['Jura', 'Юра'],
-  LU: ['Luzern', 'Люцерн'],
-  NE: ['Neuenburg / Neuchâtel', 'Невшатель'],
-  NW: ['Nidwalden', 'Нидвальден'],
-  OW: ['Obwalden', 'Обвальден'],
-  SG: ['St. Gallen', 'Санкт-Галлен'],
-  SH: ['Schaffhausen', 'Шаффхаузен'],
-  SO: ['Solothurn', 'Золотурн'],
-  SZ: ['Schwyz', 'Швиц'],
-  TG: ['Thurgau', 'Тургау'],
-  TI: ['Tessin / Ticino', 'Тичино'],
-  UR: ['Uri', 'Ури'],
-  VD: ['Waadt / Vaud', 'Во'],
-  VS: ['Wallis / Valais', 'Вале'],
-  ZG: ['Zug', 'Цуг'],
-  ZH: ['Zürich', 'Цюрих'],
-};
-
-function cantonDisplayName(code, lang) {
-  const entry = CANTON_NAMES[code];
-  if (!entry) return '';
-  return entry[lang === 'ru' ? 1 : 0];
-}
 
 export function CantonPicker({ theme, lang, value, onChange, label }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const w = tr(lang);
-  const ru = lang === 'ru';
 
   const entries = useMemo(() => {
     const codes = Array.isArray(CANTONS) ? CANTONS : Object.keys(CANTONS ?? {});
-    const q = query.trim().toLowerCase();
     return codes
-      .map((code) => [code, cantonDisplayName(code, lang)])
-      .filter(([code, name]) => {
-        if (!q) return true;
-        const altName = (CANTON_NAMES[code] ?? []).join(' ').toLowerCase();
-        return code.toLowerCase().includes(q) || name.toLowerCase().includes(q) || altName.includes(q);
-      });
+      .filter((code) => matchesCantonQuery(code, query))
+      .map((code) => [code, cantonDisplayName(code, lang)]);
   }, [query, lang]);
 
   const currentCode = value || 'BE';
@@ -98,13 +58,18 @@ export function CantonPicker({ theme, lang, value, onChange, label }) {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder={ru ? 'Поиск кантона...' : 'Kanton suchen...'}
+            placeholder={w.common.searchCanton}
             placeholderTextColor={theme.muted}
             style={[styles.searchInput, { color: theme.ink }]}
             autoCorrect={false}
           />
           {query ? (
-            <Pressable hitSlop={8} onPress={() => setQuery('')}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={w.a11y.clearSearch}
+              hitSlop={8}
+              onPress={() => setQuery('')}
+            >
               <AppIcon name="close" size={16} color={theme.muted} />
             </Pressable>
           ) : null}

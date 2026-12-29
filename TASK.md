@@ -1,11 +1,17 @@
-# 4.8C Data & Reliability
+# Текущая задача — Модуль 4.8D: Localization & Beta
 
-База `main`: `678d398` (PR #35, Module 4.8B Swiss Clarity — принят владельцем на физическом iPhone через Expo Go; дефект импорта/экспорта профилей закрывается здесь).
-Ветка: `feat/module-4-8c-data-reliability`.
+- **Ветка:** `feat/module-4-8d-localization-beta` (от `main`, `d60de7e`, PR #36 merged).
+- **Предшествующий модуль:** 4.8C Data & Reliability — принят владельцем 29.12.2026 (11/11 проверок на физическом iPhone через Expo Go).
+- **Статус:** все 4 контрольные точки выполнены, PR готов к проверке владельцем. Merge, публикация и переход к Module 5 не выполняются без явного согласования.
+- **Ограничения:** без аналитики/трекинга/облака, без платных EAS/подписок/публикации/эмуляторов (`DI.1`), с сохранением Expo Go SDK 58 и DE/RU паритета PWA.
 
 ## Контрольные точки
 
-- [x] Checkpoint 1 · Ветка, Expo SDK 58 пакеты (`expo-file-system`, `expo-sharing`, `expo-document-picker`), чистые хелперы `mobile/src/backup-helpers.mjs`, нативный адаптер `mobile/src/backup-io.js`, иконки, DE/RU словарь и unit-тесты хелперов.
-- [x] Checkpoint 2 · Типизированный `BackupError` и сохранение `nativeUi` в `js/core/state.mjs`, новый модуль `js/core/backup.mjs` (экспорт/импорт профиля v1 и полной копии v4, миграция legacy/v2/v3, детект конфликтов, безопасный ремап ID `as-new`/`replace`), обновление `sw.js`, нативный UI `BackupSheet.js`, интеграция в `SettingsScreen`, `App.js`, `OnboardingFlow` и unit-тесты переносимости.
-- [x] Checkpoint 3 · Укрепление SQLite (`WAL`, `busy_timeout`, откат памяти при ошибке транзакции, сериализованные чтения, `INSERT` без тихой перезаписи, `recoveryBackup` в `meta`, проверка целостности старта), исправление симметрии округления `cents()` для отрицательных значений, независимый аудит `js/core/` с эталонными фикстурами 2026–2027 (`docs/FINANCIAL-AUDIT-48C.md`) и регрессионные тесты.
-- [x] Checkpoint 4 · Документация (`ROADMAP.md`, `ARCHITECTURE.md`, `docs/NATIVE-PWA-PARITY.md`, `docs/history/PROJECT-log.md`, `TASK.md`, `HANDOFF.md`), финальные проверки (`APP_SHELL` 37/37, `npm run test:unit` 40/40, `EXPO_OFFLINE=1 npm --prefix mobile run export` Android/iOS Hermes 2.5MB, `git diff --check`) и один PR (без merge).
+1. **Завершено (`c568e7e`):** Архитектура 5 языков (`de` default, `fr`, `it`, `en`, `ru`), полные словари, `cantons.mjs`, `LanguagePickerSheet`, перевод всех экранов и компонентов, `sw.js` (`sbo-pwa-v35`), фикс французского `one` для `0`, `localization-48d.test.mjs`.
+2. **Завершено (`f521537`):** Мультиязычная адаптация вёрстки и доступности (13 файлов), static-аудит отсутствия бинарных DE/RU-веток и `onToggleLang`.
+3. **Завершено (`24b4a3b`):** Интегрированный аудит MVP-надёжности, приватности и безопасности (`backup-helpers.mjs`, `backup-io.js`, `sqlite-store.mjs`, `App.js`, `ExpensesScreen.js`, `SettingsInfo.js`, `mvp-reliability-48d.test.mjs`, static-аудит логов/сети чистый).
+4. **Завершено:** Подготовка бета-конфигурации (`mobile/app.json`, `mobile/eas.json`, `docs/BETA-READINESS.md`, `mobile/README.md`), обновление документации (`ROADMAP.md`, `ARCHITECTURE.md`, `docs/NATIVE-PWA-PARITY.md`, `docs/history/PROJECT-log.md`, `TASK.md`, `HANDOFF.md`), единый прогон полной проверки (`APP_SHELL` 37/37, `test:unit` 53/53, PWA Node smoke, Android/iOS Expo export 2.6MB каждый, `git diff --check`) и один PR против `main`.
+
+## Критерий остановки
+
+Ожидание ручной приёмки владельцем на физическом iPhone (Expo Go) и Android по чек-листу [docs/BETA-READINESS.md](docs/BETA-READINESS.md#8-чек-лист-приёмки-module-48d-на-физическом-устройстве-iphone-и-android) и явного решения о слиянии PR.

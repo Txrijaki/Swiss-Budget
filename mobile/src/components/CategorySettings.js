@@ -18,8 +18,8 @@ export function CategorySettings({
   runMutation,
   requestHold,
 }) {
-  const w = WORDS[lang];
-  const t = INCOME[lang];
+  const w = WORDS[lang] ?? WORDS.de;
+  const t = INCOME[lang] ?? INCOME.de;
   const [name, setName] = useState('');
   const [direction, setDirection] = useState('expense');
   const [expanded, setExpanded] = useState(false);

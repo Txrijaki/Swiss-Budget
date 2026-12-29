@@ -18,6 +18,38 @@ import {
 
 export const BACKUP_VERSION = 4;
 export const LEGACY_KEY = 'sbo_v2';
+export const SUPPORTED_LANGS = Object.freeze(['de', 'fr', 'it', 'en', 'ru']);
+export const DEFAULT_LANG = 'de';
+
+export const DEFAULT_PROFILE_NAMES = Object.freeze({
+  de: 'Mein Profil',
+  fr: 'Mon profil',
+  it: 'Il mio profilo',
+  en: 'My Profile',
+  ru: 'Мой профиль',
+});
+
+export const DEFAULT_GOAL_NAMES = Object.freeze({
+  de: 'Notgroschen',
+  fr: 'Fonds d’urgence',
+  it: 'Fondo di emergenza',
+  en: 'Emergency fund',
+  ru: 'Финансовая подушка',
+});
+
+export const RECOVERED_PROFILE_NAMES = Object.freeze({
+  de: 'Wiederhergestelltes Profil',
+  fr: 'Profil récupéré',
+  it: 'Profilo ripristinato',
+  en: 'Recovered Profile',
+  ru: 'Восстановленный профиль',
+});
+
+export function normalizeLang(lang) {
+  if (typeof lang !== 'string') return DEFAULT_LANG;
+  const code = lang.trim().toLowerCase().slice(0, 2);
+  return SUPPORTED_LANGS.includes(code) ? code : DEFAULT_LANG;
+}
 
 const defaults = {
   age: 19,
@@ -94,13 +126,14 @@ export function profileNumber(key, value) {
   return Math.min(max, Math.max(min, safeNum(value)));
 }
 
-export function newProfile(profileId = 'default', lang = 'de') {
+export function newProfile(profileId = 'default', lang = DEFAULT_LANG) {
+  const safeLang = normalizeLang(lang);
   return {
     ...defaults,
     id: profileId,
-    name: lang === 'ru' ? 'Мой профиль' : 'Mein Profil',
+    name: DEFAULT_PROFILE_NAMES[safeLang],
     goal: {
-      name: lang === 'ru' ? 'Финансовая подушка' : 'Notgroschen',
+      name: DEFAULT_GOAL_NAMES[safeLang],
       target: 5000,
       saved: 300,
     },
@@ -276,7 +309,7 @@ function normalizeState(raw, expenseData, strict) {
   if (strict)
     requireData(
       isObject(raw) &&
-        ['de', 'ru'].includes(raw.lang) &&
+        SUPPORTED_LANGS.includes(raw.lang) &&
         ['light', 'dark'].includes(raw.theme) &&
         typeof raw.onboarded === 'boolean' &&
         Array.isArray(raw.profiles) &&
@@ -287,7 +320,7 @@ function normalizeState(raw, expenseData, strict) {
       'Invalid application state',
     );
   if (!isObject(raw)) raw = {};
-  state.lang = raw.lang === 'ru' ? 'ru' : 'de';
+  state.lang = normalizeLang(raw.lang);
   state.theme = raw.theme === 'dark' ? 'dark' : 'light';
   state.onboarded = raw.onboarded === true;
   if (isObject(raw.nativeUi) && ['light', 'dark', 'system'].includes(raw.nativeUi.appearance)) {
@@ -357,10 +390,7 @@ function normalizeState(raw, expenseData, strict) {
     if (strict) requireData(false, 'ORPHAN_REFERENCE', `Record references missing profile: ${profileId}`);
     // Older builds could leave records behind after deleting a profile or clearing localStorage.
     const recovered = newProfile(profileId, state.lang);
-    recovered.name =
-      state.lang === 'ru'
-        ? 'Восстановленный профиль'
-        : 'Wiederhergestelltes Profil';
+    recovered.name = RECOVERED_PROFILE_NAMES[state.lang];
     state.profiles.push(recovered);
     profileIds.add(profileId);
   }

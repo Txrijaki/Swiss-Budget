@@ -20,7 +20,7 @@ import { formatMonthShort, shiftDate } from '../date-picker-logic.mjs';
 import { expenseOverview, formatDate, makeExpense, newId } from '../expenses.mjs';
 import { parseAmount } from '../budget.mjs';
 import { haptics } from '../haptics';
-import { formatChf, tr } from '../i18n';
+import { formatChf, t as translate, tr } from '../i18n';
 import { categoryList, incomeCategory, INCOME, paymentDisplayName, WORDS } from '../../../js/modules/expense-labels.mjs';
 import { RADIUS, TABULAR, TOUCH_MIN, TYPOGRAPHY } from '../theme';
 
@@ -45,9 +45,9 @@ function computeRecentCategories(rows, direction, availableIds) {
 }
 
 function ExpenseEditor({ theme, lang, profile, names, recentRows, currentRow, busy, save, close }) {
-  const w = WORDS[lang];
-  const t = INCOME[lang];
-  const ru = lang === 'ru';
+  const w = WORDS[lang] ?? WORDS.de;
+  const t = INCOME[lang] ?? INCOME.de;
+  const native = tr(lang);
   const today = zurichDate();
 
   const availableFor = useCallback(
@@ -165,7 +165,7 @@ function ExpenseEditor({ theme, lang, profile, names, recentRows, currentRow, bu
 
         <Field
           theme={theme}
-          label={`${w.amount} (CHF)`}
+          label={w.amount}
           numeric
           placeholder="0.00"
           value={draft.amount}
@@ -187,7 +187,7 @@ function ExpenseEditor({ theme, lang, profile, names, recentRows, currentRow, bu
           {recentIds.length > 0 && !catSearch.trim() ? (
             <View style={styles.recentWrap}>
               <Text style={[styles.recentHint, { color: theme.muted }]}>
-                {ru ? 'Недавние' : 'Zuletzt verwendet'}
+                {native.common.recent}
               </Text>
               <View style={styles.quickChipRow}>
                 {recentIds.map((id) => {
@@ -229,12 +229,17 @@ function ExpenseEditor({ theme, lang, profile, names, recentRows, currentRow, bu
               <TextInput
                 value={catSearch}
                 onChangeText={setCatSearch}
-                placeholder={ru ? 'Поиск категории...' : 'Kategorie suchen...'}
+                placeholder={native.common.searchCategory}
                 placeholderTextColor={theme.muted}
                 style={[styles.searchInput, { color: theme.ink }]}
               />
               {catSearch ? (
-                <Pressable hitSlop={8} onPress={() => setCatSearch('')}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={native.a11y.clearSearch}
+                  hitSlop={8}
+                  onPress={() => setCatSearch('')}
+                >
                   <AppIcon name="close" size={15} color={theme.muted} />
                 </Pressable>
               ) : null}
@@ -262,7 +267,12 @@ function ExpenseEditor({ theme, lang, profile, names, recentRows, currentRow, bu
                   ]}
                 >
                   <CategoryBadge categoryId={id} theme={theme} size={28} />
-                  <Text style={[styles.catCellText, { color: active ? theme.accent : theme.ink }]} numberOfLines={2}>
+                  <Text
+                    style={[styles.catCellText, { color: active ? theme.accent : theme.ink }]}
+                    numberOfLines={2}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.82}
+                  >
                     {label}
                   </Text>
                 </Pressable>
@@ -288,14 +298,14 @@ function ExpenseEditor({ theme, lang, profile, names, recentRows, currentRow, bu
               theme={theme}
               compact
               variant={draft.date === today ? 'primary' : 'tinted'}
-              label={ru ? 'Сегодня' : 'Heute'}
+              label={native.common.today}
               onPress={() => change('date')(today)}
             />
             <PillButton
               theme={theme}
               compact
               variant={draft.date === shiftDate(today, -1) ? 'primary' : 'tinted'}
-              label={ru ? 'Вчера' : 'Gestern'}
+              label={native.common.yesterday}
               onPress={() => change('date')(shiftDate(today, -1))}
             />
           </View>
@@ -330,9 +340,9 @@ function ExpenseEditor({ theme, lang, profile, names, recentRows, currentRow, bu
 }
 
 function JournalFilters({ theme, lang, options, initial, current, onApply, close }) {
-  const w = WORDS[lang];
-  const t = INCOME[lang];
-  const ru = lang === 'ru';
+  const w = WORDS[lang] ?? WORDS.de;
+  const t = INCOME[lang] ?? INCOME.de;
+  const native = tr(lang);
   const [value, setValue] = useState(initial);
   const [pickerTarget, setPickerTarget] = useState(null);
   const set = (key) => (input) => setValue((previous) => ({ ...previous, [key]: input }));
@@ -417,7 +427,7 @@ function JournalFilters({ theme, lang, options, initial, current, onApply, close
           <SegmentedControl
             theme={theme}
             compact
-            options={[['all', ru ? 'Все' : 'Alle'], ['expense', t.expense], ['income', t.income]]}
+            options={[['all', native.common.all], ['expense', t.expense], ['income', t.income]]}
             value={value.direction}
             onChange={set('direction')}
           />
@@ -507,10 +517,10 @@ export const ExpensesScreen = memo(function ExpensesScreen({
   scroll,
   offset,
 }) {
-  const w = WORDS[lang];
-  const t = INCOME[lang];
-  const ru = lang === 'ru';
-  const holdHint = ru ? 'Удерживайте 1 с для отмены' : '1 Sek. halten zum Aufheben';
+  const w = WORDS[lang] ?? WORDS.de;
+  const t = INCOME[lang] ?? INCOME.de;
+  const native = tr(lang);
+  const holdHint = native.expenses.holdReverseHint;
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -614,7 +624,7 @@ export const ExpensesScreen = memo(function ExpensesScreen({
   if (filters.type) activeChips.push(['type', w[types[filters.type]] ?? w[filters.type] ?? filters.type]);
   if (filters.min || filters.max) activeChips.push(['amount', `${filters.min || '0'}–${filters.max || '∞'} CHF`]);
   if (filters.sort !== 'newest') activeChips.push(['sort', w[filters.sort] ?? filters.sort]);
-  if (filters.operation) activeChips.push(['operation', ru ? 'Выбранная запись' : 'Ausgewählte Buchung']);
+  if (filters.operation) activeChips.push(['operation', native.common.selectedEntry]);
 
   const mutate = useCallback(
     (work, message, options) =>
@@ -651,12 +661,12 @@ export const ExpensesScreen = memo(function ExpensesScreen({
   function removeTransaction(row) {
     requestHold(
       isIncome(row) ? w.deleteIncome : w.confirm,
-      () => mutate((db) => db.removeExpense(profile.id, row.id), tr(lang).toast.deleted),
+      () => mutate((db) => db.removeExpense(profile.id, row.id), native.toast.deleted),
     );
   }
 
   async function save(item, editing) {
-    const saved = await mutate((db) => db.saveExpense(item, editing), tr(lang).toast.saved);
+    const saved = await mutate((db) => db.saveExpense(item, editing), native.toast.saved);
     if (saved) {
       setEditor(null);
       if (!editing || item.date.slice(0, 7) !== month) {
@@ -678,8 +688,14 @@ export const ExpensesScreen = memo(function ExpensesScreen({
   return (
     <View style={styles.stack}>
       <View style={styles.headerRow}>
-        <Text accessibilityRole="header" style={[TYPOGRAPHY.screenTitle, styles.headerTitle, { color: theme.ink }]} numberOfLines={1}>
-          {tr(lang).tabs.expenses}
+        <Text
+          accessibilityRole="header"
+          style={[TYPOGRAPHY.screenTitle, styles.headerTitle, { color: theme.ink }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.78}
+        >
+          {native.tabs.expenses}
         </Text>
         <PressableScale
           theme={theme}
@@ -705,6 +721,7 @@ export const ExpensesScreen = memo(function ExpensesScreen({
       >
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={native.a11y.selectMonth}
           onPress={() => {
             haptics.selection();
             if (end) setFilterOpen(true);
@@ -720,7 +737,7 @@ export const ExpensesScreen = memo(function ExpensesScreen({
         </Pressable>
 
         {[
-          ['all', ru ? 'Все' : 'Alle'],
+          ['all', native.common.all],
           ['expense', t.expense],
           ['income', t.income],
         ].map(([dir, label]) => {
@@ -753,6 +770,7 @@ export const ExpensesScreen = memo(function ExpensesScreen({
           <Pressable
             key={key}
             accessibilityRole="button"
+            accessibilityLabel={translate(lang, 'expenses.removeFilterA11y', { label })}
             onPress={() => {
               haptics.selection();
               setFilters((prev) => {
@@ -779,7 +797,7 @@ export const ExpensesScreen = memo(function ExpensesScreen({
             theme={theme}
             icon="alert"
             title={w.readError}
-            actionLabel={tr(lang).errors.retry}
+            actionLabel={native.errors.retry}
             onAction={() => setRetry((r) => r + 1)}
           />
         </GlassCard>
@@ -790,13 +808,13 @@ export const ExpensesScreen = memo(function ExpensesScreen({
           <GlassCard theme={theme} padded={false}>
             <View style={styles.kpiGridRow}>
               <View style={[styles.kpiCell, { borderRightWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }]}>
-                <Text style={[styles.kpiLabel, { color: theme.muted }]} numberOfLines={1}>{w.totalShort}</Text>
+                <Text style={[styles.kpiLabel, { color: theme.muted }]} numberOfLines={2}>{w.totalShort}</Text>
                 <Text style={[styles.kpiVal, TABULAR, { color: theme.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
                   {formatChf(overview.actualExpenses, lang)}
                 </Text>
               </View>
               <View style={[styles.kpiCell, { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }]}>
-                <Text style={[styles.kpiLabel, { color: theme.muted }]} numberOfLines={1}>{t.received}</Text>
+                <Text style={[styles.kpiLabel, { color: theme.muted }]} numberOfLines={2}>{t.received}</Text>
                 <Text style={[styles.kpiVal, TABULAR, { color: theme.positive }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
                   {formatChf(overview.receivedIncome, lang)}
                 </Text>
@@ -804,13 +822,13 @@ export const ExpensesScreen = memo(function ExpensesScreen({
             </View>
             <View style={styles.kpiGridRow}>
               <View style={[styles.kpiCell, { borderRightWidth: StyleSheet.hairlineWidth, borderColor: theme.line }]}>
-                <Text style={[styles.kpiLabel, { color: theme.muted }]} numberOfLines={1}>{w.additional}</Text>
+                <Text style={[styles.kpiLabel, { color: theme.muted }]} numberOfLines={2}>{w.additional}</Text>
                 <Text style={[styles.kpiVal, TABULAR, { color: theme.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
                   {formatChf(overview.additionalExpenses, lang)}
                 </Text>
               </View>
               <View style={styles.kpiCell}>
-                <Text style={[styles.kpiLabel, { color: theme.muted }]} numberOfLines={1}>{w.count}</Text>
+                <Text style={[styles.kpiLabel, { color: theme.muted }]} numberOfLines={2}>{w.count}</Text>
                 <Text style={[styles.kpiVal, TABULAR, { color: theme.accent }]} numberOfLines={1}>
                   {String(overview.count ?? '—')}
                 </Text>
@@ -851,19 +869,19 @@ export const ExpensesScreen = memo(function ExpensesScreen({
                 <GlassCard theme={theme} padded={false}>
                   <View style={[styles.miniStrip, { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.line }]}>
                     <View style={styles.miniCell}>
-                      <Text style={[styles.miniLabel, { color: theme.muted }]} numberOfLines={1}>{w.scheduled}</Text>
+                      <Text style={[styles.miniLabel, { color: theme.muted }]} numberOfLines={2}>{native.expenses.plannedShort}</Text>
                       <Text style={[styles.miniVal, TABULAR, { color: theme.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
                         {formatChf(overview.planned, lang)}
                       </Text>
                     </View>
                     <View style={styles.miniCell}>
-                      <Text style={[styles.miniLabel, { color: theme.muted }]} numberOfLines={1}>{w.paid}</Text>
+                      <Text style={[styles.miniLabel, { color: theme.muted }]} numberOfLines={2}>{w.paid}</Text>
                       <Text style={[styles.miniVal, TABULAR, { color: theme.positive }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
                         {formatChf(overview.confirmed, lang)}
                       </Text>
                     </View>
                     <View style={styles.miniCell}>
-                      <Text style={[styles.miniLabel, { color: theme.muted }]} numberOfLines={1}>{w.remaining}</Text>
+                      <Text style={[styles.miniLabel, { color: theme.muted }]} numberOfLines={2}>{w.remaining}</Text>
                       <Text style={[styles.miniVal, TABULAR, { color: theme.amber }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
                         {formatChf(overview.open, lang)}
                       </Text>
@@ -932,7 +950,7 @@ export const ExpensesScreen = memo(function ExpensesScreen({
                             accessibilityLabel={rowTitle}
                             accessibilityHint={paid ? holdHint : undefined}
                             reverseActionLabel={income ? t.undo : w.undo}
-                            confirmActionLabel={income ? t.confirm : tr(lang).pay}
+                            confirmActionLabel={income ? t.confirm : native.pay}
                             onConfirm={() => confirmPaymentDirect(row.id, { haptic: 'none' })}
                             onReverse={() => undoPaymentDirect(paid, { haptic: 'none' })}
                             onShortTapPaid={() => showToast?.(holdHint)}
@@ -965,7 +983,12 @@ export const ExpensesScreen = memo(function ExpensesScreen({
                 style={[styles.searchInput, { color: theme.ink }]}
               />
               {filters.search ? (
-                <Pressable hitSlop={8} onPress={() => setFilters((prev) => ({ ...prev, search: '' }))}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={native.a11y.clearSearch}
+                  hitSlop={8}
+                  onPress={() => setFilters((prev) => ({ ...prev, search: '' }))}
+                >
                   <AppIcon name="close" size={16} color={theme.muted} />
                 </Pressable>
               ) : null}
@@ -984,7 +1007,7 @@ export const ExpensesScreen = memo(function ExpensesScreen({
                     theme={theme}
                     icon="expenses"
                     title={w.empty}
-                    actionLabel={ru ? 'Добавить' : 'Hinzufügen'}
+                    actionLabel={native.expenses.addAction}
                     onAction={() => setEditor({})}
                   />
                 </View>
@@ -1160,7 +1183,7 @@ export const ExpensesScreen = memo(function ExpensesScreen({
         lang={lang}
         value={month}
         onSelect={(m) => {
-          setFilters((prev) => ({ ...prev, month: m, end: '' }));
+          setFilters((prev) => ({ ...prev, month: m, end: '', operation: '' }));
           setDateInput(null);
         }}
         onClose={() => setQuickMonthOpen(false)}
@@ -1309,7 +1332,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
   },
-  catCellText: { fontSize: 11, fontWeight: '500', textAlign: 'center' },
+  catCellText: { fontSize: 11, fontWeight: '500', textAlign: 'center', paddingHorizontal: 4 },
   catFilterWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   catFilterChip: {
     minHeight: 34,

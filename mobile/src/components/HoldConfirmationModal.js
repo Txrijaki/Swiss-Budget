@@ -6,10 +6,12 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Switch,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { haptics } from '../haptics';
@@ -29,6 +31,7 @@ export function HoldConfirmationModal({
   onCancel,
 }) {
   const h = tr(lang).hold;
+  const { height: windowHeight } = useWindowDimensions();
   const [explicitChecked, setExplicitChecked] = useState(false);
   const [holding, setHolding] = useState(false);
   const progress = useRef(new Animated.Value(0)).current;
@@ -111,6 +114,7 @@ export function HoldConfirmationModal({
   });
 
   const useBlur = Boolean(theme?.glassQuality?.useBlur && !theme?.liteGlass);
+  const maxDialogHeight = Math.round(windowHeight * 0.86);
 
   return (
     <Modal
@@ -135,6 +139,7 @@ export function HoldConfirmationModal({
           style={[
             styles.dialog,
             {
+              maxHeight: maxDialogHeight,
               backgroundColor: theme.liteGlass ? theme.panel : theme.glass,
               borderColor: theme.glassBorder,
               shadowColor: theme.shadowColor,
@@ -149,7 +154,12 @@ export function HoldConfirmationModal({
               style={StyleSheet.absoluteFill}
             />
           ) : null}
-          <View style={styles.content}>
+          <ScrollView
+            bounces={false}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.content}
+          >
             <View style={styles.iconRow}>
               <View style={[styles.warnBadge, { backgroundColor: theme.dangerSoft }]}>
                 <AppIcon name="alert" size={22} color={theme.danger} />
@@ -183,7 +193,7 @@ export function HoldConfirmationModal({
                 />
                 <View style={styles.holdLabelRow}>
                   <AppIcon name="lock" size={16} color={theme.danger} />
-                  <Text style={[styles.holdBtnText, { color: theme.danger }]}>
+                  <Text style={[styles.holdBtnText, { color: theme.danger }]} numberOfLines={2}>
                     {actionLabel || h.actionLabel}
                   </Text>
                 </View>
@@ -196,6 +206,7 @@ export function HoldConfirmationModal({
                 <Text style={[styles.switchLabel, { color: theme.muted }]}>{h.understand}</Text>
                 <Switch
                   value={explicitChecked}
+                  accessibilityLabel={h.understand}
                   onValueChange={(v) => {
                     haptics.selection();
                     setExplicitChecked(v);
@@ -218,7 +229,7 @@ export function HoldConfirmationModal({
                   },
                 ]}
               >
-                <Text style={[styles.altConfirmText, { color: theme.danger }]}>
+                <Text style={[styles.altConfirmText, { color: theme.danger }]} numberOfLines={2}>
                   {h.keyboardConfirm}
                 </Text>
               </Pressable>
@@ -238,7 +249,7 @@ export function HoldConfirmationModal({
             >
               <Text style={[styles.cancelText, { color: theme.ink }]}>{h.cancel}</Text>
             </Pressable>
-          </View>
+          </ScrollView>
         </Pressable>
       </Pressable>
     </Modal>
@@ -302,10 +313,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 16,
+    paddingVertical: 8,
   },
   holdBtnText: {
     fontSize: 15,
     fontWeight: '700',
+    textAlign: 'center',
+    flexShrink: 1,
   },
   holdHint: {
     fontSize: 12,
@@ -335,10 +349,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 14,
+    paddingVertical: 6,
   },
   altConfirmText: {
     fontSize: 13,
     fontWeight: '700',
+    textAlign: 'center',
   },
   cancelBtn: {
     minHeight: TOUCH_MIN,

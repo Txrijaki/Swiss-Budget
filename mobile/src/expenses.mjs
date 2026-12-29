@@ -1,6 +1,7 @@
 import { cents, expenseTotals, incomeTotals, isIncome, validDate } from '../../js/core/index.mjs';
 import { categoryList, incomeCategory } from '../../js/modules/expense-labels.mjs';
 import { parseAmount } from './budget.mjs';
+import { formatDateUtc, localeForLang } from './i18n/engine.mjs';
 
 export function expenseOverview(period) {
   const source = period.rows;
@@ -41,9 +42,10 @@ export function makeExpense(draft, profileId, id, now) {
 }
 
 export function prepareCategory(profile, categories, lang, item) {
+  const locale = localeForLang(lang);
   const names = categoryList(profile, categories, lang);
   if ([...names].some(([id, name]) => incomeCategory(id) === incomeCategory(item.id) &&
-      name.toLocaleLowerCase(lang) === item.name.toLocaleLowerCase(lang))) return false;
+      name.toLocaleLowerCase(locale) === item.name.toLocaleLowerCase(locale))) return false;
   if (!incomeCategory(item.id)) {
     profile.custom.push({
       id: 'custom-exp-' + item.id, name: item.name, base: 0,
@@ -53,16 +55,8 @@ export function prepareCategory(profile, categories, lang, item) {
   return true;
 }
 
-const dateFmtCache = new Map();
-
 export function formatDate(date, lang) {
-  const locale = lang === 'ru' ? 'ru-CH' : 'de-CH';
-  let fmt = dateFmtCache.get(locale);
-  if (!fmt) {
-    fmt = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
-    dateFmtCache.set(locale, fmt);
-  }
-  return fmt.format(new Date(date + 'T00:00:00Z'));
+  return formatDateUtc(date, lang);
 }
 
 export function newId(prefix) {

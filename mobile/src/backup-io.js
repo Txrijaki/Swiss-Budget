@@ -1,9 +1,10 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import {
   MAX_BACKUP_BYTES,
   byteLengthUtf8,
+  isTemporaryBackupFilename,
   stripBom,
 } from './backup-helpers.mjs';
 
@@ -14,11 +15,34 @@ function makeIoError(code, message, cause) {
   return err;
 }
 
+export async function cleanupTemporaryBackupFiles() {
+  try {
+    const cacheDir = new Directory(Paths.cache);
+    if (!cacheDir.exists) return 0;
+    const entries = cacheDir.list?.() ?? [];
+    let removed = 0;
+    for (const entry of entries) {
+      if (isTemporaryBackupFilename(entry?.name)) {
+        try {
+          entry.delete?.();
+          removed += 1;
+        } catch {
+          // Best-effort cleanup only.
+        }
+      }
+    }
+    return removed;
+  } catch {
+    return 0;
+  }
+}
+
 export async function shareBackupJson({ filename, payload, dialogTitle }) {
   const available = await Sharing.isAvailableAsync();
   if (!available) {
     throw makeIoError('SHARING_UNAVAILABLE', 'System sharing is unavailable on this device.');
   }
+  await cleanupTemporaryBackupFiles();
   const serialized = JSON.stringify(payload, null, 2);
   const bytes = byteLengthUtf8(serialized);
   if (bytes > MAX_BACKUP_BYTES) {
@@ -49,27 +73,36 @@ export async function pickBackupJsonFile() {
     return { canceled: true };
   }
   const asset = result.assets[0];
-  if (typeof asset.size === 'number' && asset.size > MAX_BACKUP_BYTES) {
-    throw makeIoError('FILE_TOO_LARGE', `Selected file exceeds ${MAX_BACKUP_BYTES} bytes.`);
-  }
+  let pickedFile = null;
   let rawText;
   try {
-    const file = new File(asset.uri);
-    if (file.exists && typeof file.size === 'number' && file.size > MAX_BACKUP_BYTES) {
+    if (typeof asset.size === 'number' && asset.size > MAX_BACKUP_BYTES) {
       throw makeIoError('FILE_TOO_LARGE', `Selected file exceeds ${MAX_BACKUP_BYTES} bytes.`);
     }
-    rawText = await file.text();
+    pickedFile = new File(asset.uri);
+    if (pickedFile.exists && typeof pickedFile.size === 'number' && pickedFile.size > MAX_BACKUP_BYTES) {
+      throw makeIoError('FILE_TOO_LARGE', `Selected file exceeds ${MAX_BACKUP_BYTES} bytes.`);
+    }
+    rawText = await pickedFile.text();
+    if (byteLengthUtf8(rawText) > MAX_BACKUP_BYTES) {
+      throw makeIoError('FILE_TOO_LARGE', `Selected file exceeds ${MAX_BACKUP_BYTES} bytes.`);
+    }
+    return {
+      canceled: false,
+      name: asset.name ?? 'backup.json',
+      size: asset.size ?? byteLengthUtf8(rawText),
+      text: stripBom(rawText),
+    };
   } catch (error) {
     if (error?.code === 'FILE_TOO_LARGE') throw error;
     throw makeIoError('FILE_READ_ERROR', error?.message || 'Unable to read selected file.', error);
+  } finally {
+    try {
+      if (pickedFile?.exists && String(asset.uri ?? '').startsWith('file://')) {
+        pickedFile.delete?.();
+      }
+    } catch {
+      // Best-effort cleanup of the temporary document picker cache copy.
+    }
   }
-  if (byteLengthUtf8(rawText) > MAX_BACKUP_BYTES) {
-    throw makeIoError('FILE_TOO_LARGE', `Selected file exceeds ${MAX_BACKUP_BYTES} bytes.`);
-  }
-  return {
-    canceled: false,
-    name: asset.name ?? 'backup.json',
-    size: asset.size ?? byteLengthUtf8(rawText),
-    text: stripBom(rawText),
-  };
 }

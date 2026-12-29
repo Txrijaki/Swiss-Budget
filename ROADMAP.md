@@ -45,8 +45,8 @@
 | 4.8A.3 | Native: Budget (план, редактирование строк, группировка и оплаты) | Merged [PR #30](https://github.com/Txrijaki/Swiss-Budget/pull/30); unit и export пройдены; успешная проверка на физическом iPhone подтверждена владельцем; отдельная приёмка не подтверждена |
 | 4.8A.4 | Functional Parity (прежние 4.8A.4–4.8A.7) | Merged [PR #33](https://github.com/Txrijaki/Swiss-Budget/pull/33); владелец подтвердил все 11 проверок на физическом iPhone (Expo Go) |
 | 4.8B | Premium Product Experience (прежние 4.8B.1–4.8B.3) | Принят владельцем на физическом iPhone (Expo Go) 29.12.2026 ([PR #35](https://github.com/Txrijaki/Swiss-Budget/pull/35), `678d398`); дефект импорта/экспорта профилей закрывается в Module 4.8C |
-| 4.8C | Data & Reliability (прежние 4.8C–4.8D) | Реализовано в ветке `feat/module-4-8c-data-reliability` (нативный экспорт/импорт файлов JSON, переносимость профиля/полной копии PWA↔Native, укрепление SQLite + recovery snapshot, независимый аудит `js/core/` и фикс `cents()`); ожидает приёмки на устройстве и merge PR |
-| 4.8D | Localization & Beta (прежние 4.8E и 4.9) | Запланировано |
+| 4.8C | Data & Reliability (прежние 4.8C–4.8D) | Принят владельцем 29.12.2026 ([PR #36](https://github.com/Txrijaki/Swiss-Budget/pull/36), `d60de7e`): 11/11 проверок на физическом iPhone (Expo Go) |
+| 4.8D | Localization & Beta (прежние 4.8E и 4.9) | Реализовано в ветке `feat/module-4-8d-localization-beta` (5 языков DE/FR/IT/EN/RU, адаптация UI и доступности, аудит надёжности/приватности, `eas.json` и [BETA-READINESS.md](docs/BETA-READINESS.md)); ожидает приёмки на устройстве и merge PR |
 | 5.1–5.7 | Financial Intelligence (вкл. режим для статуса S) | Запланировано |
 | 6.1–6.4 | Financial Automation | Запланировано |
 | 7.1–7.3 | Household Finance | Запланировано |
