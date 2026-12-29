@@ -1,4 +1,5 @@
 import { validMonth } from '../../js/core/index.mjs';
+import { localeForLang, normalizeLang } from './i18n/engine.mjs';
 
 function parseUtcDate(str) {
   return new Date(str + 'T00:00:00Z');
@@ -39,10 +40,16 @@ export function monthCalendarDays(month) {
   return cells;
 }
 
+const WEEKDAY_LABELS = Object.freeze({
+  de: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
+  fr: ['Lu', 'Ma', 'Me', 'Je', 'Ve', 'Sa', 'Di'],
+  it: ['Lu', 'Ma', 'Me', 'Gi', 'Ve', 'Sa', 'Do'],
+  en: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
+  ru: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
+});
+
 export function weekdayLabels(lang = 'de') {
-  return lang === 'ru'
-    ? ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
-    : ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+  return WEEKDAY_LABELS[normalizeLang(lang)] ?? WEEKDAY_LABELS.de;
 }
 
 export function recentMonths(currentMonth, count = 18) {
@@ -56,7 +63,7 @@ export function recentMonths(currentMonth, count = 18) {
 const monthFmtCache = new Map();
 
 function getMonthFormatter(lang, style) {
-  const locale = lang === 'ru' ? 'ru-CH' : 'de-CH';
+  const locale = localeForLang(lang);
   const key = `${locale}:${style}`;
   let fmt = monthFmtCache.get(key);
   if (!fmt) {

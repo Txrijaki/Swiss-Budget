@@ -5,7 +5,7 @@ import { haptics } from '../haptics';
 import { GlassCard } from './GlassCard';
 import { CollapsibleSection } from './DesignSystem';
 import { AppIcon } from './Icons';
-import { formatChf } from '../i18n';
+import { formatChf, tr } from '../i18n';
 import { I18N } from '../../../js/modules/i18n.mjs';
 import { RADIUS, TABULAR, TOUCH_MIN, TYPOGRAPHY } from '../theme';
 
@@ -17,6 +17,7 @@ const links = [
 
 function OfficialLinks({ theme, lang, items }) {
   const [error, setError] = useState('');
+  const info = tr(lang).info;
   return (
     <View style={styles.gap}>
       {items.map(([name, url]) => (
@@ -30,7 +31,7 @@ function OfficialLinks({ theme, lang, items }) {
               setError('');
             } catch {
               haptics.error();
-              setError(lang === 'ru' ? 'Не удалось открыть ссылку' : 'Link konnte nicht geöffnet werden');
+              setError(info.linkError);
             }
           }}
           style={({ pressed }) => [
@@ -49,53 +50,49 @@ function OfficialLinks({ theme, lang, items }) {
 }
 
 export function PayrollSources({ theme, lang }) {
-  const ru = lang === 'ru';
+  const info = tr(lang).info;
+  const i = I18N[lang] ?? I18N.de;
   return (
     <CollapsibleSection
       theme={theme}
-      title={ru ? 'Источники и доступность' : 'Quellen und Verfügbarkeit'}
+      title={info.sourcesTitle}
       icon="info"
     >
       <OfficialLinks
         {...{ theme, lang }}
-        items={[...links, ['ESTV · ' + (ru ? 'Обычные налоги' : 'Ordentliche Steuern'), 'https://swisstaxcalculator.estv.admin.ch/']]}
+        items={[...links, ['ESTV · ' + info.ordinaryTaxes, 'https://swisstaxcalculator.estv.admin.ch/']]}
       />
-      <Text style={[styles.body, { color: theme.muted }]}>{I18N[lang].taxDisclaimer}</Text>
+      <Text style={[styles.body, { color: theme.muted }]}>{i.taxDisclaimer}</Text>
       <Text style={[styles.body, { color: theme.muted }]}>
-        {ru
-          ? 'Автоматический расчёт налогов недоступен. Внесите официальные суммы вручную.'
-          : 'Die automatische Steuerberechnung ist nicht verfügbar. Amtliche Beträge können manuell erfasst werden.'}
+        {info.manualTaxNote}
       </Text>
     </CollapsibleSection>
   );
 }
 
 export function SettingsInfo({ theme, lang, profile, embedded = false }) {
-  const ru = lang === 'ru';
-  const i = I18N[lang];
+  const w = tr(lang);
+  const info = w.info;
+  const i = I18N[lang] ?? I18N.de;
   const p = calculatePayroll(profile);
 
   const content = (
     <View style={styles.gap}>
       {!embedded ? (
         <Text accessibilityRole="header" style={[TYPOGRAPHY.sectionTitle, { color: theme.ink }]}>
-          {ru ? 'Справка' : 'Information'}
+          {info.title}
         </Text>
       ) : null}
 
-      <CollapsibleSection theme={theme} title={ru ? 'Методика расчётов' : 'Berechnungsmethode'} icon="info" defaultExpanded={embedded}>
+      <CollapsibleSection theme={theme} title={info.methodTitle} icon="info" defaultExpanded={embedded}>
         <Text style={[styles.body, { color: theme.ink }]}>
-          {ru
-            ? 'Месячное брутто учитывает 12 или 13 выплат. Нетто рассчитывается после удержаний и налогов. План включает регулярные платежи и бюджетные позиции. Цель опирается на плановый остаток.'
-            : 'Das Monatsbrutto berücksichtigt 12 oder 13 Zahlungen. Netto entsteht nach Abzügen und Steuern. Der Plan umfasst regelmässige Zahlungen und Budgetpositionen. Das Sparziel basiert auf dem geplanten Rest.'}
+          {info.methodBody}
         </Text>
       </CollapsibleSection>
 
-      <CollapsibleSection theme={theme} title={ru ? 'Источники ставок' : 'Quellen der Ansätze'} icon="external">
+      <CollapsibleSection theme={theme} title={info.ratesTitle} icon="external">
         <Text style={[styles.body, { color: theme.ink }]}>
-          {ru
-            ? 'Социальные взносы рассчитываются по правилам выбранного года. Налоговые суммы вводятся вручную.'
-            : 'Sozialbeiträge folgen den lokalen Regeln des gewählten Jahres. Steuerbeträge werden manuell erfasst.'}
+          {info.ratesBody}
         </Text>
         <OfficialLinks {...{ theme, lang }} items={links} />
       </CollapsibleSection>
@@ -108,11 +105,11 @@ export function SettingsInfo({ theme, lang, profile, embedded = false }) {
         <Text style={[styles.body, { color: theme.muted }]}>{i.deductionNote}</Text>
         <View style={[styles.table, { backgroundColor: theme.soft }]}>
           {Object.entries({
-            ahvIveo: 'AHV / IV / EO',
-            alv: 'ALV',
+            ahvIveo: w.payroll.ahvIveo,
+            alv: w.payroll.alv,
             tax: i.taxDeduction,
-            nbu: 'NBU',
-            bvg: 'BVG',
+            nbu: w.payroll.nbu,
+            bvg: w.payroll.bvg,
             other: i.otherDeduct,
           }).map(([key, title], idx) => (
             <View

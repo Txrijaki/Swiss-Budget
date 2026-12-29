@@ -23,34 +23,17 @@ import {
 import { CashflowBarChart, CategoryDonutChart, SavingsLineChart } from '../components/Charts';
 import { MonthPickerSheet } from '../components/DatePickerSheet';
 import { AppIcon, CategoryBadge } from '../components/Icons';
-import { formatChf, tr } from '../i18n';
+import { formatChf, t, tr } from '../i18n';
 import { historySeries, savingsWindow } from '../history.mjs';
 import { formatDate } from '../expenses.mjs';
 import { I18N } from '../../../js/modules/i18n.mjs';
 import { categoryList, INCOME, paymentDisplayName, WORDS } from '../../../js/modules/expense-labels.mjs';
 import { RADIUS, TABULAR, TOUCH_MIN } from '../theme';
 
-const explanations = {
-  actual: ['Netto + erhaltene Einnahmen − gebuchte Ausgaben.', 'Нетто + полученные доходы − фактические расходы.'],
-  budget: ['Netto + erwartete Einnahmen − Budget.', 'Нетто + ожидаемые доходы − бюджет.'],
-  total: ['Netto + erwartete Einnahmen − bezahlte und offene Verpflichtungen − zusätzliche Ausgaben.',
-    'Нетто + ожидаемые доходы − оплаченные и открытые обязательства − дополнительные расходы.'],
-};
-
-const labels = {
-  overview: ['Übersicht', 'Обзор'], metrics: ['Monatsübersicht', 'Показатели месяца'],
-  structure: ['Ausgaben nach Kategorie', 'Структура расходов'], payments: ['Offene Zahlungen', 'Открытые платежи'],
-  goal: ['Sparziel', 'Цель накоплений'], top: ['Grösste Kategorien', 'Крупнейшие категории'],
-  transactions: ['Grösste tatsächliche Buchungen', 'Крупнейшие фактические операции'],
-  compare: ['Vergleich zum Vormonat', 'Сравнение с прошлым месяцем'],
-  variance: ['Plan und Ist', 'План и факт'], deductions: ['Lohnabzüge', 'Удержания'],
-  distribution: ['Verteilung', 'Распределение'], recommendation: ['Empfehlung', 'Рекомендация'],
-  models: ['Lebensmodell', 'Модель расходов'], cashflow: ['Cashflow', 'Денежный поток'],
-};
-
 export function HomeLayoutSettings({ theme, lang, profile, save, busy }) {
   const { order, hidden } = homeLayout(profile.dashboard);
-  const ru = lang === 'ru';
+  const native = tr(lang);
+  const blockLabels = native.home.blockLabels;
   function move(index, step) {
     const next = [...order];
     [next[index], next[index + step]] = [next[index + step], next[index]];
@@ -82,13 +65,13 @@ export function HomeLayoutSettings({ theme, lang, profile, save, busy }) {
                 {!isHidden ? <AppIcon name="check" size={13} color={theme.onAccent} strokeWidth={2.8} /> : null}
               </View>
               <Text style={[styles.orderTitle, { color: isHidden ? theme.muted : theme.ink }]} numberOfLines={2}>
-                {labels[id][Number(ru)]}
+                {blockLabels[id] ?? id}
               </Text>
             </Pressable>
             <View style={styles.orderArrows}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={ru ? 'Вверх' : 'Nach oben'}
+                accessibilityLabel={native.a11y.moveUp}
                 disabled={busy || !canUp}
                 onPress={() => move(index, -1)}
                 style={[styles.arrowBtn, { backgroundColor: theme.panel, opacity: canUp ? 1 : 0.3 }]}
@@ -97,7 +80,7 @@ export function HomeLayoutSettings({ theme, lang, profile, save, busy }) {
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={ru ? 'Вниз' : 'Nach unten'}
+                accessibilityLabel={native.a11y.moveDown}
                 disabled={busy || !canDown}
                 onPress={() => move(index, 1)}
                 style={[styles.arrowBtn, { backgroundColor: theme.panel, opacity: canDown ? 1 : 0.3 }]}
@@ -112,7 +95,7 @@ export function HomeLayoutSettings({ theme, lang, profile, save, busy }) {
         theme={theme}
         variant="ghost"
         icon="refresh"
-        label={ru ? 'Восстановить по умолчанию' : 'Standard wiederherstellen'}
+        label={native.home.restoreDefault}
         disabled={busy}
         onPress={() => save({})}
       />
@@ -151,9 +134,11 @@ export const HomeScreen = memo(function HomeScreen({
   const [details, setDetails] = useState(false);
   const [extra, setExtra] = useState(false);
   const native = tr(lang);
-  const w = WORDS[lang];
-  const i = I18N[lang];
-  const ru = lang === 'ru';
+  const h = native.home;
+  const blockLabels = h.blockLabels;
+  const w = WORDS[lang] ?? WORDS.de;
+  const inc = INCOME[lang] ?? INCOME.de;
+  const i = I18N[lang] ?? I18N.de;
 
   useEffect(() => {
     let active = true;
@@ -188,11 +173,7 @@ export const HomeScreen = memo(function HomeScreen({
     const { report: r, forecast } = reports;
     const unpaidCount = r.remaining == null ? null : r.lines.filter((row) => !row.paid).length;
     const goalPct = r.goalPercent != null ? Math.round(r.goalPercent) : null;
-    const modeLabel = mode === 'actual'
-      ? (ru ? 'Доступно сейчас' : 'Aktuell verfügbar')
-      : mode === 'budget'
-        ? (ru ? 'Плановый остаток' : 'Geplanter Rest')
-        : (ru ? 'Прогноз на конец месяца' : 'Prognose Monatsende');
+    const modeLabel = h.modeLabels[mode] ?? h.modeLabels.actual;
 
     return (
       <View style={styles.heroStack}>
@@ -216,7 +197,7 @@ export const HomeScreen = memo(function HomeScreen({
             </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={ru ? 'Формулы расчёта' : 'Berechnung erklären'}
+              accessibilityLabel={h.explainCalc}
               hitSlop={6}
               onPress={() => {
                 haptics.selection();
@@ -234,7 +215,7 @@ export const HomeScreen = memo(function HomeScreen({
               {r.base?.carriedFrom ? (
                 <View style={[styles.carriedPill, { backgroundColor: theme.heroGlass }]}>
                   <Text style={[styles.carriedText, { color: theme.heroText }]}>
-                    {ru ? `из ${r.base.carriedFrom}` : `aus ${r.base.carriedFrom}`}
+                    {t(lang, 'home.carriedFrom', { month: r.base.carriedFrom })}
                   </Text>
                 </View>
               ) : null}
@@ -248,8 +229,8 @@ export const HomeScreen = memo(function HomeScreen({
 
           <View style={[styles.forecastStrip, { backgroundColor: theme.heroGlass, borderColor: theme.heroBorder }]}>
             <View style={styles.forecastCol}>
-              <Text style={[styles.forecastLabel, { color: theme.heroMuted }]} numberOfLines={1}>
-                {ru ? 'Прогноз в конце мес.' : 'Prognose Monatsende'}
+              <Text style={[styles.forecastLabel, { color: theme.heroMuted }]} numberOfLines={2}>
+                {h.forecastEnd}
               </Text>
               <Text
                 numberOfLines={1}
@@ -262,8 +243,8 @@ export const HomeScreen = memo(function HomeScreen({
             </View>
             <View style={[styles.forecastDivider, { backgroundColor: theme.heroBorder }]} />
             <View style={[styles.forecastCol, { alignItems: 'flex-end' }]}>
-              <Text style={[styles.forecastLabel, { color: theme.heroMuted }]} numberOfLines={1}>
-                {ru ? 'Ещё к оплате' : 'Noch offen'}
+              <Text style={[styles.forecastLabel, { color: theme.heroMuted }]} numberOfLines={2}>
+                {h.stillOpen}
               </Text>
               <Text
                 numberOfLines={1}
@@ -288,20 +269,22 @@ export const HomeScreen = memo(function HomeScreen({
           <PressableScale
             theme={theme}
             haptic="medium"
+            accessibilityLabel={h.quickEntry}
             onPress={() => openNewExpense?.()}
             style={[styles.quickTile, { backgroundColor: theme.panel, borderColor: theme.cardBorder }]}
           >
             <View style={[styles.quickIcon, { backgroundColor: theme.accentSoft }]}>
               <AppIcon name="plus" size={18} color={theme.accent} strokeWidth={2.3} />
             </View>
-            <Text style={[styles.quickLabel, { color: theme.ink }]} numberOfLines={1}>
-              {ru ? 'Операция' : 'Buchung'}
+            <Text style={[styles.quickLabel, { color: theme.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82}>
+              {h.quickEntry}
             </Text>
           </PressableScale>
 
           <PressableScale
             theme={theme}
             haptic="selection"
+            accessibilityLabel={unpaidCount > 0 ? `${h.quickPayments}, ${unpaidCount}` : h.quickPayments}
             onPress={() => openBudget(month)}
             style={[styles.quickTile, { backgroundColor: theme.panel, borderColor: theme.cardBorder }]}
           >
@@ -315,14 +298,15 @@ export const HomeScreen = memo(function HomeScreen({
                 </View>
               ) : null}
             </View>
-            <Text style={[styles.quickLabel, { color: theme.ink }]} numberOfLines={1}>
-              {ru ? 'Платежи' : 'Zahlungen'}
+            <Text style={[styles.quickLabel, { color: theme.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82}>
+              {h.quickPayments}
             </Text>
           </PressableScale>
 
           <PressableScale
             theme={theme}
             haptic="selection"
+            accessibilityLabel={goalPct != null ? `${h.quickGoal}, ${goalPct}%` : h.quickGoal}
             onPress={() => openGoals?.()}
             style={[styles.quickTile, { backgroundColor: theme.panel, borderColor: theme.cardBorder }]}
           >
@@ -336,8 +320,8 @@ export const HomeScreen = memo(function HomeScreen({
                 </View>
               ) : null}
             </View>
-            <Text style={[styles.quickLabel, { color: theme.ink }]} numberOfLines={1}>
-              {ru ? 'Цель' : 'Sparziel'}
+            <Text style={[styles.quickLabel, { color: theme.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82}>
+              {h.quickGoal}
             </Text>
           </PressableScale>
         </View>
@@ -426,12 +410,12 @@ export const HomeScreen = memo(function HomeScreen({
               </Text>
             </View>
           </View>
-          {r.receivedIncome > 0 ? metric(INCOME[lang].received, r.receivedIncome, theme.positive, true) : null}
+          {r.receivedIncome > 0 ? metric(inc.received, r.receivedIncome, theme.positive, true) : null}
           {planUsage != null ? (
             <View style={styles.progressBlock}>
               <View style={styles.metricRow}>
                 <Text style={[styles.metricLabel, { color: theme.muted }]}>
-                  {ru ? 'Исполнение плана' : 'Budget-Auslastung'}
+                  {h.budgetUsage}
                 </Text>
                 <Text style={[styles.metricValue, TABULAR, { color: planUsage > 100 ? theme.danger : theme.accent }]}>
                   {Math.round(planUsage)}%
@@ -442,15 +426,15 @@ export const HomeScreen = memo(function HomeScreen({
           ) : null}
           <CollapsibleSection
             theme={theme}
-            title={ru ? 'Расчёт подробно' : 'Aufschlüsselung'}
+            title={h.breakdown}
             expanded={details}
             onToggle={setDetails}
           >
             <View style={styles.innerStack}>
-              {metric('Brutto', p?.gross)}
-              {metric(labels.deductions[Number(ru)], r.deductionTotal)}
-              {r.base?.payrollDetails ? metric(ru ? 'Налоговый резерв' : 'Steuerrücklage', r.base.payrollDetails.reserve.amount) : null}
-              {metric(ru ? 'Бюджет' : 'Budget', r.planned, undefined, true)}
+              {metric(h.grossLabel, p?.gross)}
+              {metric(blockLabels.deductions, r.deductionTotal)}
+              {r.base?.payrollDetails ? metric(h.reserveLabel, r.base.payrollDetails.reserve.amount) : null}
+              {metric(native.common.budget, r.planned, undefined, true)}
               {metric(w.paid, r.confirmedRecurring)}
               {metric(w.additional, r.additionalExpenses)}
               {metric(w.remaining, r.remaining)}
@@ -517,7 +501,7 @@ export const HomeScreen = memo(function HomeScreen({
             variant="tinted"
             compact
             iconRight="chevron-right"
-            label={ru ? 'Открыть платежи' : 'Zahlungen öffnen'}
+            label={h.openPayments}
             onPress={() => openBudget(month)}
           />
         </View>
@@ -541,7 +525,7 @@ export const HomeScreen = memo(function HomeScreen({
                 <Text style={[styles.goalPctText, TABULAR, { color: theme.positive }]}>{pct(r.goalPercent)}</Text>
               </View>
               <ProgressBar percent={r.goalPercent} theme={theme} height={7} color={theme.positive} />
-              {metricLine(ru ? 'Накоплено / цель' : 'Gespart / Ziel', `${cash(r.saved)} / ${cash(r.target)}`)}
+              {metricLine(h.savedVsGoal, `${cash(r.saved)} / ${cash(r.target)}`)}
               {metric(w.remaining, Math.max(0, r.target - r.saved))}
             </>
           ) : null}
@@ -585,8 +569,8 @@ export const HomeScreen = memo(function HomeScreen({
                 </View>
                 <ProgressBar percent={item.used} theme={theme} height={5} />
                 <View style={styles.metricRow}>
-                  <Text style={[styles.metricSub, TABULAR, { color: theme.muted }]}>{ru ? 'План' : 'Plan'}: {cash(item.plan)}</Text>
-                  <Text style={[styles.metricSub, TABULAR, { color: theme.ink }]}>{ru ? 'Факт' : 'Ist'}: {cash(item.actual)}</Text>
+                  <Text style={[styles.metricSub, TABULAR, { color: theme.muted }]}>{native.common.plan}: {cash(item.plan)}</Text>
+                  <Text style={[styles.metricSub, TABULAR, { color: theme.ink }]}>{native.common.actual}: {cash(item.actual)}</Text>
                 </View>
               </Pressable>
               {idx < arr.length - 1 ? <View style={[styles.fullDivider, { backgroundColor: theme.line }]} /> : null}
@@ -596,9 +580,15 @@ export const HomeScreen = memo(function HomeScreen({
       ) : empty,
       deductions: (
         <View style={styles.cardBody}>
-          {[['AHV / IV / EO', 'ahvIveo'], ['ALV', 'alv'], [i.taxDeduction, 'tax'], ['NBU', 'nbu'], ['BVG', 'bvg'], [i.otherDeduct, 'other']]
-            .map(([label, key]) => <View key={key}>{metric(label, p?.[key])}</View>)}
-          {metric(labels.deductions[Number(ru)], r.deductionTotal, undefined, true)}
+          {[
+            [native.payroll.ahvIveo, 'ahvIveo'],
+            [native.payroll.alv, 'alv'],
+            [i.taxDeduction, 'tax'],
+            [native.payroll.nbu, 'nbu'],
+            [native.payroll.bvg, 'bvg'],
+            [i.otherDeduct, 'other'],
+          ].map(([label, key]) => <View key={key}>{metric(label, p?.[key])}</View>)}
+          {metric(blockLabels.deductions, r.deductionTotal, undefined, true)}
         </View>
       ),
       distribution: distItems.length ? (
@@ -641,7 +631,7 @@ export const HomeScreen = memo(function HomeScreen({
 
     const block = (id) => (
       <View key={id} style={styles.sectionBlock}>
-        <SectionHeaderRow theme={theme} title={labels[id][Number(ru)]} />
+        <SectionHeaderRow theme={theme} title={blockLabels[id] ?? id} />
         <GlassCard theme={theme} padded={false}>
           {bodies[id]}
         </GlassCard>
@@ -658,14 +648,14 @@ export const HomeScreen = memo(function HomeScreen({
         {visible.filter((id) => homeGroup(id) !== 'extra').map(block)}
 
         <View style={styles.sectionBlock}>
-          <SectionHeaderRow theme={theme} title={ru ? 'История накоплений' : 'Sparverlauf'} />
+          <SectionHeaderRow theme={theme} title={h.savingsTrend} />
           <GlassCard theme={theme}>
             <View style={styles.innerStack}>
               <View style={styles.rangeWrap}>
                 <SegmentedControl
                   theme={theme}
                   compact
-                  options={[[3, '3M'], [6, '6M'], [12, ru ? '1Г' : '1J']]}
+                  options={[[3, h.ranges.m3], [6, h.ranges.m6], [12, h.ranges.y1]]}
                   value={range}
                   onChange={setRange}
                 />
@@ -708,7 +698,7 @@ export const HomeScreen = memo(function HomeScreen({
         <View style={[styles.monthStepper, { backgroundColor: theme.panel, borderColor: theme.cardBorder }]}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={ru ? 'Предыдущий месяц' : 'Vorheriger Monat'}
+            accessibilityLabel={native.a11y.previousMonth}
             onPress={() => { haptics.selection(); setMonth(shiftMonth(month, -1)); }}
             style={styles.monthArrow}
           >
@@ -716,17 +706,17 @@ export const HomeScreen = memo(function HomeScreen({
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={ru ? 'Выбрать месяц' : 'Monat wählen'}
+            accessibilityLabel={native.a11y.selectMonth}
             onPress={() => { haptics.selection(); setMonthPickerOpen(true); }}
             style={styles.monthCenter}
           >
-            <Text style={[styles.monthText, TABULAR, { color: theme.ink }]} numberOfLines={1}>
+            <Text style={[styles.monthText, TABULAR, { color: theme.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
               {formatMonthLong(month, lang)}
             </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={ru ? 'Следующий месяц' : 'Nächster Monat'}
+            accessibilityLabel={native.a11y.nextMonth}
             disabled={month >= current}
             onPress={() => { haptics.selection(); setMonth(shiftMonth(month, 1)); }}
             style={[styles.monthArrow, { opacity: month >= current ? 0.28 : 1 }]}
@@ -737,7 +727,7 @@ export const HomeScreen = memo(function HomeScreen({
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={ru ? 'Настроить Home' : 'Home anpassen'}
+          accessibilityLabel={native.a11y.customizeHome}
           hitSlop={4}
           onPress={() => { haptics.selection(); setLayoutSheetOpen(true); }}
           style={[styles.customizeBtn, { backgroundColor: theme.panel, borderColor: theme.cardBorder }]}
@@ -775,12 +765,12 @@ export const HomeScreen = memo(function HomeScreen({
       <BottomSheet
         visible={formulaSheetOpen}
         theme={theme}
-        title={ru ? 'Режимы расчёта' : 'Berechnungsmodi'}
+        title={h.calcModesTitle}
         onClose={() => setFormulaSheetOpen(false)}
         closeLabel={native.close}
       >
         <View style={styles.innerStack}>
-          {Object.entries(explanations).map(([m, values]) => (
+          {Object.entries(h.explanations).map(([m, text]) => (
             <View
               key={m}
               style={[
@@ -792,7 +782,7 @@ export const HomeScreen = memo(function HomeScreen({
                 {native.modes[m]}
               </Text>
               <Text style={[styles.formulaBody, { color: theme.muted }]}>
-                {values[Number(ru)]}
+                {text}
               </Text>
             </View>
           ))}
@@ -802,15 +792,15 @@ export const HomeScreen = memo(function HomeScreen({
       <BottomSheet
         visible={layoutSheetOpen}
         theme={theme}
-        title={ru ? 'Настроить Home' : 'Home anpassen'}
-        subtitle={ru ? 'Порядок и видимость блоков' : 'Reihenfolge und Sichtbarkeit'}
+        title={h.customizeTitle}
+        subtitle={h.customizeSubtitle}
         onClose={() => setLayoutSheetOpen(false)}
         closeLabel={native.close}
         footer={(
           <PillButton
             theme={theme}
             variant="secondary"
-            label={ru ? 'Все настройки' : 'Alle Einstellungen'}
+            label={h.allSettings}
             onPress={() => { setLayoutSheetOpen(false); openSettings?.(); }}
             style={{ flex: 1 }}
           />

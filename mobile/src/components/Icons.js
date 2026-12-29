@@ -292,6 +292,14 @@ function renderPaths(name, color) {
           <Path d="M12 8v4m0 3h.01" />
         </>
       );
+    case 'globe':
+      return (
+        <>
+          <Circle cx="12" cy="12" r="9" />
+          <Path d="M3 12h18" />
+          <Path d="M12 3a13.5 13.5 0 0 1 0 18 13.5 13.5 0 0 1 0-18z" />
+        </>
+      );
     case 'other':
     default:
       return (

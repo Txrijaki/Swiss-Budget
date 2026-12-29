@@ -117,8 +117,8 @@ function formToYear(form) {
 }
 
 function SourceEditorSheet({ theme, lang, source, index, canDelete, onSave, onDelete, onClose }) {
-  const p = tr(lang).payroll;
-  const ru = lang === 'ru';
+  const w = tr(lang);
+  const p = w.payroll;
   const [draft, setDraft] = useState(() => ({ ...source }));
   const patch = (fields) => setDraft((prev) => ({ ...prev, ...fields }));
 
@@ -130,16 +130,16 @@ function SourceEditorSheet({ theme, lang, source, index, canDelete, onSave, onDe
       theme={theme}
       title={`${p.sourceLabel} #${index + 1}`}
       onClose={onClose}
-      closeLabel={ru ? 'Отмена' : 'Abbrechen'}
+      closeLabel={w.common.cancel}
       footer={
         <>
-          <PillButton theme={theme} variant="secondary" label={ru ? 'Отмена' : 'Abbrechen'} onPress={onClose} style={{ flex: 1 }} />
-          <PillButton theme={theme} variant="primary" label={ru ? 'Готово' : 'Fertig'} onPress={() => onSave(draft)} style={{ flex: 1.3 }} />
+          <PillButton theme={theme} variant="secondary" label={w.common.cancel} onPress={onClose} style={{ flex: 1 }} />
+          <PillButton theme={theme} variant="primary" label={w.common.done} onPress={() => onSave(draft)} style={{ flex: 1.3 }} />
         </>
       }
     >
       <View style={styles.fieldGroup}>
-        <Text style={[styles.label, { color: theme.muted }]}>{ru ? 'Тип занятости' : 'Beschäftigungsart'}</Text>
+        <Text style={[styles.label, { color: theme.muted }]}>{p.employmentType}</Text>
         <RadioList theme={theme} options={typeOptions} value={draft.type} onChange={(type) => patch({ type })} />
       </View>
 
@@ -210,6 +210,7 @@ function SourceEditorSheet({ theme, lang, source, index, canDelete, onSave, onDe
             <Text style={[styles.flagLabel, { color: theme.ink }]}>{label}</Text>
             <Switch
               value={draft[flag]}
+              accessibilityLabel={label}
               onValueChange={(val) => {
                 haptics.selection();
                 patch({ [flag]: val });
@@ -252,8 +253,8 @@ export function PayrollEditor({
   standalone = true,
   onSavePayroll,
 }) {
-  const p = tr(lang).payroll;
-  const ru = lang === 'ru';
+  const w = tr(lang);
+  const p = w.payroll;
   const initialYear = YEARS.includes(Number(currentPeriod.slice(0, 4)))
     ? Number(currentPeriod.slice(0, 4))
     : YEARS[YEARS.length - 1];
@@ -388,7 +389,7 @@ export function PayrollEditor({
             ]}
           >
             <Text style={[styles.statusPillText, { color: enabled ? '#86efac' : 'rgba(255,255,255,0.85)' }]}>
-              {enabled ? `${ru ? 'Активна' : 'Aktiv'} · ${year}` : (ru ? 'Базовая модель' : 'Basismodell')}
+              {enabled ? `${w.common.active} · ${year}` : w.common.basicModel}
             </Text>
           </View>
         </View>
@@ -421,13 +422,12 @@ export function PayrollEditor({
           <View style={styles.col}>
             <Text style={[styles.enableTitle, { color: theme.ink }]}>{p.enable}</Text>
             <Text style={[styles.enableSub, { color: theme.muted }]}>
-              {enabled
-                ? (ru ? 'Заменяет базовую модель дохода' : 'Ersetzt das Basismodell')
-                : (ru ? 'Сейчас используется базовая модель' : 'Derzeit gilt das Basismodell')}
+              {enabled ? p.replacesBasic : p.usingBasic}
             </Text>
           </View>
           <Switch
             value={enabled}
+            accessibilityLabel={p.enable}
             onValueChange={(val) => {
               haptics.selection();
               setSavedMsg('');
@@ -443,9 +443,9 @@ export function PayrollEditor({
       <SegmentedControl
         theme={theme}
         options={[
-          ['income', ru ? 'Доходы' : 'Einkommen'],
-          ['tax', ru ? 'Налоги' : 'Steuern'],
-          ['preview', ru ? 'Расчёт' : 'Vorschau'],
+          ['income', p.tabIncome],
+          ['tax', p.tabTax],
+          ['preview', p.tabPreview],
         ]}
         value={section}
         onChange={setSection}
@@ -590,7 +590,7 @@ export function PayrollEditor({
               <View style={[styles.stepperRow, { backgroundColor: theme.soft }]}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={ru ? 'Предыдущий месяц' : 'Vorheriger Monat'}
+                  accessibilityLabel={w.a11y.previousMonth}
                   onPress={() => stepPreviewMonth(-1)}
                   style={styles.stepperBtn}
                 >
@@ -601,7 +601,7 @@ export function PayrollEditor({
                 </Text>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={ru ? 'Следующий месяц' : 'Nächster Monat'}
+                  accessibilityLabel={w.a11y.nextMonth}
                   onPress={() => stepPreviewMonth(1)}
                   style={styles.stepperBtn}
                 >

@@ -1,28 +1,11 @@
-# 4.8C Data & Reliability
+# Передача работы — Модуль 4.8D (Checkpoint 1 завершён)
 
-База `main`: `678d398` (PR #35, Module 4.8B Swiss Clarity merged и принят владельцем на физическом iPhone через Expo Go; дефект импорта/экспорта профилей закрывается в 4.8C).
-Ветка: `feat/module-4-8c-data-reliability`.
-
-## Статус контрольных точек
-
-- [x] Checkpoint 1 (`1af99ad`) — Expo SDK 58 пакеты (`expo-file-system@~58.0.18`, `expo-sharing@~58.0.25`, `expo-document-picker@~58.0.5`), `backup-helpers.mjs`, `backup-io.js`, иконки, DE/RU словарь, `backup-helpers.test.mjs`.
-- [x] Checkpoint 2 (`5619854`) — `BackupError`, `nativeUi`, `js/core/backup.mjs`, `sw.js` `sbo-pwa-v34`, `BackupSheet.js`, интеграция в `SettingsScreen`/`OnboardingFlow`/`App.js`, `backup-portability.test.mjs`.
-- [x] Checkpoint 3 (`6bc9fbd`) — Укрепление `sqlite-store.mjs` (`WAL`, `busy_timeout`, откат памяти, сериализованные чтения, проверка старта, `INSERT`, `recoveryBackup`, транзакционные backup/import/restore), фикс `cents()` в `js/core/finance.mjs`, `docs/FINANCIAL-AUDIT-48C.md`, `sqlite-reliability.test.mjs`, `financial-audit.test.mjs`.
-- [x] Checkpoint 4 (текущий) — Документация (`ROADMAP.md`, `ARCHITECTURE.md`, `docs/NATIVE-PWA-PARITY.md`, `docs/history/PROJECT-log.md`, `TASK.md`, `HANDOFF.md`), финальные проверки и один PR (без merge).
-
-## Проверено автоматически
-
-- `APP_SHELL` (`sw.js`): **37/37** файлов на диске (`missing: []`).
-- `npm run test:unit`: **40/40 pass** (`795 ms`).
-- `EXPO_OFFLINE=1 npm --prefix mobile run export`: Android Hermes (`844` модуля, `2.5MB`) и iOS Hermes (`845` модулей, `2.5MB`) OK.
-- `git diff --check`: чисто.
-
-## Не проверено (требуется физическое устройство / CI)
-
-- Ручная приёмка на физическом iPhone (Expo Go) и Android: системный Share Sheet для профиля и полной копии, выбор `.json` через Files/iCloud Drive (`expo-document-picker`), перенос PWA ↔ Native, повторный импорт `as-new` и `replace` с `HoldConfirmationModal`, восстановление из `recoveryBackup`, DE/RU и Light/Dark.
-- Playwright E2E тесты PWA не запускались в этой среде (в checkout отсутствуют `node_modules` и браузеры Playwright).
-
-## Следующее действие
-
-1. Владелец проверяет PR на физическом iPhone (Expo Go) по чеклисту.
-2. Не сливать PR и не начинать Module 4.8D без явного решения владельца.
+- **Ветка:** `feat/module-4-8d-localization-beta` (база `main` `d60de7e`, PR #36 merged).
+- **Статус:** Checkpoint 1 (архитектура локализации и 5-язычное покрытие `de`/`fr`/`it`/`en`/`ru`) завершён и проверен целевыми тестами (`28/28` pass).
+- **Что сделано:**
+  - `js/core/state.mjs`, `js/core/backup.mjs`, `js/app.mjs`, `sw.js` (`sbo-pwa-v35`): `SUPPORTED_LANGS = ['de', 'fr', 'it', 'en', 'ru']`, `normalizeLang`, защита `tr()` в PWA (переключатель PWA оставлен DE ↔ RU).
+  - `js/modules/i18n.mjs`, `js/modules/expense-labels.mjs`: добавлены `fr`, `it`, `en` (существующие `de`/`ru` сохранены без регрессий), `BUDGET_NAMES`, `CATEGORY_LABELS`, `INCOME_DEFAULT_LABELS`, `RESERVE_LABELS`, `reserveLabel`.
+  - `mobile/src/i18n/{engine.mjs,cantons.mjs,index.mjs,locales/{de,fr,it,en,ru}.mjs}` и `mobile/src/i18n.js`: единый движок с fallback, безопасной интерполяцией, `Intl.PluralRules` + fallback (в `fr.mjs` исправлены `one`-формы на `{{count}}` для корректного `0`), форматированием CHF/UTC/`Europe/Zurich`, 26 кантонами.
+  - Переведены все экраны и компоненты Native (`App.js`, `OnboardingFlow`, `SettingsScreen`, `HomeScreen`, `BudgetScreen`, `ExpensesScreen`, `PlanningScreens`, `MoreScreen`, `PayrollEditor`, `BackupSheet`, `CantonPicker`, `CategorySettings`, `Charts`, `DatePickerSheet`, `SettingsInfo`, новый `LanguagePickerSheet`, иконка `globe`).
+  - Добавлен `tests/unit/localization-48d.test.mjs`; все 28 целевых тестов прошли (`localization-48d`, `backup-helpers`, `backup-portability`, `core`, `mobile-ui-48b`).
+- **Следующий шаг:** Checkpoint 2 — мультиязычная адаптация вёрстки и доступности (`App.js` dock, `DesignSystem.js`, `HomeScreen.js`, `BudgetScreen.js`, `ExpensesScreen.js`, `PayrollEditor.js`, `BackupSheet.js`, `HoldConfirmationModal.js`, `DatePickerSheet.js`, `CantonPicker.js` + static-аудит в `localization-48d.test.mjs`).

@@ -1,4 +1,5 @@
 import { BASE, RESERVE_ID, cents, dashboard, difference } from '../../js/core/index.mjs';
+import { reserveLabel } from '../../js/modules/expense-labels.mjs';
 import { budgetName } from '../../js/modules/i18n.mjs';
 
 const standard = new Map(BASE.map(row => [row.id, row]));
@@ -16,7 +17,7 @@ export function budgetGroups(rows, payments = false) {
 
 export function label(row, profile, lang, historical = false) {
   const id = row.budgetId ?? row.id;
-  if (id === RESERVE_ID) return lang === 'ru' ? 'Налоговый резерв' : 'Steuerrücklage';
+  if (id === RESERVE_ID) return reserveLabel(lang);
   if (historical && standard.has(id) && standard.get(id).name !== row.name) return row.name;
   return budgetName({...row, id}, historical ? {categoryNames: {}} : profile, lang);
 }

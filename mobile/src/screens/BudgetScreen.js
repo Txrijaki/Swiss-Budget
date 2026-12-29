@@ -4,7 +4,7 @@ import { RESERVE_ID, validatePaymentDate, zurichDate } from '../../../js/core/in
 import { I18N } from '../../../js/modules/i18n.mjs';
 import { categoryList, paymentDisplayName, WORDS } from '../../../js/modules/expense-labels.mjs';
 import { budgetGroups, changeBudget, label, overview, parseAmount, pastBudget } from '../budget.mjs';
-import { formatMonthLong, shiftMonth } from '../date-picker-logic.mjs';
+import { formatMonthShort, shiftMonth } from '../date-picker-logic.mjs';
 import { formatDate } from '../expenses.mjs';
 import { haptics } from '../haptics';
 import { GlassCard } from '../components/GlassCard';
@@ -30,9 +30,9 @@ function Editor({ draft, theme, lang, close, commit }) {
   const [name, setName] = useState(draft.original);
   const [amount, setAmount] = useState(draft.amount);
   const [confirm, setConfirm] = useState(false);
-  const t = I18N[lang];
-  const w = WORDS[lang];
-  const ru = lang === 'ru';
+  const t = I18N[lang] ?? I18N.de;
+  const w = WORDS[lang] ?? WORDS.de;
+  const native = tr(lang);
   const editing = !!draft.id;
   const valid = editing ? parseAmount(amount) !== null : !!name.trim();
 
@@ -64,7 +64,7 @@ function Editor({ draft, theme, lang, close, commit }) {
               theme={theme}
               variant="primary"
               disabled={!valid}
-              label={ru ? (editing ? 'Сохранить' : 'Добавить') : (editing ? 'Speichern' : 'Hinzufügen')}
+              label={editing ? native.common.save : native.common.add}
               onPress={save}
               style={{ flex: 1.2 }}
             />
@@ -157,10 +157,9 @@ export const BudgetScreen = memo(function BudgetScreen({
   const today = zurichDate();
   const allowed = (value) => validatePaymentDate(value, month, today);
   const date = allowed(selected) ? selected : historical ? month + '-01' : today;
-  const t = I18N[lang];
-  const w = WORDS[lang];
+  const t = I18N[lang] ?? I18N.de;
+  const w = WORDS[lang] ?? WORDS.de;
   const native = tr(lang);
-  const ru = lang === 'ru';
 
   useEffect(() => {
     mounted.current = true;
@@ -214,9 +213,7 @@ export const BudgetScreen = memo(function BudgetScreen({
     [store, profile.id, offset, runMutation, month, date, native.toast.paymentSaved, scroll],
   );
 
-  const holdHint = ru
-    ? 'Удерживайте 1 сек., чтобы отменить'
-    : '1 Sek. halten zum Rückgängigmachen';
+  const holdHint = native.budget.holdReverseHint;
 
   function renderItem(row, isLast) {
     const paid = plan ? paidById.get('budget:' + row.id) : row.paid;
@@ -333,13 +330,20 @@ export const BudgetScreen = memo(function BudgetScreen({
     <View style={styles.stack}>
       {/* Context-aware native header */}
       <View style={styles.headerRow}>
-        <Text accessibilityRole="header" style={[TYPOGRAPHY.screenTitle, { color: theme.ink }]} numberOfLines={1}>
-          {ru ? 'Бюджет' : 'Budget'}
+        <Text
+          accessibilityRole="header"
+          style={[TYPOGRAPHY.screenTitle, styles.headerTitle, { color: theme.ink }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+        >
+          {native.budget.title}
         </Text>
         <View style={[styles.monthPill, { backgroundColor: theme.panel, borderColor: theme.cardBorder }]}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={ru ? 'Предыдущий месяц' : 'Vorheriger Monat'}
+            accessibilityLabel={native.a11y.previousMonth}
+            hitSlop={4}
             disabled={busy}
             onPress={() => {
               haptics.selection();
@@ -353,16 +357,18 @@ export const BudgetScreen = memo(function BudgetScreen({
           </Pressable>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={native.a11y.selectMonth}
             onPress={() => { haptics.selection(); setMonthPickerOpen(true); }}
             style={styles.monthLabelBtn}
           >
-            <Text style={[styles.monthText, TABULAR, { color: theme.ink }]} numberOfLines={1}>
-              {formatMonthLong(month, lang).replace(/\s20(\d{2})$/, ' $1')}
+            <Text style={[styles.monthText, TABULAR, { color: theme.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82}>
+              {formatMonthShort(month, lang)}
             </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={ru ? 'Следующий месяц' : 'Nächster Monat'}
+            accessibilityLabel={native.a11y.nextMonth}
+            hitSlop={4}
             disabled={busy || month >= current}
             onPress={() => {
               haptics.selection();
@@ -380,7 +386,7 @@ export const BudgetScreen = memo(function BudgetScreen({
       <SegmentedControl
         theme={theme}
         options={[
-          ['pay', ru ? 'Платежи' : 'Zahlungen'],
+          ['pay', native.budget.paymentsTab],
           ['plan', t.budgetSummaryPlan],
         ]}
         value={plan ? 'plan' : 'pay'}
@@ -401,14 +407,18 @@ export const BudgetScreen = memo(function BudgetScreen({
             <View style={styles.summaryTop}>
               <View style={styles.kpiRow}>
                 <View style={styles.kpiCell}>
-                  <Text style={[styles.kpiLabel, { color: theme.muted }]} numberOfLines={1}>{t.budgetSummaryPlan}</Text>
+                  <Text style={[styles.kpiLabel, { color: theme.muted }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>
+                    {t.budgetSummaryPlan}
+                  </Text>
                   <Text style={[styles.kpiVal, TABULAR, { color: theme.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
                     {formatChf(report.planned, lang)}
                   </Text>
                 </View>
                 <View style={[styles.kpiVDivider, { backgroundColor: theme.line }]} />
                 <View style={styles.kpiCell}>
-                  <Text style={[styles.kpiLabel, { color: theme.muted }]} numberOfLines={1}>{t.budgetSummaryActual}</Text>
+                  <Text style={[styles.kpiLabel, { color: theme.muted }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>
+                    {t.budgetSummaryActual}
+                  </Text>
                   <Text
                     style={[styles.kpiVal, TABULAR, { color: percent > 100 ? theme.danger : theme.ink }]}
                     numberOfLines={1}
@@ -420,8 +430,8 @@ export const BudgetScreen = memo(function BudgetScreen({
                 </View>
                 <View style={[styles.kpiVDivider, { backgroundColor: theme.line }]} />
                 <View style={styles.kpiCell}>
-                  <Text style={[styles.kpiLabel, { color: theme.muted }]} numberOfLines={1}>
-                    {ru ? 'Остаток' : 'Verfügbar'}
+                  <Text style={[styles.kpiLabel, { color: theme.muted }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>
+                    {native.budget.available}
                   </Text>
                   <Text
                     style={[styles.kpiVal, TABULAR, { color: left < 0 ? theme.danger : theme.positive }]}
@@ -444,7 +454,7 @@ export const BudgetScreen = memo(function BudgetScreen({
                   />
                   <View style={styles.barMeta}>
                     <Text style={[styles.barMetaText, { color: theme.muted }]}>
-                      {ru ? 'Открыто' : 'Offen'}: {formatChf(report.remaining, lang)}
+                      {native.budget.open}: {formatChf(report.remaining, lang)}
                     </Text>
                     <Text style={[styles.barMetaText, TABULAR, { color: percent > 100 ? theme.danger : theme.accent, fontWeight: '600' }]}>
                       {percent}%
@@ -464,7 +474,7 @@ export const BudgetScreen = memo(function BudgetScreen({
             <View style={[styles.fullDivider, { backgroundColor: theme.line }]} />
             <ListRow
               theme={theme}
-              title={ru ? 'Категории и оплаты' : 'Kategorien und Zahlungen'}
+              title={native.budget.categoriesAndPayments}
               value={String(report.categories.size)}
               showDivider={false}
               onPress={() => setCompareOpen(true)}
@@ -477,8 +487,8 @@ export const BudgetScreen = memo(function BudgetScreen({
                 <EmptyState
                   theme={theme}
                   icon="lock"
-                  title={ru ? 'Прошлый месяц доступен только для просмотра' : 'Vergangener Monat ist schreibgeschützt'}
-                  hint={ru ? 'Изменить снимок можно в разделе «История».' : 'Änderungen am Snapshot sind unter «Historie» möglich.'}
+                  title={native.budget.pastReadOnly}
+                  hint={native.budget.pastReadOnlyHint}
                 />
               </GlassCard>
             ) : (
@@ -576,7 +586,7 @@ export const BudgetScreen = memo(function BudgetScreen({
       <BottomSheet
         visible={compareOpen}
         theme={theme}
-        title={ru ? 'Категории и оплаты' : 'Kategorien und Zahlungen'}
+        title={native.budget.categoriesAndPayments}
         onClose={() => setCompareOpen(false)}
         closeLabel={native.close}
       >
@@ -594,10 +604,10 @@ export const BudgetScreen = memo(function BudgetScreen({
                 <ProgressBar percent={c.used} theme={theme} height={5} />
                 <View style={styles.barMeta}>
                   <Text style={[styles.barMetaText, TABULAR, { color: theme.muted }]}>
-                    {ru ? 'План' : 'Budget'}: {formatChf(c.plan, lang)}
+                    {native.budget.planLabel}: {formatChf(c.plan, lang)}
                   </Text>
                   <Text style={[styles.barMetaText, TABULAR, { color: theme.ink }]}>
-                    {w.total}: {formatChf(c.actual, lang)}
+                    {w.totalShort}: {formatChf(c.actual, lang)}
                   </Text>
                 </View>
               </View>

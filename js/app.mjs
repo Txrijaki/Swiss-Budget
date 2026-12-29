@@ -103,7 +103,7 @@ const activeProfile = () =>
   state.profiles.find((profile) => profile.id === state.activeProfileId);
 const editedProfile = () => pendingProfile ?? activeProfile();
 const monthNow = () => zurichDate().slice(0, 7);
-const tr = (key) => I18N[state.lang][key] ?? key;
+const tr = (key) => (I18N[state.lang] ?? I18N.de)[key] ?? I18N.de[key] ?? key;
 const money = (amount, digits = 0) => currency(amount, state.lang, digits);
 const cash = (amount) => currency(amount / 100, state.lang, 2, 0);
 

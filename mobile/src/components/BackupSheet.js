@@ -10,7 +10,7 @@ import {
 import { formatBackupError } from '../backup-helpers.mjs';
 import { pickBackupJsonFile } from '../backup-io';
 import { haptics } from '../haptics';
-import { tr } from '../i18n';
+import { formatIsoDateZurich, tr } from '../i18n';
 import { RADIUS, TABULAR, TOUCH_MIN } from '../theme';
 import {
   BottomSheet,
@@ -69,18 +69,7 @@ function BackupErrorCard({ error, theme, lang }) {
 }
 
 function formatIsoDate(iso, lang) {
-  if (!iso || typeof iso !== 'string') return '';
-  try {
-    const dt = new Date(iso);
-    if (!Number.isFinite(dt.getTime())) return iso.slice(0, 10);
-    return new Intl.DateTimeFormat(lang === 'ru' ? 'ru-CH' : 'de-CH', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    }).format(dt);
-  } catch {
-    return iso.slice(0, 10);
-  }
+  return formatIsoDateZurich(iso, lang);
 }
 
 export function BackupExportSheet({
@@ -225,7 +214,6 @@ export function BackupImportSheet({
 }) {
   const b = tr(lang).backup;
   const w = tr(lang);
-  const ru = lang === 'ru';
 
   const [picking, setPicking] = useState(false);
   const [rawJson, setRawJson] = useState('');
@@ -447,7 +435,7 @@ export function BackupImportSheet({
       title={inspected ? b.previewTitle : b.importTitle}
       subtitle={inspected ? (fileName || b.formatFull) : b.importSubtitle}
       onClose={onClose}
-      closeLabel={ru ? 'Отмена' : 'Abbrechen'}
+      closeLabel={w.common.cancel}
       footer={
         inspected ? (
           <>
@@ -505,7 +493,7 @@ export function BackupImportSheet({
             <CollapsibleSection
               theme={theme}
               title={b.pasteFallback}
-              subtitle={ru ? 'JSON' : 'JSON'}
+              subtitle="JSON"
               icon="edit"
             >
               <Text style={[styles.cardHint, { color: theme.muted }]}>{b.pasteHint}</Text>

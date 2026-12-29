@@ -1,3 +1,5 @@
+import { normalizeLang } from '../../js/core/state.mjs';
+
 export const MAX_BACKUP_BYTES = 25 * 1024 * 1024;
 
 const UMLAUT_MAP = {
@@ -82,6 +84,60 @@ const ERROR_MESSAGES = {
     RECOVERY_MISSING: 'Es ist kein Wiederherstellungspunkt vorhanden.',
     UNKNOWN: 'Der Vorgang konnte nicht abgeschlossen werden.',
   },
+  fr: {
+    SHARING_UNAVAILABLE: 'Le partage système n’est pas disponible sur cet appareil.',
+    FILE_TOO_LARGE: 'Le fichier sélectionné est trop volumineux (max. 25 Mo).',
+    FILE_READ_ERROR: 'Impossible de lire le fichier sélectionné.',
+    EMPTY_INPUT: 'Le fichier de sauvegarde ou le texte saisi est vide.',
+    INVALID_JSON: 'Le fichier ne contient pas de JSON valide (ex. tronqué ou guillemets modifiés).',
+    INVALID_STRUCTURE: 'La structure du fichier ne correspond pas au format Swiss Budget.',
+    UNSUPPORTED_VERSION: 'Cette version de sauvegarde n’est pas prise en charge par cette version de l’app.',
+    CORRUPT_PROFILE: 'Les données de profil dans le fichier sont incomplètes ou corrompues.',
+    CORRUPT_EXPENSE: 'Au moins une opération dans le fichier est invalide.',
+    CORRUPT_CATEGORY: 'Au moins une catégorie dans le fichier est invalide.',
+    DUPLICATE_PAYMENT: 'Le fichier contient des confirmations de paiement en double.',
+    CORRUPT_SNAPSHOT: 'Au moins un snapshot mensuel historique est corrompu.',
+    ORPHAN_REFERENCE: 'Le fichier contient des entrées sans profil associé.',
+    PROFILE_NOT_FOUND: 'Le profil sélectionné est introuvable.',
+    RECOVERY_MISSING: 'Aucun point de restauration n’est disponible.',
+    UNKNOWN: 'L’opération n’a pas pu être effectuée.',
+  },
+  it: {
+    SHARING_UNAVAILABLE: 'La condivisione di sistema non è disponibile su questo dispositivo.',
+    FILE_TOO_LARGE: 'Il file selezionato è troppo grande (max. 25 MB).',
+    FILE_READ_ERROR: 'Impossibile leggere il file selezionato.',
+    EMPTY_INPUT: 'Il file di backup o il testo inserito è vuoto.',
+    INVALID_JSON: 'Il file non contiene un JSON valido (es. troncato o virgolette errate).',
+    INVALID_STRUCTURE: 'La struttura del file non corrisponde al formato Swiss Budget.',
+    UNSUPPORTED_VERSION: 'Questa versione di backup non è supportata da questa versione dell’app.',
+    CORRUPT_PROFILE: 'I dati del profilo nel file sono incompleti o danneggiati.',
+    CORRUPT_EXPENSE: 'Almeno una registrazione nel file non è valida.',
+    CORRUPT_CATEGORY: 'Almeno una categoria nel file non è valida.',
+    DUPLICATE_PAYMENT: 'Il file contiene conferme di pagamento duplicate.',
+    CORRUPT_SNAPSHOT: 'Almeno uno snapshot mensile storico è danneggiato.',
+    ORPHAN_REFERENCE: 'Il file contiene voci senza un profilo associato.',
+    PROFILE_NOT_FOUND: 'Il profilo selezionato non è stato trovato.',
+    RECOVERY_MISSING: 'Nessun punto di ripristino disponibile.',
+    UNKNOWN: 'Impossibile completare l’operazione.',
+  },
+  en: {
+    SHARING_UNAVAILABLE: 'System sharing is unavailable on this device.',
+    FILE_TOO_LARGE: 'The selected file is too large (max. 25 MB).',
+    FILE_READ_ERROR: 'The selected file could not be read.',
+    EMPTY_INPUT: 'The backup file or pasted input is empty.',
+    INVALID_JSON: 'The file does not contain valid JSON (e.g. truncated or smart quotes).',
+    INVALID_STRUCTURE: 'The file structure does not match the Swiss Budget format.',
+    UNSUPPORTED_VERSION: 'This backup version is not supported by this app version.',
+    CORRUPT_PROFILE: 'Profile data in the file is incomplete or corrupted.',
+    CORRUPT_EXPENSE: 'At least one transaction in the file is invalid.',
+    CORRUPT_CATEGORY: 'At least one category in the file is invalid.',
+    DUPLICATE_PAYMENT: 'The file contains duplicate payment confirmations.',
+    CORRUPT_SNAPSHOT: 'At least one historical monthly snapshot is corrupted.',
+    ORPHAN_REFERENCE: 'The file contains records referencing a missing profile.',
+    PROFILE_NOT_FOUND: 'The selected profile could not be found.',
+    RECOVERY_MISSING: 'No recovery point is available.',
+    UNKNOWN: 'The operation could not be completed.',
+  },
   ru: {
     SHARING_UNAVAILABLE: 'Системное меню «Поделиться» недоступно на этом устройстве.',
     FILE_TOO_LARGE: 'Выбранный файл слишком большой (макс. 25 МБ).',
@@ -103,7 +159,7 @@ const ERROR_MESSAGES = {
 };
 
 export function formatBackupError(error, lang = 'de') {
-  const dict = ERROR_MESSAGES[lang === 'ru' ? 'ru' : 'de'];
+  const dict = ERROR_MESSAGES[normalizeLang(lang)] ?? ERROR_MESSAGES.de;
   const code = typeof error?.code === 'string' && Object.hasOwn(dict, error.code)
     ? error.code
     : 'UNKNOWN';

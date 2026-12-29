@@ -1,5 +1,5 @@
 import { isIncome } from './months.mjs';
-import { BACKUP_VERSION, BackupError, decodeBackup } from './state.mjs';
+import { BACKUP_VERSION, BackupError, decodeBackup, normalizeLang } from './state.mjs';
 
 export const FULL_BACKUP_VERSION = BACKUP_VERSION;
 export const FULL_BACKUP_KIND = 'full';
@@ -106,7 +106,7 @@ export function buildProfileBackup(
     (entry) => entry.profileId === profileId,
   );
   const preferences = {
-    lang: fullBackup.state.lang === 'ru' ? 'ru' : 'de',
+    lang: normalizeLang(fullBackup.state.lang),
     theme: fullBackup.state.theme === 'dark' ? 'dark' : 'light',
     ...(isObject(fullBackup.state.nativeUi) &&
     ['light', 'dark', 'system'].includes(fullBackup.state.nativeUi.appearance)
@@ -178,7 +178,7 @@ export function decodeProfileBackup(raw, now = new Date()) {
   const synthetic = {
     version: backupVersion,
     state: {
-      lang: prefs.lang === 'ru' ? 'ru' : 'de',
+      lang: normalizeLang(prefs.lang),
       theme: prefs.theme === 'dark' ? 'dark' : 'light',
       ...(isObject(prefs.nativeUi) &&
       ['light', 'dark', 'system'].includes(prefs.nativeUi.appearance)

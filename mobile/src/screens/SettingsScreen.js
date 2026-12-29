@@ -25,7 +25,8 @@ import { Field } from '../components/NativeForm';
 import { convertSalary } from '../settings.mjs';
 import { I18N } from '../../../js/modules/i18n.mjs';
 import { GlassCard } from '../components/GlassCard';
-import { tr } from '../i18n';
+import { LanguagePickerSheet } from '../components/LanguagePickerSheet';
+import { LANGUAGE_META, formatIsoDateZurich, t, tr } from '../i18n';
 import { RADIUS, TOUCH_MIN } from '../theme';
 
 const PERMITS = ['S', 'B', 'C', 'other'];
@@ -74,8 +75,7 @@ function ProfileEditorSheet({
 }) {
   const w = tr(lang);
   const pf = w.profile;
-  const i = I18N[lang];
-  const ru = lang === 'ru';
+  const i = I18N[lang] ?? I18N.de;
   const [form, setForm] = useState(() => profileToForm(activeProfile));
   const [savedNotice, setSavedNotice] = useState('');
   const payrollActive = Boolean(activeProfile.payroll?.enabled);
@@ -88,12 +88,12 @@ function ProfileEditorSheet({
   const num = (key, raw) => profileNumber(key, String(raw).replace(',', '.'));
 
   const permitOptions = useMemo(
-    () => PERMITS.map((p) => [p, p === 'other' ? pf.permitOther : `Ausweis ${p}`]),
-    [pf.permitOther],
+    () => PERMITS.map((p) => [p, p === 'other' ? pf.permitOther : t(lang, 'profile.permitLabel', { permit: p })]),
+    [lang, pf.permitOther],
   );
   const tariffOptions = useMemo(
-    () => [['A0N', i.tariffA0N], ['A0Y', i.tariffA0Y], ['other', i.tariffOther]],
-    [i.tariffA0N, i.tariffA0Y, i.tariffOther],
+    () => [['A0N', pf.tariffA0N], ['A0Y', pf.tariffA0Y], ['other', pf.tariffOther]],
+    [pf.tariffA0N, pf.tariffA0Y, pf.tariffOther],
   );
   const familyOptions = useMemo(
     () => [['single', pf.single], ['married', pf.married], ['children', pf.childrenStatus]],
@@ -145,10 +145,10 @@ function ProfileEditorSheet({
       title={pf.editDetails}
       subtitle={`${activeProfile.canton} · ${pf[activeProfile.model] ?? activeProfile.model}`}
       onClose={onClose}
-      closeLabel={ru ? 'Отмена' : 'Abbrechen'}
+      closeLabel={w.common.cancel}
       footer={
         <>
-          <PillButton theme={theme} variant="secondary" label={ru ? 'Отмена' : 'Abbrechen'} disabled={busy} onPress={onClose} style={{ flex: 1 }} />
+          <PillButton theme={theme} variant="secondary" label={w.common.cancel} disabled={busy} onPress={onClose} style={{ flex: 1 }} />
           <PillButton theme={theme} variant="primary" label={pf.saveProfile} disabled={busy} onPress={submit} style={{ flex: 1.4 }} />
         </>
       }
@@ -165,7 +165,7 @@ function ProfileEditorSheet({
       <Field theme={theme} label={pf.municipality} value={form.municipality} onChangeText={(v) => setField('municipality', v)} />
 
       <View style={styles.fieldGroup}>
-        <Text style={[styles.label, { color: theme.muted }]}>{ru ? 'Жильё и фиксированные расходы' : 'Wohnen & Fixkosten'}</Text>
+        <Text style={[styles.label, { color: theme.muted }]}>{pf.housingFixedSection}</Text>
         <View style={styles.twoCol}>
           <View style={styles.col}>
             <Field theme={theme} numeric label={pf.rent} value={form.rent} onChangeText={(v) => setField('rent', v)} keyboardType="decimal-pad" />
@@ -198,7 +198,7 @@ function ProfileEditorSheet({
               theme={theme}
               compact
               variant="primary"
-              label={ru ? 'Открыть' : 'Öffnen'}
+              label={w.common.open}
               onPress={() => {
                 onClose();
                 onOpenPayroll?.();
@@ -241,7 +241,7 @@ function ProfileEditorSheet({
             </View>
             <CollapsibleSection
               theme={theme}
-              title={ru ? 'Ставки и удержания' : 'Abzüge & Sätze anpassen'}
+              title={pf.deductionsRatesSection}
               subtitle={`${form.socialRate}% · ${form.taxRate}%`}
               icon="sliders"
             >
@@ -276,14 +276,14 @@ function ProfileEditorSheet({
 
       <CollapsibleSection
         theme={theme}
-        title={ru ? 'Статус и налоговые параметры' : 'Aufenthalt & Steuertarif'}
-        subtitle={`Ausweis ${form.permit} · ${form.taxTariff}`}
+        title={pf.statusTaxSection}
+        subtitle={`${t(lang, 'profile.permitLabel', { permit: form.permit })} · ${form.taxTariff}`}
         icon="taxes"
       >
         <Text style={[styles.label, { color: theme.muted }]}>{pf.permit}</Text>
         <RadioList theme={theme} options={permitOptions} value={form.permit} onChange={(v) => setField('permit', v)} />
 
-        <Text style={[styles.label, { color: theme.muted }]}>{i.taxTariff}</Text>
+        <Text style={[styles.label, { color: theme.muted }]}>{pf.taxTariff}</Text>
         <RadioList theme={theme} options={tariffOptions} value={form.taxTariff} onChange={(v) => setField('taxTariff', v)} />
 
         <Text style={[styles.label, { color: theme.muted }]}>{pf.family}</Text>
@@ -340,7 +340,7 @@ export function SettingsScreen({
   onOpenPayroll,
   onUpdateProfile,
   onDeleteProfile,
-  onToggleLang,
+  onChangeLang,
   onSaveAppearance,
   onReset,
   onExportProfile,
@@ -354,12 +354,14 @@ export function SettingsScreen({
   categoryContent,
 }) {
   const w = tr(lang);
+  const s = w.settings;
   const pf = w.profile;
   const b = w.backup;
-  const i = I18N[lang];
-  const ru = lang === 'ru';
+  const i = I18N[lang] ?? I18N.de;
+  const langMeta = LANGUAGE_META[lang] ?? LANGUAGE_META.de;
 
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
+  const [langSheetOpen, setLangSheetOpen] = useState(false);
   const [homeSheetOpen, setHomeSheetOpen] = useState(false);
   const [catSheetOpen, setCatSheetOpen] = useState(false);
   const [infoSheetOpen, setInfoSheetOpen] = useState(false);
@@ -381,14 +383,14 @@ export function SettingsScreen({
   }
 
   const recoverySubtitle = recoveryInfo?.savedAt
-    ? `${new Intl.DateTimeFormat(ru ? 'ru-CH' : 'de-CH', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(recoveryInfo.savedAt))} · ${b.countsProfiles}: ${recoveryInfo.profileCount}`
+    ? `${formatIsoDateZurich(recoveryInfo.savedAt, lang)} · ${b.countsProfiles}: ${recoveryInfo.profileCount}`
     : '';
 
   return (
     <View style={styles.stack}>
       {/* 1. Profile & Finances */}
       <View style={styles.groupBlock}>
-        <SectionHeaderRow theme={theme} title={ru ? 'Профиль и финансы' : 'Profil & Finanzen'} />
+        <SectionHeaderRow theme={theme} title={s.sectionProfile} />
         <GlassCard theme={theme} padded={false}>
           <ListRow
             theme={theme}
@@ -400,7 +402,7 @@ export function SettingsScreen({
             }
             title={activeProfile.name}
             subtitle={`${activeProfile.canton} · ${pf[activeProfile.model] ?? activeProfile.model}`}
-            value={ru ? 'Сменить' : 'Wechseln'}
+            value={w.common.switch}
             valueColor={theme.accent}
             onPress={onOpenProfileSwitcher}
           />
@@ -408,7 +410,7 @@ export function SettingsScreen({
             theme={theme}
             hasIcon
             left={<CategoryBadge iconName="user" color="#2d68b8" theme={theme} size={34} />}
-            title={ru ? 'Личные данные и базовая модель' : 'Persönliche Angaben & Basismodell'}
+            title={s.personalBasicTitle}
             subtitle={pf.editDetails}
             onPress={() => setProfileSheetOpen(true)}
           />
@@ -416,9 +418,9 @@ export function SettingsScreen({
             theme={theme}
             hasIcon
             left={<CategoryBadge iconName="taxes" color="#126b50" theme={theme} size={34} />}
-            title={ru ? 'Швейцарская зарплата' : 'Schweizer Lohnrechnung'}
-            subtitle={payrollActive ? `${latestPayrollYear} · ${activeProfile.canton}` : (ru ? 'Базовая модель' : 'Basismodell')}
-            value={payrollActive ? (ru ? 'Активна' : 'Aktiv') : (ru ? 'Выкл.' : 'Aus')}
+            title={s.swissPayrollTitle}
+            subtitle={payrollActive ? `${latestPayrollYear} · ${activeProfile.canton}` : w.common.basicModel}
+            value={payrollActive ? w.common.active : w.common.off}
             valueColor={payrollActive ? theme.positive : theme.muted}
             onPress={onOpenPayroll}
             showDivider={false}
@@ -428,29 +430,27 @@ export function SettingsScreen({
 
       {/* 2. Appearance & App */}
       <View style={styles.groupBlock}>
-        <SectionHeaderRow theme={theme} title={ru ? 'Оформление и приложение' : 'Darstellung & App'} />
+        <SectionHeaderRow theme={theme} title={s.sectionAppearance} />
         <GlassCard theme={theme} padded={false}>
-          <View style={[styles.inlineRow, { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.line }]}>
-            <Text style={[styles.inlineLabel, { color: theme.ink }]}>{w.language}</Text>
-            <View style={{ width: 116 }}>
-              <SegmentedControl
-                theme={theme}
-                compact
-                value={lang}
-                options={[['de', 'DE'], ['ru', 'RU']]}
-                onChange={(next) => { if (next !== lang) onToggleLang(); }}
-              />
-            </View>
-          </View>
+          <ListRow
+            theme={theme}
+            hasIcon
+            left={<CategoryBadge iconName="globe" color="#2d68b8" theme={theme} size={34} />}
+            title={s.languageLabel}
+            subtitle={w.languages[lang] !== langMeta.nativeName ? w.languages[lang] : undefined}
+            value={langMeta.nativeName}
+            valueColor={theme.accent}
+            onPress={() => setLangSheetOpen(true)}
+          />
 
           <View style={[styles.stackedRow, { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.line }]}>
-            <Text style={[styles.inlineLabel, { color: theme.ink }]}>{w.theme}</Text>
+            <Text style={[styles.inlineLabel, { color: theme.ink }]}>{s.themeLabel}</Text>
             <SegmentedControl
               theme={theme}
               compact
               disabled={busy}
               value={appearance}
-              options={[['light', w.light], ['dark', w.dark], ['system', ru ? 'Системная' : 'System']]}
+              options={[['light', w.light], ['dark', w.dark], ['system', w.common.system]]}
               onChange={(v) => onSaveAppearance('appearance', v)}
             />
           </View>
@@ -460,7 +460,7 @@ export function SettingsScreen({
               theme={theme}
               hasIcon
               left={<CategoryBadge iconName="sliders" color="#5b67ca" theme={theme} size={34} />}
-              title={ru ? 'Настроить главную' : 'Home anpassen'}
+              title={s.homeCustomize}
               onPress={() => setHomeSheetOpen(true)}
             />
           ) : null}
@@ -470,7 +470,7 @@ export function SettingsScreen({
               theme={theme}
               hasIcon
               left={<CategoryBadge iconName="expenses" color="#b77213" theme={theme} size={34} />}
-              title={ru ? 'Категории' : 'Kategorien'}
+              title={s.categories}
               onPress={() => setCatSheetOpen(true)}
               showDivider={false}
             />
@@ -480,13 +480,13 @@ export function SettingsScreen({
 
       {/* 3. Info & Data */}
       <View style={styles.groupBlock}>
-        <SectionHeaderRow theme={theme} title={ru ? 'Информация и данные' : 'Information & Daten'} />
+        <SectionHeaderRow theme={theme} title={s.sectionInfoData} />
         <GlassCard theme={theme} padded={false}>
           <ListRow
             theme={theme}
             hasIcon
             left={<CategoryBadge iconName="info" color="#2d68b8" theme={theme} size={34} />}
-            title={ru ? 'Справка и источники' : 'Information & Quellen'}
+            title={s.infoSources}
             onPress={() => setInfoSheetOpen(true)}
           />
           <ListRow
@@ -527,7 +527,7 @@ export function SettingsScreen({
             hasIcon
             danger
             left={<CategoryBadge iconName="trash" color={theme.danger} theme={theme} size={34} />}
-            title={ru ? 'Удалить все данные' : 'Alle Daten löschen'}
+            title={s.deleteAllData}
             disabled={busy}
             onPress={onReset}
             showDivider={false}
@@ -551,12 +551,20 @@ export function SettingsScreen({
         />
       ) : null}
 
+      <LanguagePickerSheet
+        visible={langSheetOpen}
+        theme={theme}
+        lang={lang}
+        onSelect={(nextLang) => onChangeLang?.(nextLang)}
+        onClose={() => setLangSheetOpen(false)}
+      />
+
       <BottomSheet
         visible={homeSheetOpen}
         theme={theme}
-        title={ru ? 'Настроить главную' : 'Home anpassen'}
+        title={s.homeCustomize}
         onClose={() => setHomeSheetOpen(false)}
-        closeLabel={ru ? 'Готово' : 'Fertig'}
+        closeLabel={w.common.done}
       >
         {homeLayoutContent}
       </BottomSheet>
@@ -564,9 +572,9 @@ export function SettingsScreen({
       <BottomSheet
         visible={catSheetOpen}
         theme={theme}
-        title={ru ? 'Категории' : 'Kategorien'}
+        title={s.categories}
         onClose={() => setCatSheetOpen(false)}
-        closeLabel={ru ? 'Готово' : 'Fertig'}
+        closeLabel={w.common.done}
       >
         {categoryContent}
       </BottomSheet>
@@ -574,9 +582,9 @@ export function SettingsScreen({
       <BottomSheet
         visible={infoSheetOpen}
         theme={theme}
-        title={ru ? 'Справка и источники' : 'Information & Quellen'}
+        title={s.infoSources}
         onClose={() => setInfoSheetOpen(false)}
-        closeLabel={ru ? 'Готово' : 'Fertig'}
+        closeLabel={w.common.done}
       >
         <SettingsInfo embedded theme={theme} lang={lang} profile={activeProfile} />
       </BottomSheet>

@@ -53,7 +53,7 @@ import { PayrollEditor } from './src/components/PayrollEditor';
 import { ProfileSwitcherModal } from './src/components/ProfileSwitcherModal';
 import { dockProgressToOffset } from './src/gesture-logic.mjs';
 import { haptics } from './src/haptics';
-import { tr } from './src/i18n';
+import { normalizeLang, tr } from './src/i18n';
 import { BudgetScreen } from './src/screens/BudgetScreen';
 import { CategorySettings } from './src/components/CategorySettings';
 import { ExpensesScreen } from './src/screens/ExpensesScreen';
@@ -141,7 +141,7 @@ function SwissBudgetShell() {
   const dockIndicatorX = useRef(new Animated.Value(0)).current;
   const subTransition = useRef(new Animated.Value(1)).current;
 
-  const lang = appState?.lang === 'ru' ? 'ru' : 'de';
+  const lang = normalizeLang(appState?.lang);
   const themeMode = resolveTheme(appState, systemScheme);
   const appearance = appState?.nativeUi?.appearance ?? themeMode;
 
@@ -219,7 +219,7 @@ function SwissBudgetShell() {
       } catch {
         if (!readGuardRef.current.isCurrent(token)) return;
         setPeriod(null);
-        setStorageError(tr(nextState.lang === 'ru' ? 'ru' : 'de').errors.readError);
+        setStorageError(tr(normalizeLang(nextState.lang)).errors.readError);
       }
     },
     [],
@@ -518,11 +518,13 @@ function SwissBudgetShell() {
     [runMutation],
   );
 
-  const handleToggleLang = useCallback(async () => {
+  const handleChangeLang = useCallback(async (nextLang) => {
+    const normalized = normalizeLang(nextLang);
     haptics.selection();
     await runMutation(async (dbStore) => {
       const next = dbStore.state;
-      next.lang = next.lang === 'ru' ? 'de' : 'ru';
+      if (next.lang === normalized) return;
+      next.lang = normalized;
       await dbStore.save(next);
     }, '', { haptic: 'none' });
   }, [runMutation]);
@@ -539,8 +541,9 @@ function SwissBudgetShell() {
   );
 
   const handleReset = useCallback(() => {
+    const dict = I18N[lang] ?? I18N.de;
     requestHoldConfirm(
-      I18N[lang].confirmReset,
+      dict.confirmReset,
       async () => {
         const reset = newState();
         reset.lang = lang;
@@ -560,7 +563,7 @@ function SwissBudgetShell() {
           setRecoveryInfo(null);
         }
       },
-      I18N[lang].delete,
+      dict.delete,
     );
   }, [requestHoldConfirm, lang, runMutation]);
 
@@ -847,7 +850,7 @@ function SwissBudgetShell() {
             <OnboardingFlow
               theme={theme}
               lang={lang}
-              onToggleLang={handleToggleLang}
+              onChangeLang={handleChangeLang}
               initialProfile={creatingProfile ? newProfile(`draft-${Date.now()}`, lang) : activeProfile}
               busy={busy}
               onComplete={handleFinishOnboarding}
@@ -1089,7 +1092,7 @@ function SwissBudgetShell() {
                       onOpenPayroll={openPayrollRoute}
                       onUpdateProfile={handleUpdateProfile}
                       onDeleteProfile={handleDeleteProfile}
-                      onToggleLang={handleToggleLang}
+                      onChangeLang={handleChangeLang}
                       onSaveAppearance={handleSaveAppearance}
                       onReset={handleReset}
                       onExportProfile={handleExportProfile}
@@ -1135,7 +1138,7 @@ function SwissBudgetShell() {
           <PressableScale
             theme={theme}
             haptic="medium"
-            accessibilityLabel={lang === 'ru' ? 'Добавить операцию' : 'Buchung hinzufügen'}
+            accessibilityLabel={w.a11y.addOperation}
             disabled={busy}
             onPress={() => setExpenseComposerRequest((value) => value + 1)}
             style={[styles.expenseFab, { backgroundColor: theme.accent, shadowColor: theme.shadowColor }]}

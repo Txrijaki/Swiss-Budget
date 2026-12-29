@@ -1,10 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { I18N } from '../../../js/modules/i18n.mjs';
-import { calculatePayroll, cents, newProfile, profileNumber } from '../core';
+import {
+  DEFAULT_GOAL_NAMES,
+  DEFAULT_PROFILE_NAMES,
+  calculatePayroll,
+  cents,
+  newProfile,
+  profileNumber,
+} from '../core';
 import { convertSalary } from '../settings.mjs';
 import { haptics } from '../haptics';
-import { formatChf, tr } from '../i18n';
+import { LANGUAGE_META, formatChf, t, tr } from '../i18n';
 import { RADIUS, TABULAR, TOUCH_MIN, TYPOGRAPHY } from '../theme';
 import { CantonPicker } from './CantonPicker';
 import {
@@ -17,6 +24,7 @@ import {
 } from './DesignSystem';
 import { GlassCard } from './GlassCard';
 import { AppIcon, CategoryBadge } from './Icons';
+import { LanguagePickerSheet } from './LanguagePickerSheet';
 import { Field } from './NativeForm';
 
 const PERMITS = ['S', 'B', 'C', 'other'];
@@ -25,11 +33,13 @@ const MODELS = [
   ['balanced', 'insurance', '#2d68b8'],
   ['saver', 'goals', '#126b50'],
 ];
+const DEFAULT_PROFILE_NAME_SET = new Set(Object.values(DEFAULT_PROFILE_NAMES));
+const DEFAULT_GOAL_NAME_SET = new Set(Object.values(DEFAULT_GOAL_NAMES));
 
 export function OnboardingFlow({
   theme,
   lang,
-  onToggleLang,
+  onChangeLang,
   initialProfile,
   busy,
   onComplete,
@@ -39,11 +49,12 @@ export function OnboardingFlow({
   const w = tr(lang);
   const o = w.onboarding;
   const pf = w.profile;
-  const i = I18N[lang];
-  const ru = lang === 'ru';
+  const i = I18N[lang] ?? I18N.de;
   const seed = initialProfile ?? newProfile('default', lang);
+  const langMeta = LANGUAGE_META[lang] ?? LANGUAGE_META.de;
 
   const [step, setStep] = useState(0);
+  const [langPickerOpen, setLangPickerOpen] = useState(false);
   const [name, setName] = useState(seed.name);
   const [age, setAge] = useState(String(seed.age));
   const [permit, setPermit] = useState(seed.permit);
@@ -73,13 +84,21 @@ export function OnboardingFlow({
 
   const num = (key, raw) => profileNumber(key, String(raw).replace(',', '.'));
 
+  function handleSelectLang(nextLang) {
+    if (!nextLang || nextLang === lang) return;
+    if (!name.trim() || DEFAULT_PROFILE_NAME_SET.has(name.trim())) {
+      setName(DEFAULT_PROFILE_NAMES[nextLang] ?? DEFAULT_PROFILE_NAMES.de);
+    }
+    onChangeLang?.(nextLang);
+  }
+
   const permitOptions = useMemo(
-    () => PERMITS.map((p) => [p, p === 'other' ? pf.permitOther : `Ausweis ${p}`]),
-    [pf.permitOther],
+    () => PERMITS.map((p) => [p, p === 'other' ? pf.permitOther : t(lang, 'profile.permitLabel', { permit: p })]),
+    [lang, pf.permitOther],
   );
   const tariffOptions = useMemo(
-    () => [['A0N', i.tariffA0N], ['A0Y', i.tariffA0Y], ['other', i.tariffOther]],
-    [i.tariffA0N, i.tariffA0Y, i.tariffOther],
+    () => [['A0N', pf.tariffA0N], ['A0Y', pf.tariffA0Y], ['other', pf.tariffOther]],
+    [pf.tariffA0N, pf.tariffA0Y, pf.tariffOther],
   );
   const familyOptions = useMemo(
     () => [['single', pf.single], ['married', pf.married], ['children', pf.childrenStatus]],
@@ -87,35 +106,42 @@ export function OnboardingFlow({
   );
 
   const draftProfile = useMemo(
-    () => ({
-      ...seed,
-      name: name.trim() || seed.name,
-      age: Math.round(num('age', age)),
-      permit,
-      taxTariff,
-      family,
-      children: Math.round(num('children', children)),
-      church,
-      canton,
-      municipality: municipality.trim() || seed.municipality,
-      rent: num('rent', rent),
-      health: num('health', health),
-      householdSize: Math.round(num('householdSize', householdSize)),
-      serafeAnnual: num('serafeAnnual', serafeAnnual),
-      salaryMode,
-      gross: num('gross', gross),
-      netInput: num('netInput', netInput),
-      payments,
-      workHours: num('workHours', workHours),
-      socialRate: num('socialRate', socialRate),
-      taxRate: num('taxRate', taxRate),
-      nbuRate: num('nbuRate', nbuRate),
-      bvg: num('bvg', bvg),
-      otherDeduct: num('otherDeduct', otherDeduct),
-      model,
-    }),
+    () => {
+      const seedGoal = seed.goal;
+      const goal = seedGoal && DEFAULT_GOAL_NAME_SET.has(seedGoal.name)
+        ? { ...seedGoal, name: DEFAULT_GOAL_NAMES[lang] ?? DEFAULT_GOAL_NAMES.de }
+        : seedGoal;
+      return {
+        ...seed,
+        name: name.trim() || seed.name,
+        goal,
+        age: Math.round(num('age', age)),
+        permit,
+        taxTariff,
+        family,
+        children: Math.round(num('children', children)),
+        church,
+        canton,
+        municipality: municipality.trim() || seed.municipality,
+        rent: num('rent', rent),
+        health: num('health', health),
+        householdSize: Math.round(num('householdSize', householdSize)),
+        serafeAnnual: num('serafeAnnual', serafeAnnual),
+        salaryMode,
+        gross: num('gross', gross),
+        netInput: num('netInput', netInput),
+        payments,
+        workHours: num('workHours', workHours),
+        socialRate: num('socialRate', socialRate),
+        taxRate: num('taxRate', taxRate),
+        nbuRate: num('nbuRate', nbuRate),
+        bvg: num('bvg', bvg),
+        otherDeduct: num('otherDeduct', otherDeduct),
+        model,
+      };
+    },
     [
-      seed, name, age, permit, taxTariff, family, children, church, canton,
+      seed, lang, name, age, permit, taxTariff, family, children, church, canton,
       municipality, rent, health, householdSize, serafeAnnual, salaryMode, gross,
       netInput, payments, workHours, socialRate, taxRate, nbuRate, bvg, otherDeduct, model,
     ],
@@ -145,20 +171,27 @@ export function OnboardingFlow({
           </Pressable>
         ) : (
           <Text style={[styles.stepCounter, TABULAR, { color: theme.muted }]}>
-            {ru ? `Шаг ${step + 1} из 3` : `Schritt ${step + 1} von 3`}
+            {t(lang, 'onboarding.stepOf', { step: step + 1, total: 3 })}
           </Text>
         )}
 
-        {onToggleLang ? (
-          <View style={styles.langWrap}>
-            <SegmentedControl
-              theme={theme}
-              compact
-              value={lang}
-              options={[['de', 'DE'], ['ru', 'RU']]}
-              onChange={(next) => { if (next !== lang) onToggleLang(); }}
-            />
-          </View>
+        {onChangeLang ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={o.selectLanguage}
+            onPress={() => {
+              haptics.selection();
+              setLangPickerOpen(true);
+            }}
+            style={[
+              styles.langPill,
+              { backgroundColor: theme.panel, borderColor: theme.cardBorder ?? theme.line },
+            ]}
+          >
+            <AppIcon name="globe" size={16} color={theme.accent} />
+            <Text style={[styles.langPillText, { color: theme.ink }]}>{langMeta.short}</Text>
+            <AppIcon name="chevron-down" size={14} color={theme.muted} />
+          </Pressable>
         ) : null}
       </View>
 
@@ -191,8 +224,8 @@ export function OnboardingFlow({
           <GlassCard theme={theme}>
             <CollapsibleSection
               theme={theme}
-              title={ru ? 'Налоги и домохозяйство' : 'Steuer- & Haushaltsdetails'}
-              subtitle={`Ausweis ${permit} · ${taxTariff} · ${householdSize}`}
+              title={o.taxHouseholdSection}
+              subtitle={`${t(lang, 'profile.permitLabel', { permit })} · ${taxTariff} · ${householdSize}`}
               icon="sliders"
             >
               <View style={styles.twoCol}>
@@ -207,7 +240,7 @@ export function OnboardingFlow({
               <Text style={[styles.label, { color: theme.muted }]}>{pf.permit}</Text>
               <RadioList theme={theme} options={permitOptions} value={permit} onChange={setPermit} />
 
-              <Text style={[styles.label, { color: theme.muted }]}>{i.taxTariff}</Text>
+              <Text style={[styles.label, { color: theme.muted }]}>{pf.taxTariff}</Text>
               <RadioList theme={theme} options={tariffOptions} value={taxTariff} onChange={setTaxTariff} />
 
               <Text style={[styles.label, { color: theme.muted }]}>{pf.family}</Text>
@@ -311,8 +344,8 @@ export function OnboardingFlow({
           <GlassCard theme={theme}>
             <CollapsibleSection
               theme={theme}
-              title={ru ? 'Ставки и удержания' : 'Abzüge & Sätze anpassen'}
-              subtitle={`${socialRate}% AHV/ALV · ${taxRate}% QSt`}
+              title={o.deductionsRatesSection}
+              subtitle={`${socialRate}% ${pf.shortAhvAlv} · ${taxRate}% ${pf.shortQst}`}
               icon="sliders"
             >
               <View style={styles.twoCol}>
@@ -419,6 +452,14 @@ export function OnboardingFlow({
           />
         )}
       </View>
+
+      <LanguagePickerSheet
+        visible={langPickerOpen}
+        theme={theme}
+        lang={lang}
+        onSelect={handleSelectLang}
+        onClose={() => setLangPickerOpen(false)}
+      />
     </View>
   );
 }
@@ -435,7 +476,16 @@ const styles = StyleSheet.create({
   },
   cancelText: { fontSize: 15, fontWeight: '600' },
   stepCounter: { fontSize: 13, fontWeight: '600' },
-  langWrap: { width: 108 },
+  langPill: {
+    minHeight: TOUCH_MIN - 6,
+    paddingHorizontal: 11,
+    borderRadius: RADIUS.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  langPillText: { fontSize: 13, fontWeight: '700', letterSpacing: 0.3 },
   headingBlock: { gap: 4, paddingHorizontal: 2 },
   subHint: { fontSize: 14, lineHeight: 20 },
   label: { fontSize: 12, fontWeight: '600' },
