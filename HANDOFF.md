@@ -5,11 +5,24 @@
 
 ## Статус контрольных точек
 
-- [x] Checkpoint 1 (`1af99ad`) — Expo SDK 58 пакеты (`expo-file-system`, `expo-sharing`, `expo-document-picker`), `backup-helpers.mjs`, `backup-io.js`, иконки, DE/RU словарь, `backup-helpers.test.mjs` (2/2).
-- [x] Checkpoint 2 (`5619854`) — `BackupError`, `nativeUi`, `js/core/backup.mjs`, `sw.js` `sbo-pwa-v34`, `BackupSheet.js`, интеграция в `SettingsScreen`/`OnboardingFlow`/`App.js`, `backup-portability.test.mjs` (12/12 targeted).
-- [x] Checkpoint 3 — Укреплён `mobile/src/storage/sqlite-store.mjs` (`WAL`, `busy_timeout`, откат `state`/`observedMonth` при ошибке транзакции, сериализованные чтения, проверка старта, `INSERT`, `recoveryBackup` в `meta`, транзакционные `exportFullBackup`/`exportProfileBackup`/`importFullBackup`/`importProfileBackup`/`getRecoveryInfo`/`restoreRecoverySnapshot`). Исправлена симметрия `cents()` для отрицательных полу-раппенов в `js/core/finance.mjs`. Проведён независимый аудит `js/core/` (`docs/FINANCIAL-AUDIT-48C.md`). Targeted: `sqlite-reliability.test.mjs` (5/5), `sqlite-store.test.mjs` (7/7), `financial-audit.test.mjs` (5/5).
-- [ ] Checkpoint 4 — Документация, финальные проверки и PR.
+- [x] Checkpoint 1 (`1af99ad`) — Expo SDK 58 пакеты (`expo-file-system@~58.0.18`, `expo-sharing@~58.0.25`, `expo-document-picker@~58.0.5`), `backup-helpers.mjs`, `backup-io.js`, иконки, DE/RU словарь, `backup-helpers.test.mjs`.
+- [x] Checkpoint 2 (`5619854`) — `BackupError`, `nativeUi`, `js/core/backup.mjs`, `sw.js` `sbo-pwa-v34`, `BackupSheet.js`, интеграция в `SettingsScreen`/`OnboardingFlow`/`App.js`, `backup-portability.test.mjs`.
+- [x] Checkpoint 3 (`6bc9fbd`) — Укрепление `sqlite-store.mjs` (`WAL`, `busy_timeout`, откат памяти, сериализованные чтения, проверка старта, `INSERT`, `recoveryBackup`, транзакционные backup/import/restore), фикс `cents()` в `js/core/finance.mjs`, `docs/FINANCIAL-AUDIT-48C.md`, `sqlite-reliability.test.mjs`, `financial-audit.test.mjs`.
+- [x] Checkpoint 4 (текущий) — Документация (`ROADMAP.md`, `ARCHITECTURE.md`, `docs/NATIVE-PWA-PARITY.md`, `docs/history/PROJECT-log.md`, `TASK.md`, `HANDOFF.md`), финальные проверки и один PR (без merge).
+
+## Проверено автоматически
+
+- `APP_SHELL` (`sw.js`): **37/37** файлов на диске (`missing: []`).
+- `npm run test:unit`: **40/40 pass** (`795 ms`).
+- `EXPO_OFFLINE=1 npm --prefix mobile run export`: Android Hermes (`844` модуля, `2.5MB`) и iOS Hermes (`845` модулей, `2.5MB`) OK.
+- `git diff --check`: чисто.
+
+## Не проверено (требуется физическое устройство / CI)
+
+- Ручная приёмка на физическом iPhone (Expo Go) и Android: системный Share Sheet для профиля и полной копии, выбор `.json` через Files/iCloud Drive (`expo-document-picker`), перенос PWA ↔ Native, повторный импорт `as-new` и `replace` с `HoldConfirmationModal`, восстановление из `recoveryBackup`, DE/RU и Light/Dark.
+- Playwright E2E тесты PWA не запускались в этой среде (в checkout отсутствуют `node_modules` и браузеры Playwright).
 
 ## Следующее действие
 
-Выполнить Checkpoint 4: обновить `ROADMAP.md`, `ARCHITECTURE.md`, `docs/NATIVE-PWA-PARITY.md`, `docs/history/PROJECT-log.md`, проверить `APP_SHELL`, прогнать `npm run test:unit`, `EXPO_OFFLINE=1 npm --prefix mobile run export`, `git diff --check`, запушить ветку и открыть один PR (без merge).
+1. Владелец проверяет PR на физическом iPhone (Expo Go) по чеклисту.
+2. Не сливать PR и не начинать Module 4.8D без явного решения владельца.
