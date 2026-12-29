@@ -380,3 +380,32 @@ test('All 5 languages persist across SQLite cold restarts, profiles, and backups
     }
   }
 });
+
+test('Static UI audit finds zero binary DE/RU branches or legacy onToggleLang handlers', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const root = new URL('../../', import.meta.url);
+  const dirs = ['mobile/src/screens', 'mobile/src/components'];
+  const files = ['mobile/App.js'];
+  for (const relDir of dirs) {
+    const absDir = new URL(relDir + '/', root);
+    for (const name of readdirSync(absDir)) {
+      if (name.endsWith('.js')) files.push(`${relDir}/${name}`);
+    }
+  }
+
+  const forbidden = [
+    ['const ru =', /\bconst ru\s*=/],
+    ["lang ===/!== 'ru'", /lang\s*[!=]==\s*['"]ru['"]/],
+    ["lang ===/!== 'de'", /lang\s*[!=]==\s*['"]de['"]/],
+    ['onToggleLang', /\bonToggleLang\b/],
+  ];
+
+  const violations = [];
+  for (const relFile of files) {
+    const src = readFileSync(new URL(relFile, root), 'utf8');
+    for (const [label, regex] of forbidden) {
+      if (regex.test(src)) violations.push(`${relFile}: ${label}`);
+    }
+  }
+  assert.deepEqual(violations, [], `Found forbidden binary language branches: ${violations.join(', ')}`);
+});

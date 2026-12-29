@@ -766,7 +766,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   flagLabel: { flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: '500' },
-  twoCol: { flexDirection: 'row', gap: 8 },
+  twoCol: { flexDirection: 'row', gap: 8, alignItems: 'flex-end' },
   col: { flex: 1, minWidth: 0 },
   twoColWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   halfWrap: { flexBasis: '46%', flexGrow: 1 },

@@ -1,11 +1,10 @@
-# Передача работы — Модуль 4.8D (Checkpoint 1 завершён)
+# Передача работы — Модуль 4.8D (Checkpoint 2 завершён)
 
-- **Ветка:** `feat/module-4-8d-localization-beta` (база `main` `d60de7e`, PR #36 merged).
-- **Статус:** Checkpoint 1 (архитектура локализации и 5-язычное покрытие `de`/`fr`/`it`/`en`/`ru`) завершён и проверен целевыми тестами (`28/28` pass).
-- **Что сделано:**
-  - `js/core/state.mjs`, `js/core/backup.mjs`, `js/app.mjs`, `sw.js` (`sbo-pwa-v35`): `SUPPORTED_LANGS = ['de', 'fr', 'it', 'en', 'ru']`, `normalizeLang`, защита `tr()` в PWA (переключатель PWA оставлен DE ↔ RU).
-  - `js/modules/i18n.mjs`, `js/modules/expense-labels.mjs`: добавлены `fr`, `it`, `en` (существующие `de`/`ru` сохранены без регрессий), `BUDGET_NAMES`, `CATEGORY_LABELS`, `INCOME_DEFAULT_LABELS`, `RESERVE_LABELS`, `reserveLabel`.
-  - `mobile/src/i18n/{engine.mjs,cantons.mjs,index.mjs,locales/{de,fr,it,en,ru}.mjs}` и `mobile/src/i18n.js`: единый движок с fallback, безопасной интерполяцией, `Intl.PluralRules` + fallback (в `fr.mjs` исправлены `one`-формы на `{{count}}` для корректного `0`), форматированием CHF/UTC/`Europe/Zurich`, 26 кантонами.
-  - Переведены все экраны и компоненты Native (`App.js`, `OnboardingFlow`, `SettingsScreen`, `HomeScreen`, `BudgetScreen`, `ExpensesScreen`, `PlanningScreens`, `MoreScreen`, `PayrollEditor`, `BackupSheet`, `CantonPicker`, `CategorySettings`, `Charts`, `DatePickerSheet`, `SettingsInfo`, новый `LanguagePickerSheet`, иконка `globe`).
-  - Добавлен `tests/unit/localization-48d.test.mjs`; все 28 целевых тестов прошли (`localization-48d`, `backup-helpers`, `backup-portability`, `core`, `mobile-ui-48b`).
-- **Следующий шаг:** Checkpoint 2 — мультиязычная адаптация вёрстки и доступности (`App.js` dock, `DesignSystem.js`, `HomeScreen.js`, `BudgetScreen.js`, `ExpensesScreen.js`, `PayrollEditor.js`, `BackupSheet.js`, `HoldConfirmationModal.js`, `DatePickerSheet.js`, `CantonPicker.js` + static-аудит в `localization-48d.test.mjs`).
+- **Ветка:** `feat/module-4-8d-localization-beta` (база `main` `d60de7e`).
+- **Статус:** Checkpoint 1 (`c568e7e`) и Checkpoint 2 (мультиязычная вёрстка и доступность) завершены.
+- **Что сделано в Checkpoint 2:**
+  - `mobile/App.js`: dock-вкладки получили `accessibilityLabel`, `adjustsFontSizeToFit`, `minimumFontScale={0.78}`, `maxFontSizeMultiplier={1.25}` и `paddingHorizontal: 3`.
+  - `DesignSystem.js`: адаптивное масштабирование в `PillButton` (`0.78`), `SegmentedControl` (`0.75`, `paddingHorizontal: 4`), `SectionHeaderRow` (`maxWidth: '58%'`, `0.8`), `SubscreenHeader` (`TOUCH_MIN`, `maxWidth: 112`, динамический `subBarRight`), `accessibilityRole`/`accessibilityLabel` на backdrop `BottomSheet`.
+  - `HomeScreen`, `BudgetScreen`, `ExpensesScreen`, `PayrollEditor`, `BackupSheet`, `HoldConfirmationModal`, `DatePickerSheet`, `CantonPicker`: размеры кнопок `TOUCH_MIN`, `hitSlop={4}`, перенос `barMeta`, безопасная интерполяция `translate()` для filter chips, ограничение высоты и `ScrollView` в `HoldConfirmationModal`, локализованные даты/a11y в `DatePickerSheet` и `CantonPicker`.
+  - В `tests/unit/localization-48d.test.mjs` добавлен static-аудит на отсутствие `const ru =`, `lang ===/!== 'ru'|'de'` и `onToggleLang`; целевые тесты `localization-48d` + `mobile-ui-48b` прошли `17/17`.
+- **Следующий шаг:** Checkpoint 3 — исправления MVP-надёжности, очистка временных файлов резервных копий, санитизация ошибок, раздел приватности в `SettingsInfo.js`, static-аудит логов/сети, `tests/unit/mvp-reliability-48d.test.mjs`.

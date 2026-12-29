@@ -64,7 +64,12 @@ export function CantonPicker({ theme, lang, value, onChange, label }) {
             autoCorrect={false}
           />
           {query ? (
-            <Pressable hitSlop={8} onPress={() => setQuery('')}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={w.a11y.clearSearch}
+              hitSlop={8}
+              onPress={() => setQuery('')}
+            >
               <AppIcon name="close" size={16} color={theme.muted} />
             </Pressable>
           ) : null}

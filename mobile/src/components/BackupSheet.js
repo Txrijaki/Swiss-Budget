@@ -563,27 +563,27 @@ export function BackupImportSheet({
               <View style={styles.countGrid}>
                 <View style={[styles.countBox, { backgroundColor: theme.soft }]}>
                   <Text style={[styles.countVal, TABULAR, { color: theme.ink }]}>{activeCounts.profiles}</Text>
-                  <Text style={[styles.countLbl, { color: theme.muted }]}>{b.countsProfiles}</Text>
+                  <Text style={[styles.countLbl, { color: theme.muted }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82}>{b.countsProfiles}</Text>
                 </View>
                 <View style={[styles.countBox, { backgroundColor: theme.soft }]}>
                   <Text style={[styles.countVal, TABULAR, { color: theme.ink }]}>{activeCounts.operations}</Text>
-                  <Text style={[styles.countLbl, { color: theme.muted }]}>{b.countsOperations}</Text>
+                  <Text style={[styles.countLbl, { color: theme.muted }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82}>{b.countsOperations}</Text>
                 </View>
                 <View style={[styles.countBox, { backgroundColor: theme.soft }]}>
                   <Text style={[styles.countVal, TABULAR, { color: theme.ink }]}>{activeCounts.recurring}</Text>
-                  <Text style={[styles.countLbl, { color: theme.muted }]}>{b.countsRecurring}</Text>
+                  <Text style={[styles.countLbl, { color: theme.muted }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82}>{b.countsRecurring}</Text>
                 </View>
                 <View style={[styles.countBox, { backgroundColor: theme.soft }]}>
                   <Text style={[styles.countVal, TABULAR, { color: theme.ink }]}>{activeCounts.payments}</Text>
-                  <Text style={[styles.countLbl, { color: theme.muted }]}>{b.countsPayments}</Text>
+                  <Text style={[styles.countLbl, { color: theme.muted }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82}>{b.countsPayments}</Text>
                 </View>
                 <View style={[styles.countBox, { backgroundColor: theme.soft }]}>
                   <Text style={[styles.countVal, TABULAR, { color: theme.ink }]}>{activeCounts.categories}</Text>
-                  <Text style={[styles.countLbl, { color: theme.muted }]}>{b.countsCategories}</Text>
+                  <Text style={[styles.countLbl, { color: theme.muted }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82}>{b.countsCategories}</Text>
                 </View>
                 <View style={[styles.countBox, { backgroundColor: theme.soft }]}>
                   <Text style={[styles.countVal, TABULAR, { color: theme.ink }]}>{activeCounts.snapshots}</Text>
-                  <Text style={[styles.countLbl, { color: theme.muted }]}>{b.countsSnapshots}</Text>
+                  <Text style={[styles.countLbl, { color: theme.muted }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82}>{b.countsSnapshots}</Text>
                 </View>
               </View>
             ) : null}
@@ -716,7 +716,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   countVal: { fontSize: 17, fontWeight: '700' },
-  countLbl: { fontSize: 11, fontWeight: '600' },
+  countLbl: { fontSize: 11, fontWeight: '600', textAlign: 'center' },
   conflictCard: {
     borderRadius: RADIUS.md,
     borderWidth: 1,

@@ -1213,6 +1213,7 @@ function SwissBudgetShell() {
                   <Pressable
                     key={id}
                     accessibilityRole="tab"
+                    accessibilityLabel={w.tabs[id]}
                     accessibilityState={{ selected: active }}
                     onPress={() => {
                       haptics.selection();
@@ -1239,6 +1240,9 @@ function SwissBudgetShell() {
                         },
                       ]}
                       numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.78}
+                      maxFontSizeMultiplier={1.25}
                     >
                       {w.tabs[id]}
                     </Text>
@@ -1358,6 +1362,7 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_MIN,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 3,
     gap: 2,
     zIndex: 1,
   },

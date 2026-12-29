@@ -10,7 +10,7 @@ import {
   weekdayLabels,
 } from '../date-picker-logic.mjs';
 import { haptics } from '../haptics';
-import { tr } from '../i18n';
+import { formatDateUtc, tr } from '../i18n';
 import { RADIUS, TABULAR, TOUCH_MIN } from '../theme';
 import { BottomSheet, PillButton } from './DesignSystem';
 import { AppIcon } from './Icons';
@@ -172,7 +172,7 @@ export function DatePickerSheet({
       visible={visible}
       theme={theme}
       title={title ?? c.selectDate}
-      subtitle={validDate(value) ? value : undefined}
+      subtitle={validDate(value) ? formatDateUtc(value, lang) : undefined}
       onClose={onClose}
       closeLabel={c.close}
       footer={
@@ -286,7 +286,7 @@ export function DatePickerSheet({
                 <Pressable
                   key={dateStr}
                   accessibilityRole="button"
-                  accessibilityLabel={dateStr}
+                  accessibilityLabel={formatDateUtc(dateStr, lang)}
                   accessibilityState={{ selected: active, disabled: !allowed }}
                   disabled={!allowed}
                   onPress={() => {

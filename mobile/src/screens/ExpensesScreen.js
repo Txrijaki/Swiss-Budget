@@ -20,7 +20,7 @@ import { formatMonthShort, shiftDate } from '../date-picker-logic.mjs';
 import { expenseOverview, formatDate, makeExpense, newId } from '../expenses.mjs';
 import { parseAmount } from '../budget.mjs';
 import { haptics } from '../haptics';
-import { formatChf, tr } from '../i18n';
+import { formatChf, t as translate, tr } from '../i18n';
 import { categoryList, incomeCategory, INCOME, paymentDisplayName, WORDS } from '../../../js/modules/expense-labels.mjs';
 import { RADIUS, TABULAR, TOUCH_MIN, TYPOGRAPHY } from '../theme';
 
@@ -770,7 +770,7 @@ export const ExpensesScreen = memo(function ExpensesScreen({
           <Pressable
             key={key}
             accessibilityRole="button"
-            accessibilityLabel={native.expenses.removeFilterA11y.replace('{{label}}', label)}
+            accessibilityLabel={translate(lang, 'expenses.removeFilterA11y', { label })}
             onPress={() => {
               haptics.selection();
               setFilters((prev) => {
@@ -1332,7 +1332,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
   },
-  catCellText: { fontSize: 11, fontWeight: '500', textAlign: 'center' },
+  catCellText: { fontSize: 11, fontWeight: '500', textAlign: 'center', paddingHorizontal: 4 },
   catFilterWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   catFilterChip: {
     minHeight: 34,

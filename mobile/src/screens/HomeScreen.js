@@ -72,6 +72,7 @@ export function HomeLayoutSettings({ theme, lang, profile, save, busy }) {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={native.a11y.moveUp}
+                hitSlop={4}
                 disabled={busy || !canUp}
                 onPress={() => move(index, -1)}
                 style={[styles.arrowBtn, { backgroundColor: theme.panel, opacity: canUp ? 1 : 0.3 }]}
@@ -81,6 +82,7 @@ export function HomeLayoutSettings({ theme, lang, profile, save, busy }) {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={native.a11y.moveDown}
+                hitSlop={4}
                 disabled={busy || !canDown}
                 onPress={() => move(index, 1)}
                 style={[styles.arrowBtn, { backgroundColor: theme.panel, opacity: canDown ? 1 : 0.3 }]}
@@ -826,9 +828,9 @@ const styles = StyleSheet.create({
   heroStack: { gap: 12 },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   avatarBtn: {
-    width: TOUCH_MIN - 2,
-    height: TOUCH_MIN - 2,
-    borderRadius: 21,
+    width: TOUCH_MIN,
+    height: TOUCH_MIN,
+    borderRadius: TOUCH_MIN / 2,
     borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
     alignItems: 'center',
@@ -836,7 +838,7 @@ const styles = StyleSheet.create({
   avatarText: { fontSize: 16, fontWeight: '700' },
   monthStepper: {
     flex: 1,
-    height: TOUCH_MIN - 2,
+    height: TOUCH_MIN,
     borderRadius: RADIUS.pill,
     borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
@@ -847,9 +849,9 @@ const styles = StyleSheet.create({
   monthCenter: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', height: 36 },
   monthText: { fontSize: 14, fontWeight: '600' },
   customizeBtn: {
-    width: TOUCH_MIN - 2,
-    height: TOUCH_MIN - 2,
-    borderRadius: 21,
+    width: TOUCH_MIN,
+    height: TOUCH_MIN,
+    borderRadius: TOUCH_MIN / 2,
     borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
     alignItems: 'center',
@@ -938,13 +940,13 @@ const styles = StyleSheet.create({
   catName: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: '500' },
   catAmt: { flexShrink: 0, fontSize: 14, fontWeight: '600' },
   catMeta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  catPct: { width: 42, textAlign: 'right', fontSize: 11, fontWeight: '500' },
+  catPct: { minWidth: 46, textAlign: 'right', fontSize: 11, fontWeight: '500' },
   insetDivider: { height: StyleSheet.hairlineWidth, marginLeft: 58 },
   fullDivider: { height: StyleSheet.hairlineWidth },
   varRow: { paddingVertical: 12, paddingHorizontal: 16, gap: 6 },
   goalTitleRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
   goalPctText: { flexShrink: 0, fontSize: 15, fontWeight: '700' },
-  rangeWrap: { width: 148, alignSelf: 'flex-end' },
+  rangeWrap: { minWidth: 156, maxWidth: 192, alignSelf: 'flex-end' },
   formulaCard: { borderRadius: RADIUS.md, padding: 14, gap: 4 },
   formulaTitle: { fontSize: 15, fontWeight: '600' },
   formulaBody: { fontSize: 13, lineHeight: 19 },
