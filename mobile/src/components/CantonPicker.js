@@ -1,146 +1,148 @@
-import React, { useState } from 'react';
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CANTONS } from '../core';
+import { haptics } from '../haptics';
 import { tr } from '../i18n';
-import { RADIUS } from '../theme';
+import { RADIUS, TOUCH_MIN } from '../theme';
+import { BottomSheet } from './DesignSystem';
+import { AppIcon } from './Icons';
 
 export function CantonPicker({ theme, lang, value, onChange, label }) {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const w = tr(lang);
+  const ru = lang === 'ru';
+
+  const entries = useMemo(() => {
+    const raw = Object.entries(CANTONS ?? {});
+    const q = query.trim().toLowerCase();
+    if (!q) return raw;
+    return raw.filter(([code, info]) => {
+      const name = typeof info === 'string' ? info : (info?.name ?? info?.de ?? '');
+      return code.toLowerCase().includes(q) || String(name).toLowerCase().includes(q);
+    });
+  }, [query]);
+
+  const currentLabel = useMemo(() => {
+    const info = CANTONS?.[value];
+    if (!info) return value || 'BE';
+    const name = typeof info === 'string' ? info : (info?.name ?? info?.de ?? '');
+    return name ? `${value} · ${name}` : value;
+  }, [value]);
 
   return (
     <View>
-      {label ? (
-        <Text style={[styles.label, { color: theme.muted }]}>{label}</Text>
-      ) : null}
+      {label ? <Text style={[styles.label, { color: theme.muted }]}>{label}</Text> : null}
       <Pressable
-        onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`${label ?? w.profile.selectCanton}: ${currentLabel}`}
+        onPress={() => {
+          haptics.selection();
+          setQuery('');
+          setOpen(true);
+        }}
         style={[
           styles.trigger,
-          {
-            backgroundColor: theme.panel,
-            borderColor: theme.line,
-          },
+          { backgroundColor: theme.panel, borderColor: theme.line },
         ]}
       >
-        <Text style={[styles.triggerText, { color: theme.ink }]}>
-          {value || 'BE'}
+        <Text style={[styles.triggerText, { color: theme.ink }]} numberOfLines={1}>
+          {currentLabel}
         </Text>
-        <Text style={{ color: theme.muted }}>▾</Text>
+        <AppIcon name="chevron-down" size={16} color={theme.muted} />
       </Pressable>
 
-      <Modal
+      <BottomSheet
         visible={open}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setOpen(false)}
+        theme={theme}
+        title={w.profile.selectCanton}
+        onClose={() => setOpen(false)}
+        closeLabel={w.close}
       >
-        <Pressable
-          style={styles.backdrop}
-          onPress={() => setOpen(false)}
-        >
-          <Pressable
-            style={[
-              styles.sheet,
-              { backgroundColor: theme.panel, borderColor: theme.line },
-            ]}
-            onPress={() => {}}
-          >
-            <View style={styles.sheetHeader}>
-              <Text style={[styles.sheetTitle, { color: theme.ink }]}>
-                {w.profile.selectCanton}
-              </Text>
-              <Pressable onPress={() => setOpen(false)}>
-                <Text style={[styles.closeText, { color: theme.accent }]}>
-                  {w.close}
+        <View style={[styles.searchBox, { backgroundColor: theme.panel, borderColor: theme.line }]}>
+          <AppIcon name="search" size={16} color={theme.muted} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder={ru ? 'Поиск кантона...' : 'Kanton suchen...'}
+            placeholderTextColor={theme.muted}
+            style={[styles.searchInput, { color: theme.ink }]}
+            autoCorrect={false}
+          />
+          {query ? (
+            <Pressable hitSlop={8} onPress={() => setQuery('')}>
+              <AppIcon name="close" size={16} color={theme.muted} />
+            </Pressable>
+          ) : null}
+        </View>
+
+        <View style={styles.list}>
+          {entries.map(([code, info]) => {
+            const active = code === value;
+            const name = typeof info === 'string' ? info : (info?.name ?? info?.de ?? '');
+            return (
+              <Pressable
+                key={code}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => {
+                  haptics.selection();
+                  onChange(code);
+                  setOpen(false);
+                }}
+                style={[
+                  styles.option,
+                  { backgroundColor: active ? theme.accent : theme.soft },
+                ]}
+              >
+                <Text style={[styles.code, { color: active ? theme.onAccent : theme.accent }]}>
+                  {code}
                 </Text>
+                <Text style={[styles.name, { color: active ? theme.onAccent : theme.ink }]} numberOfLines={1}>
+                  {name}
+                </Text>
+                {active ? <AppIcon name="check" size={18} color={theme.onAccent} strokeWidth={2.5} /> : null}
               </Pressable>
-            </View>
-            <ScrollView contentContainerStyle={styles.grid}>
-              {CANTONS.map((code) => {
-                const active = code === value;
-                return (
-                  <Pressable
-                    key={code}
-                    onPress={() => {
-                      onChange(code);
-                      setOpen(false);
-                    }}
-                    style={[
-                      styles.chip,
-                      {
-                        backgroundColor: active ? theme.accent : theme.soft,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.chipText,
-                        { color: active ? theme.onAccent : theme.ink },
-                      ]}
-                    >
-                      {code}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
+            );
+          })}
+        </View>
+      </BottomSheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  label: { fontSize: 12, fontWeight: '600', marginTop: 8, marginBottom: 4 },
+  label: { fontSize: 12, fontWeight: '600', marginTop: 4, marginBottom: 4 },
   trigger: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderWidth: 1,
+    minHeight: TOUCH_MIN,
+    borderWidth: 1.5,
     borderRadius: RADIUS.sm,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  triggerText: { fontSize: 14, fontWeight: '700' },
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(16, 26, 41, 0.55)',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  sheet: {
-    borderRadius: RADIUS.card,
-    borderWidth: 1,
-    padding: 16,
-    maxHeight: '75%',
-  },
-  sheetHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
-  },
-  sheetTitle: { fontSize: 16, fontWeight: '700' },
-  closeText: { fontSize: 14, fontWeight: '700' },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    justifyContent: 'space-between',
     gap: 8,
   },
-  chip: {
-    width: '22%',
-    paddingVertical: 10,
-    borderRadius: RADIUS.sm,
+  triggerText: { flex: 1, fontSize: 15, fontWeight: '600' },
+  searchBox: {
+    minHeight: TOUCH_MIN,
+    borderWidth: 1.5,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
   },
-  chipText: { fontSize: 14, fontWeight: '700' },
+  searchInput: { flex: 1, fontSize: 15 },
+  list: { gap: 6 },
+  option: {
+    minHeight: TOUCH_MIN,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  code: { width: 28, fontSize: 14, fontWeight: '800' },
+  name: { flex: 1, fontSize: 14, fontWeight: '600' },
 });

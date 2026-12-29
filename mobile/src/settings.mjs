@@ -16,3 +16,20 @@ export function resolveTheme(state, scheme) {
   if (state?.nativeUi?.appearance === 'system') return scheme === 'dark' ? 'dark' : 'light';
   return state?.theme === 'dark' ? 'dark' : 'light';
 }
+
+export function resolveGlassQuality(glass = 'auto', reduceTransparency = false) {
+  const normalized = glass === 'full' || glass === 'lite' ? glass : 'auto';
+  const lite = normalized === 'lite' || (normalized === 'auto' && Boolean(reduceTransparency));
+  if (lite) {
+    return { mode: normalized, lite: true, useBlur: false, blurIntensity: 0, sheenOpacity: 0.25 };
+  }
+  if (normalized === 'full') {
+    return { mode: 'full', lite: false, useBlur: true, blurIntensity: 48, sheenOpacity: 1 };
+  }
+  return { mode: 'auto', lite: false, useBlur: true, blurIntensity: 32, sheenOpacity: 0.8 };
+}
+
+export function resolveHapticsEnabled(state) {
+  if (typeof state?.nativeUi?.haptics === 'boolean') return state.nativeUi.haptics;
+  return true;
+}
