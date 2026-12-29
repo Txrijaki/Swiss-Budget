@@ -264,6 +264,34 @@ function renderPaths(name, color) {
       return <Path d="M12 19V5m-6 6 6-6 6 6" />;
     case 'arrow-down':
       return <Path d="M12 5v14m6-6-6 6-6-6" />;
+    case 'share':
+      return (
+        <>
+          <Path d="M12 3v12m-4-8 4-4 4 4" />
+          <Path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
+        </>
+      );
+    case 'download':
+      return (
+        <>
+          <Path d="M12 4v12m-4-4 4 4 4-4" />
+          <Path d="M5 18v1a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1" />
+        </>
+      );
+    case 'upload':
+      return (
+        <>
+          <Path d="M12 16V4m-4 4 4-4 4 4" />
+          <Path d="M5 18v1a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1" />
+        </>
+      );
+    case 'shield':
+      return (
+        <>
+          <Path d="m12 3 8 3v5c0 5-3 8-8 10-5-2-8-5-8-10V6z" />
+          <Path d="M12 8v4m0 3h.01" />
+        </>
+      );
     case 'other':
     default:
       return (
