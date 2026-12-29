@@ -1,16 +1,18 @@
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { I18N } from '../../../js/modules/i18n.mjs';
 import { calculatePayroll, cents, newProfile, profileNumber } from '../core';
 import { convertSalary } from '../settings.mjs';
+import { haptics } from '../haptics';
 import { formatChf, tr } from '../i18n';
-import { RADIUS, TABULAR, TYPOGRAPHY } from '../theme';
+import { RADIUS, TABULAR, TOUCH_MIN, TYPOGRAPHY } from '../theme';
 import { CantonPicker } from './CantonPicker';
 import {
   CollapsibleSection,
   PillButton,
   PressableScale,
   ProgressBar,
+  RadioList,
   SegmentedControl,
 } from './DesignSystem';
 import { GlassCard } from './GlassCard';
@@ -24,26 +26,10 @@ const MODELS = [
   ['saver', 'goals', '#126b50'],
 ];
 
-function OptionRow({ theme, options, value, onChange }) {
-  return (
-    <View style={styles.chipRow}>
-      {options.map(([key, label]) => (
-        <PillButton
-          key={String(key)}
-          theme={theme}
-          compact
-          selected={key === value}
-          label={label}
-          onPress={() => onChange(key)}
-        />
-      ))}
-    </View>
-  );
-}
-
 export function OnboardingFlow({
   theme,
   lang,
+  onToggleLang,
   initialProfile,
   busy,
   onComplete,
@@ -85,6 +71,19 @@ export function OnboardingFlow({
   const [model, setModel] = useState(seed.model);
 
   const num = (key, raw) => profileNumber(key, String(raw).replace(',', '.'));
+
+  const permitOptions = useMemo(
+    () => PERMITS.map((p) => [p, p === 'other' ? pf.permitOther : `Ausweis ${p}`]),
+    [pf.permitOther],
+  );
+  const tariffOptions = useMemo(
+    () => [['A0N', i.tariffA0N], ['A0Y', i.tariffA0Y], ['other', i.tariffOther]],
+    [i.tariffA0N, i.tariffA0Y, i.tariffOther],
+  );
+  const familyOptions = useMemo(
+    () => [['single', pf.single], ['married', pf.married], ['children', pf.childrenStatus]],
+    [pf.single, pf.married, pf.childrenStatus],
+  );
 
   const draftProfile = useMemo(
     () => ({
@@ -130,39 +129,53 @@ export function OnboardingFlow({
 
   return (
     <View style={styles.stack}>
-      <GlassCard theme={theme}>
+      {/* Minimal top bar */}
+      <View style={styles.topBar}>
+        {onCancel ? (
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => {
+              haptics.selection();
+              onCancel();
+            }}
+          >
+            <Text style={[styles.cancelText, { color: theme.accent }]}>{o.cancel}</Text>
+          </Pressable>
+        ) : (
+          <Text style={[styles.stepCounter, TABULAR, { color: theme.muted }]}>
+            {ru ? `Шаг ${step + 1} из 3` : `Schritt ${step + 1} von 3`}
+          </Text>
+        )}
+
+        {onToggleLang ? (
+          <View style={styles.langWrap}>
+            <SegmentedControl
+              theme={theme}
+              compact
+              value={lang}
+              options={[['de', 'DE'], ['ru', 'RU']]}
+              onChange={(next) => { if (next !== lang) onToggleLang(); }}
+            />
+          </View>
+        ) : null}
+      </View>
+
+      <ProgressBar percent={progressPct} theme={theme} height={4} />
+
+      {step === 0 ? (
         <View style={styles.stack}>
-          <View style={styles.stepperWrap}>
-            <View style={styles.stepBar}>
-              {o.steps.map((label, idx) => {
-                const active = idx === step;
-                const done = idx < step;
-                return (
-                  <PillButton
-                    key={label}
-                    theme={theme}
-                    compact
-                    variant={active ? 'primary' : done ? 'tinted' : 'secondary'}
-                    label={label}
-                    onPress={() => setStep(idx)}
-                    style={{ flex: 1 }}
-                  />
-                );
-              })}
-            </View>
-            <ProgressBar percent={progressPct} theme={theme} height={5} />
+          <View style={styles.headingBlock}>
+            <Text accessibilityRole="header" style={[TYPOGRAPHY.screenTitle, { color: theme.ink }]}>
+              {o.profileTitle}
+            </Text>
+            <Text style={[styles.subHint, { color: theme.muted }]}>{o.profileHint}</Text>
           </View>
 
-          {step === 0 ? (
-            <View style={styles.stack}>
-              <View style={{ gap: 4 }}>
-                <Text style={[TYPOGRAPHY.title, { color: theme.ink }]}>{o.profileTitle}</Text>
-                <Text style={[TYPOGRAPHY.caption, { color: theme.muted }]}>{o.profileHint}</Text>
-              </View>
-
+          <GlassCard theme={theme}>
+            <View style={styles.stackTight}>
               <Field theme={theme} label={pf.name} value={name} onChangeText={setName} />
               <CantonPicker theme={theme} lang={lang} label={pf.canton} value={canton} onChange={setCanton} />
-
               <View style={styles.twoCol}>
                 <View style={styles.col}>
                   <Field theme={theme} numeric label={pf.rent} value={rent} onChangeText={setRent} keyboardType="decimal-pad" />
@@ -171,78 +184,81 @@ export function OnboardingFlow({
                   <Field theme={theme} numeric label={pf.health} value={health} onChangeText={setHealth} keyboardType="decimal-pad" />
                 </View>
               </View>
-
-              <View style={[styles.notePill, { backgroundColor: theme.amberSoft }]}>
-                <AppIcon name="info" size={15} color={theme.amber} />
-                <Text style={[styles.noteText, { color: theme.amber }]}>{i.profileNote}</Text>
-              </View>
-
-              <CollapsibleSection
-                theme={theme}
-                title={ru ? 'Налоги и домохозяйство' : 'Steuer- & Haushaltsdetails'}
-                subtitle={`Ausweis ${permit} · ${taxTariff} · ${householdSize}`}
-                icon="sliders"
-              >
-                <View style={styles.twoCol}>
-                  <View style={styles.col}>
-                    <Field theme={theme} numeric label={pf.age} value={age} onChangeText={setAge} keyboardType="number-pad" />
-                  </View>
-                  <View style={styles.col}>
-                    <Field theme={theme} label={pf.municipality} value={municipality} onChangeText={setMunicipality} />
-                  </View>
-                </View>
-
-                <Text style={[styles.label, { color: theme.muted }]}>{pf.permit}</Text>
-                <OptionRow
-                  theme={theme}
-                  options={PERMITS.map((p) => [p, p === 'other' ? pf.permitOther : `Ausweis ${p}`])}
-                  value={permit}
-                  onChange={setPermit}
-                />
-
-                <Text style={[styles.label, { color: theme.muted }]}>{i.taxTariff}</Text>
-                <OptionRow
-                  theme={theme}
-                  value={taxTariff}
-                  onChange={setTaxTariff}
-                  options={[['A0N', i.tariffA0N], ['A0Y', i.tariffA0Y], ['other', i.tariffOther]]}
-                />
-
-                <Text style={[styles.label, { color: theme.muted }]}>{pf.family}</Text>
-                <OptionRow
-                  theme={theme}
-                  options={[['single', pf.single], ['married', pf.married], ['children', pf.childrenStatus]]}
-                  value={family}
-                  onChange={setFamily}
-                />
-
-                <View style={styles.twoCol}>
-                  <View style={styles.col}>
-                    <Field theme={theme} numeric label={pf.children} value={children} onChangeText={setChildren} keyboardType="number-pad" />
-                  </View>
-                  <View style={styles.col}>
-                    <Text style={[styles.label, { color: theme.muted }]}>{pf.church}</Text>
-                    <OptionRow theme={theme} options={[['no', pf.no], ['yes', pf.yes]]} value={church} onChange={setChurch} />
-                  </View>
-                </View>
-
-                <View style={styles.twoCol}>
-                  <View style={styles.col}>
-                    <Field theme={theme} numeric label={pf.householdSize} value={householdSize} onChangeText={setHouseholdSize} keyboardType="number-pad" />
-                  </View>
-                  <View style={styles.col}>
-                    <Field theme={theme} numeric label={pf.serafeAnnual} value={serafeAnnual} onChangeText={setSerafeAnnual} keyboardType="decimal-pad" />
-                  </View>
-                </View>
-              </CollapsibleSection>
             </View>
-          ) : step === 1 ? (
-            <View style={styles.stack}>
-              <View style={{ gap: 4 }}>
-                <Text style={[TYPOGRAPHY.title, { color: theme.ink }]}>{o.incomeTitle}</Text>
-                <Text style={[TYPOGRAPHY.caption, { color: theme.muted }]}>{o.incomeHint}</Text>
+          </GlassCard>
+
+          <GlassCard theme={theme}>
+            <CollapsibleSection
+              theme={theme}
+              title={ru ? 'Налоги и домохозяйство' : 'Steuer- & Haushaltsdetails'}
+              subtitle={`Ausweis ${permit} · ${taxTariff} · ${householdSize}`}
+              icon="sliders"
+            >
+              <View style={styles.twoCol}>
+                <View style={styles.col}>
+                  <Field theme={theme} numeric label={pf.age} value={age} onChangeText={setAge} keyboardType="number-pad" />
+                </View>
+                <View style={styles.col}>
+                  <Field theme={theme} label={pf.municipality} value={municipality} onChangeText={setMunicipality} />
+                </View>
               </View>
 
+              <Text style={[styles.label, { color: theme.muted }]}>{pf.permit}</Text>
+              <RadioList theme={theme} options={permitOptions} value={permit} onChange={setPermit} />
+
+              <Text style={[styles.label, { color: theme.muted }]}>{i.taxTariff}</Text>
+              <RadioList theme={theme} options={tariffOptions} value={taxTariff} onChange={setTaxTariff} />
+
+              <Text style={[styles.label, { color: theme.muted }]}>{pf.family}</Text>
+              <RadioList theme={theme} options={familyOptions} value={family} onChange={setFamily} />
+
+              <View style={styles.twoCol}>
+                <View style={styles.col}>
+                  <Field theme={theme} numeric label={pf.children} value={children} onChangeText={setChildren} keyboardType="number-pad" />
+                </View>
+                <View style={styles.col}>
+                  <Text style={[styles.label, { color: theme.muted, marginBottom: 4 }]}>{pf.church}</Text>
+                  <SegmentedControl
+                    theme={theme}
+                    compact
+                    options={[['no', pf.no], ['yes', pf.yes]]}
+                    value={church}
+                    onChange={setChurch}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.twoCol}>
+                <View style={styles.col}>
+                  <Field theme={theme} numeric label={pf.householdSize} value={householdSize} onChangeText={setHouseholdSize} keyboardType="number-pad" />
+                </View>
+                <View style={styles.col}>
+                  <Field theme={theme} numeric label={pf.serafeAnnual} value={serafeAnnual} onChangeText={setSerafeAnnual} keyboardType="decimal-pad" />
+                </View>
+              </View>
+
+              <Text style={[styles.noteHint, { color: theme.muted }]}>{i.profileNote}</Text>
+            </CollapsibleSection>
+          </GlassCard>
+        </View>
+      ) : step === 1 ? (
+        <View style={styles.stack}>
+          <View style={styles.headingBlock}>
+            <Text accessibilityRole="header" style={[TYPOGRAPHY.screenTitle, { color: theme.ink }]}>
+              {o.incomeTitle}
+            </Text>
+            <Text style={[styles.subHint, { color: theme.muted }]}>{o.incomeHint}</Text>
+          </View>
+
+          <View style={[styles.netHeroCard, { backgroundColor: theme.heroBg ?? '#0f1f38' }]}>
+            <Text style={styles.netHeroLabel}>{o.estimatedNet}</Text>
+            <Text style={[styles.netHeroVal, TABULAR]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+              {formatChf(previewNet, lang)}
+            </Text>
+          </View>
+
+          <GlassCard theme={theme}>
+            <View style={styles.stackTight}>
               <SegmentedControl
                 theme={theme}
                 options={[['gross', pf.gross], ['net', pf.net]]}
@@ -256,7 +272,7 @@ export function OnboardingFlow({
               />
 
               <View style={styles.twoCol}>
-                <View style={{ flex: 1.4 }}>
+                <View style={{ flex: 1.4, minWidth: 0 }}>
                   <Field
                     theme={theme}
                     numeric
@@ -267,8 +283,8 @@ export function OnboardingFlow({
                     style={styles.salaryInput}
                   />
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.label, { color: theme.muted }]}>{pf.payments}</Text>
+                <View style={styles.col}>
+                  <Text style={[styles.label, { color: theme.muted, marginBottom: 4 }]}>{pf.payments}</Text>
                   <SegmentedControl
                     theme={theme}
                     options={[[12, '12×'], [13, '13×']]}
@@ -277,154 +293,162 @@ export function OnboardingFlow({
                   />
                 </View>
               </View>
-
-              <View style={[styles.netPreview, { backgroundColor: theme.accentSoft, borderColor: theme.accent + '44' }]}>
-                <Text style={[styles.netPreviewLabel, { color: theme.muted }]}>{o.estimatedNet}</Text>
-                <Text style={[styles.netPreviewVal, TABULAR, { color: theme.accent }]}>
-                  {formatChf(previewNet, lang)}
-                </Text>
-              </View>
-
-              <CollapsibleSection
-                theme={theme}
-                title={ru ? 'Ставки и удержания' : 'Abzüge & Sätze anpassen'}
-                subtitle={`${socialRate}% AHV/ALV · ${taxRate}% QSt`}
-                icon="sliders"
-              >
-                <View style={styles.twoCol}>
-                  <View style={styles.col}>
-                    <Field theme={theme} numeric label={pf.workHours} value={workHours} onChangeText={setWorkHours} keyboardType="decimal-pad" />
-                  </View>
-                  <View style={styles.col}>
-                    <Field theme={theme} numeric label={pf.socialRate} value={socialRate} onChangeText={setSocialRate} keyboardType="decimal-pad" />
-                  </View>
-                </View>
-                <View style={styles.twoCol}>
-                  <View style={styles.col}>
-                    <Field theme={theme} numeric label={pf.taxRate} value={taxRate} onChangeText={setTaxRate} keyboardType="decimal-pad" />
-                  </View>
-                  <View style={styles.col}>
-                    <Field theme={theme} numeric label={pf.nbuRate} value={nbuRate} onChangeText={setNbuRate} keyboardType="decimal-pad" />
-                  </View>
-                </View>
-                <View style={styles.twoCol}>
-                  <View style={styles.col}>
-                    <Field theme={theme} numeric label={pf.bvg} value={bvg} onChangeText={setBvg} keyboardType="decimal-pad" />
-                  </View>
-                  <View style={styles.col}>
-                    <Field theme={theme} numeric label={pf.otherDeduct} value={otherDeduct} onChangeText={setOtherDeduct} keyboardType="decimal-pad" />
-                  </View>
-                </View>
-              </CollapsibleSection>
             </View>
-          ) : (
-            <View style={styles.stack}>
-              <View style={{ gap: 4 }}>
-                <Text style={[TYPOGRAPHY.title, { color: theme.ink }]}>{o.lifestyleTitle}</Text>
-                <Text style={[TYPOGRAPHY.caption, { color: theme.muted }]}>{o.lifestyleHint}</Text>
-              </View>
-              <View style={styles.modelList}>
-                {MODELS.map(([key, iconName, color]) => {
-                  const active = key === model;
-                  return (
-                    <PressableScale
-                      key={key}
-                      theme={theme}
-                      haptic="selection"
-                      accessibilityState={{ selected: active }}
-                      onPress={() => setModel(key)}
-                      style={[
-                        styles.modelCard,
-                        {
-                          borderColor: active ? theme.accent : theme.line,
-                          backgroundColor: active ? theme.accentSoft : theme.panel,
-                        },
-                      ]}
-                    >
-                      <CategoryBadge iconName={iconName} color={color} theme={theme} size={42} />
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={[styles.modelTitle, { color: theme.ink }]}>{pf[key]}</Text>
-                        <Text style={[styles.modelDesc, { color: theme.muted }]}>{pf[`${key}Desc`]}</Text>
-                      </View>
-                      {active ? (
-                        <View style={[styles.checkCircle, { backgroundColor: theme.accent }]}>
-                          <AppIcon name="check" size={14} color={theme.onAccent} strokeWidth={2.6} />
-                        </View>
-                      ) : null}
-                    </PressableScale>
-                  );
-                })}
-              </View>
-            </View>
-          )}
+          </GlassCard>
 
-          <View style={styles.navRow}>
-            {onCancel && step === 0 ? (
-              <PillButton theme={theme} variant="secondary" label={o.cancel} onPress={onCancel} />
-            ) : step > 0 ? (
-              <PillButton theme={theme} variant="secondary" icon="chevron-left" label={o.back} onPress={() => setStep(step - 1)} />
-            ) : null}
+          <GlassCard theme={theme}>
+            <CollapsibleSection
+              theme={theme}
+              title={ru ? 'Ставки и удержания' : 'Abzüge & Sätze anpassen'}
+              subtitle={`${socialRate}% AHV/ALV · ${taxRate}% QSt`}
+              icon="sliders"
+            >
+              <View style={styles.twoCol}>
+                <View style={styles.col}>
+                  <Field theme={theme} numeric label={pf.workHours} value={workHours} onChangeText={setWorkHours} keyboardType="decimal-pad" />
+                </View>
+                <View style={styles.col}>
+                  <Field theme={theme} numeric label={pf.socialRate} value={socialRate} onChangeText={setSocialRate} keyboardType="decimal-pad" />
+                </View>
+              </View>
+              <View style={styles.twoCol}>
+                <View style={styles.col}>
+                  <Field theme={theme} numeric label={pf.taxRate} value={taxRate} onChangeText={setTaxRate} keyboardType="decimal-pad" />
+                </View>
+                <View style={styles.col}>
+                  <Field theme={theme} numeric label={pf.nbuRate} value={nbuRate} onChangeText={setNbuRate} keyboardType="decimal-pad" />
+                </View>
+              </View>
+              <View style={styles.twoCol}>
+                <View style={styles.col}>
+                  <Field theme={theme} numeric label={pf.bvg} value={bvg} onChangeText={setBvg} keyboardType="decimal-pad" />
+                </View>
+                <View style={styles.col}>
+                  <Field theme={theme} numeric label={pf.otherDeduct} value={otherDeduct} onChangeText={setOtherDeduct} keyboardType="decimal-pad" />
+                </View>
+              </View>
+            </CollapsibleSection>
+          </GlassCard>
+        </View>
+      ) : (
+        <View style={styles.stack}>
+          <View style={styles.headingBlock}>
+            <Text accessibilityRole="header" style={[TYPOGRAPHY.screenTitle, { color: theme.ink }]}>
+              {o.lifestyleTitle}
+            </Text>
+            <Text style={[styles.subHint, { color: theme.muted }]}>{o.lifestyleHint}</Text>
+          </View>
 
-            {step < 2 ? (
-              <PillButton
-                theme={theme}
-                variant="primary"
-                iconRight="chevron-right"
-                label={o.next}
-                onPress={() => setStep(step + 1)}
-                style={{ flex: 1 }}
-              />
-            ) : (
-              <PillButton
-                theme={theme}
-                variant="primary"
-                icon="check"
-                disabled={busy}
-                label={o.finish}
-                onPress={() => onComplete(draftProfile)}
-                style={{ flex: 1 }}
-              />
-            )}
+          <View style={styles.modelList}>
+            {MODELS.map(([key, iconName, color]) => {
+              const active = key === model;
+              return (
+                <PressableScale
+                  key={key}
+                  theme={theme}
+                  haptic="selection"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setModel(key)}
+                  style={[
+                    styles.modelCard,
+                    {
+                      borderColor: active ? theme.accent : (theme.cardBorder ?? theme.line),
+                      backgroundColor: active ? theme.accentSoft : theme.panel,
+                    },
+                  ]}
+                >
+                  <CategoryBadge iconName={iconName} color={color} theme={theme} size={42} />
+                  <View style={styles.col}>
+                    <Text style={[styles.modelTitle, { color: theme.ink }]}>{pf[key]}</Text>
+                    <Text style={[styles.modelDesc, { color: theme.muted }]}>{pf[`${key}Desc`]}</Text>
+                  </View>
+                  {active ? (
+                    <View style={[styles.checkCircle, { backgroundColor: theme.accent }]}>
+                      <AppIcon name="check" size={14} color={theme.onAccent} strokeWidth={2.6} />
+                    </View>
+                  ) : null}
+                </PressableScale>
+              );
+            })}
           </View>
         </View>
-      </GlassCard>
+      )}
+
+      <View style={styles.navRow}>
+        {step > 0 ? (
+          <PillButton
+            theme={theme}
+            variant="secondary"
+            icon="chevron-left"
+            label={o.back}
+            onPress={() => setStep(step - 1)}
+            style={{ flex: 1 }}
+          />
+        ) : null}
+
+        {step < 2 ? (
+          <PillButton
+            theme={theme}
+            variant="primary"
+            iconRight="chevron-right"
+            label={o.next}
+            onPress={() => setStep(step + 1)}
+            style={{ flex: 1.6 }}
+          />
+        ) : (
+          <PillButton
+            theme={theme}
+            variant="primary"
+            icon="check"
+            disabled={busy}
+            label={o.finish}
+            onPress={() => onComplete(draftProfile)}
+            style={{ flex: 1.6 }}
+          />
+        )}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: 12 },
-  stepperWrap: { gap: 8 },
-  stepBar: { flexDirection: 'row', gap: 6 },
-  label: { fontSize: 12, fontWeight: '600', marginBottom: 4 },
-  twoCol: { flexDirection: 'row', gap: 8, alignItems: 'flex-end' },
-  col: { flex: 1 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  notePill: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 10, borderRadius: RADIUS.sm },
-  noteText: { flex: 1, fontSize: 12, lineHeight: 17, fontWeight: '500' },
-  salaryInput: { fontSize: 20, fontWeight: '800', minHeight: 48 },
-  netPreview: {
-    padding: 14,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
+  stack: { gap: 16 },
+  stackTight: { gap: 12 },
+  topBar: {
+    minHeight: TOUCH_MIN,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'space-between',
+    gap: 12,
   },
-  netPreviewLabel: { fontSize: 13, fontWeight: '600' },
-  netPreviewVal: { fontSize: 22, fontWeight: '800' },
+  cancelText: { fontSize: 15, fontWeight: '600' },
+  stepCounter: { fontSize: 13, fontWeight: '600' },
+  langWrap: { width: 108 },
+  headingBlock: { gap: 4, paddingHorizontal: 2 },
+  subHint: { fontSize: 14, lineHeight: 20 },
+  label: { fontSize: 12, fontWeight: '600' },
+  twoCol: { flexDirection: 'row', gap: 8, alignItems: 'flex-end' },
+  col: { flex: 1, minWidth: 0 },
+  noteHint: { fontSize: 12, lineHeight: 17 },
+  netHeroCard: {
+    borderRadius: RADIUS.card,
+    padding: 18,
+    gap: 4,
+  },
+  netHeroLabel: { color: 'rgba(255,255,255,0.68)', fontSize: 12.5, fontWeight: '500' },
+  netHeroVal: { color: '#ffffff', fontSize: 32, fontWeight: '700', letterSpacing: -0.7 },
+  salaryInput: { fontSize: 20, fontWeight: '700', minHeight: 50 },
   modelList: { gap: 10 },
   modelCard: {
     borderWidth: 1.5,
-    borderRadius: RADIUS.md,
-    padding: 14,
+    borderRadius: RADIUS.card,
+    padding: 16,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  modelTitle: { fontSize: 15, fontWeight: '700' },
-  modelDesc: { fontSize: 12, lineHeight: 17 },
-  checkCircle: { width: 24, height: 24, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
-  navRow: { flexDirection: 'row', gap: 8, marginTop: 4 },
+  modelTitle: { fontSize: 16, fontWeight: '600' },
+  modelDesc: { fontSize: 12.5, lineHeight: 17, marginTop: 2 },
+  checkCircle: { width: 24, height: 24, borderRadius: 12, justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
+  navRow: { flexDirection: 'row', gap: 10, marginTop: 4 },
 });

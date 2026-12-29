@@ -1,16 +1,17 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { cents, filterJournal, isIncome, validMonth, validatePaymentDate, zurichDate } from '../core';
-import { Action, Choices, Field } from '../components/NativeForm';
+import { Field } from '../components/NativeForm';
 import { GlassCard } from '../components/GlassCard';
+import { PaymentHoldButton } from '../components/PaymentHoldButton';
 import {
   BottomSheet,
-  CollapsibleSection,
   EmptyState,
   LoadingState,
-  PaymentCheckButton,
   PillButton,
   PressableScale,
+  RadioList,
+  SectionHeaderRow,
   SegmentedControl,
 } from '../components/DesignSystem';
 import { DatePickerSheet, MonthPickerSheet } from '../components/DatePickerSheet';
@@ -26,18 +27,57 @@ import { RADIUS, TABULAR, TOUCH_MIN, TYPOGRAPHY } from '../theme';
 const defaults = { operation: '', category: 'all', direction: 'all', type: '', min: '', max: '', sort: 'newest', search: '' };
 const types = { regular: 'regular', recurring: 'recurring', 'one-time': 'once' };
 
-function ExpenseEditor({ theme, lang, profile, names, currentRow, busy, save, close }) {
+function computeRecentCategories(rows, direction, availableIds) {
+  const allowed = new Set(availableIds);
+  const seen = [];
+  const sorted = [...rows].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
+  for (const row of sorted) {
+    if (row.type === 'recurring') continue;
+    const isInc = isIncome(row);
+    if ((direction === 'income') !== isInc) continue;
+    if (!allowed.has(row.categoryId)) continue;
+    if (!seen.includes(row.categoryId)) {
+      seen.push(row.categoryId);
+      if (seen.length >= 3) break;
+    }
+  }
+  return seen;
+}
+
+function ExpenseEditor({ theme, lang, profile, names, recentRows, currentRow, busy, save, close }) {
   const w = WORDS[lang];
   const t = INCOME[lang];
   const ru = lang === 'ru';
   const today = zurichDate();
+
+  const availableFor = useCallback(
+    (dir) => {
+      const inc = dir === 'income';
+      const list = [...names].filter(
+        ([id]) =>
+          id === currentRow?.categoryId ||
+          (incomeCategory(id) === inc && !Object.hasOwn(profile.archivedCategories ?? {}, id)),
+      );
+      if (currentRow && !names.has(currentRow.categoryId)) list.push([currentRow.categoryId, w.uncat]);
+      return list;
+    },
+    [names, currentRow, profile.archivedCategories, w.uncat],
+  );
+
+  const initialDir = isIncome(currentRow ?? {}) ? 'income' : 'expense';
+  const initialAvailable = useMemo(() => availableFor(initialDir), [availableFor, initialDir]);
+  const initialRecent = useMemo(
+    () => computeRecentCategories(recentRows, initialDir, initialAvailable.map(([id]) => id)),
+    [recentRows, initialDir, initialAvailable],
+  );
+
   const [draft, setDraft] = useState(() => ({
-    direction: isIncome(currentRow ?? {}) ? 'income' : 'expense',
+    direction: initialDir,
     name: currentRow?.name ?? '',
     note: currentRow?.note ?? '',
     amount: currentRow ? String(currentRow.amount) : '',
     date: currentRow?.date ?? today,
-    categoryId: currentRow?.categoryId ?? '',
+    categoryId: currentRow?.categoryId ?? initialRecent[0] ?? initialAvailable[0]?.[0] ?? '',
     type: currentRow?.type ?? 'regular',
   }));
   const [catSearch, setCatSearch] = useState('');
@@ -46,15 +86,26 @@ function ExpenseEditor({ theme, lang, profile, names, currentRow, busy, save, cl
 
   const change = (key) => (value) => setDraft((previous) => ({ ...previous, [key]: value }));
   const income = draft.direction === 'income';
-  const available = [...names].filter(
-    ([id]) =>
-      id === currentRow?.categoryId ||
-      (incomeCategory(id) === income && !Object.hasOwn(profile.archivedCategories ?? {}, id)),
+  const available = useMemo(() => availableFor(draft.direction), [availableFor, draft.direction]);
+  const recentIds = useMemo(
+    () => computeRecentCategories(recentRows, draft.direction, available.map(([id]) => id)),
+    [recentRows, draft.direction, available],
   );
-  if (currentRow && !names.has(currentRow.categoryId)) available.push([currentRow.categoryId, w.uncat]);
-  const filteredCats = catSearch.trim()
-    ? available.filter(([, label]) => label.toLowerCase().includes(catSearch.trim().toLowerCase()))
-    : available;
+
+  const filteredCats = useMemo(() => {
+    const q = catSearch.trim().toLowerCase();
+    return q ? available.filter(([, label]) => label.toLowerCase().includes(q)) : available;
+  }, [available, catSearch]);
+
+  const typeOptions = useMemo(
+    () =>
+      Object.entries(types).map(([id, key]) => [
+        id,
+        w[key],
+        id === 'recurring' ? (income ? t.recurring : w.recurringHint) : undefined,
+      ]),
+    [w, t.recurring, income],
+  );
 
   async function submit() {
     let item;
@@ -100,7 +151,16 @@ function ExpenseEditor({ theme, lang, profile, names, currentRow, busy, save, cl
           options={[['expense', t.expense], ['income', t.income]]}
           value={draft.direction}
           disabled={!!currentRow || busy}
-          onChange={(direction) => setDraft((previous) => ({ ...previous, direction, categoryId: '' }))}
+          onChange={(direction) => {
+            const nextAvail = availableFor(direction);
+            const nextRecent = computeRecentCategories(recentRows, direction, nextAvail.map(([id]) => id));
+            setCatSearch('');
+            setDraft((previous) => ({
+              ...previous,
+              direction,
+              categoryId: nextRecent[0] ?? nextAvail[0]?.[0] ?? '',
+            }));
+          }}
         />
 
         <Field
@@ -122,10 +182,49 @@ function ExpenseEditor({ theme, lang, profile, names, currentRow, busy, save, cl
           maxLength={120}
         />
 
-        <View style={{ gap: 6 }}>
+        <View style={{ gap: 8 }}>
           <Text style={[styles.fieldLabel, { color: theme.muted }]}>{w.category}</Text>
-          {available.length > 10 ? (
-            <View style={[styles.searchBox, { backgroundColor: theme.panel, borderColor: theme.line }]}>
+          {recentIds.length > 0 && !catSearch.trim() ? (
+            <View style={styles.recentWrap}>
+              <Text style={[styles.recentHint, { color: theme.muted }]}>
+                {ru ? 'Недавние' : 'Zuletzt verwendet'}
+              </Text>
+              <View style={styles.quickChipRow}>
+                {recentIds.map((id) => {
+                  const active = draft.categoryId === id;
+                  const label = names.get(id) ?? w.uncat;
+                  return (
+                    <Pressable
+                      key={id}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      onPress={() => {
+                        haptics.selection();
+                        change('categoryId')(id);
+                      }}
+                      style={[
+                        styles.recentChip,
+                        {
+                          backgroundColor: active ? theme.accent : theme.soft,
+                          borderColor: active ? theme.accent : 'transparent',
+                        },
+                      ]}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.recentChipText, { color: active ? theme.onAccent : theme.ink }]}
+                      >
+                        {label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
+
+          {available.length > 8 ? (
+            <View style={[styles.searchBox, { backgroundColor: theme.soft }]}>
               <AppIcon name="search" size={15} color={theme.muted} />
               <TextInput
                 value={catSearch}
@@ -134,8 +233,14 @@ function ExpenseEditor({ theme, lang, profile, names, currentRow, busy, save, cl
                 placeholderTextColor={theme.muted}
                 style={[styles.searchInput, { color: theme.ink }]}
               />
+              {catSearch ? (
+                <Pressable hitSlop={8} onPress={() => setCatSearch('')}>
+                  <AppIcon name="close" size={15} color={theme.muted} />
+                </Pressable>
+              ) : null}
             </View>
           ) : null}
+
           <View style={styles.catGrid}>
             {filteredCats.map(([id, label]) => {
               const active = draft.categoryId === id;
@@ -156,7 +261,7 @@ function ExpenseEditor({ theme, lang, profile, names, currentRow, busy, save, cl
                     },
                   ]}
                 >
-                  <CategoryBadge categoryId={id} theme={theme} size={30} />
+                  <CategoryBadge categoryId={id} theme={theme} size={28} />
                   <Text style={[styles.catCellText, { color: active ? theme.accent : theme.ink }]} numberOfLines={2}>
                     {label}
                   </Text>
@@ -166,16 +271,16 @@ function ExpenseEditor({ theme, lang, profile, names, currentRow, busy, save, cl
           </View>
         </View>
 
-        <View style={{ gap: 6 }}>
+        <View style={{ gap: 8 }}>
           <Text style={[styles.fieldLabel, { color: theme.muted }]}>{w.date}</Text>
           <View style={styles.dateRow}>
             <Pressable
               accessibilityRole="button"
               onPress={() => { haptics.selection(); setDateOpen(true); }}
-              style={[styles.dateTrigger, { backgroundColor: theme.panel, borderColor: theme.line }]}
+              style={[styles.dateTrigger, { backgroundColor: theme.soft }]}
             >
               <AppIcon name="calendar" size={16} color={theme.accent} />
-              <Text style={[styles.dateTriggerText, TABULAR, { color: theme.ink }]}>
+              <Text style={[styles.dateTriggerText, TABULAR, { color: theme.ink }]} numberOfLines={1}>
                 {formatDate(draft.date, lang)}
               </Text>
             </Pressable>
@@ -198,16 +303,7 @@ function ExpenseEditor({ theme, lang, profile, names, currentRow, busy, save, cl
 
         <View style={{ gap: 6 }}>
           <Text style={[styles.fieldLabel, { color: theme.muted }]}>{w.type}</Text>
-          <SegmentedControl
-            theme={theme}
-            compact
-            options={Object.entries(types).map(([id, key]) => [id, w[key]])}
-            value={draft.type}
-            onChange={change('type')}
-          />
-          {draft.type === 'recurring' ? (
-            <Text style={[styles.hint, { color: theme.muted }]}>{income ? t.recurring : w.recurringHint}</Text>
-          ) : null}
+          <RadioList theme={theme} options={typeOptions} value={draft.type} onChange={change('type')} />
         </View>
 
         <Field theme={theme} label={w.note} value={draft.note} onChangeText={change('note')} maxLength={240} />
@@ -246,6 +342,22 @@ function JournalFilters({ theme, lang, options, initial, current, onApply, close
     ['min', 'max'].every((key) => value[key] === '' || parseAmount(value[key]) !== null) &&
     (!value.min || !value.max || parseAmount(value.min) <= parseAmount(value.max));
 
+  const filterTypeOptions = useMemo(
+    () => [
+      ['', w.allTypes],
+      ['actual', w.count],
+      ['total', w.combinedFilter],
+      ...Object.entries(types).map(([id, key]) => [id, w[key]]),
+      ['recurring-payment', w.paid],
+    ],
+    [w],
+  );
+
+  const sortOptions = useMemo(
+    () => ['newest', 'oldest', 'high', 'low'].map((key) => [key, w[key]]),
+    [w],
+  );
+
   return (
     <>
       <BottomSheet
@@ -254,26 +366,27 @@ function JournalFilters({ theme, lang, options, initial, current, onApply, close
         title={w.filters}
         onClose={close}
         closeLabel={w.cancel}
+        headerAction={
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => {
+              haptics.selection();
+              setValue({ ...defaults, month: current, end: '' });
+            }}
+          >
+            <Text style={[styles.resetLink, { color: theme.accent }]}>{w.clear}</Text>
+          </Pressable>
+        }
         footer={
-          <>
-            <PillButton
-              theme={theme}
-              variant="ghost"
-              compact
-              label={w.clear}
-              onPress={() => setValue({ ...defaults, month: current, end: '' })}
-            />
-            <PillButton theme={theme} variant="secondary" compact label={w.cancel} onPress={close} />
-            <PillButton
-              theme={theme}
-              variant="primary"
-              compact
-              disabled={!startOk || !endOk || !amountsOk}
-              label={w.filtersDone}
-              onPress={() => onApply(value)}
-              style={{ flex: 1 }}
-            />
-          </>
+          <PillButton
+            theme={theme}
+            variant="primary"
+            disabled={!startOk || !endOk || !amountsOk}
+            label={w.filtersDone}
+            onPress={() => onApply(value)}
+            style={{ flex: 1 }}
+          />
         }
       >
         <View style={styles.twoCol}>
@@ -283,7 +396,9 @@ function JournalFilters({ theme, lang, options, initial, current, onApply, close
             style={[styles.rangeTile, { backgroundColor: theme.soft }]}
           >
             <Text style={[styles.rangeLabel, { color: theme.muted }]}>{w.month}</Text>
-            <Text style={[styles.rangeVal, TABULAR, { color: theme.ink }]}>{formatMonthShort(value.month, lang)}</Text>
+            <Text style={[styles.rangeVal, TABULAR, { color: theme.ink }]} numberOfLines={1}>
+              {formatMonthShort(value.month, lang)}
+            </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -291,7 +406,7 @@ function JournalFilters({ theme, lang, options, initial, current, onApply, close
             style={[styles.rangeTile, { backgroundColor: theme.soft }]}
           >
             <Text style={[styles.rangeLabel, { color: theme.muted }]}>{w.endMonth}</Text>
-            <Text style={[styles.rangeVal, TABULAR, { color: value.end ? theme.ink : theme.muted }]}>
+            <Text style={[styles.rangeVal, TABULAR, { color: value.end ? theme.ink : theme.muted }]} numberOfLines={1}>
               {value.end ? formatMonthShort(value.end, lang) : '—'}
             </Text>
           </Pressable>
@@ -308,40 +423,51 @@ function JournalFilters({ theme, lang, options, initial, current, onApply, close
           />
         </View>
 
-        <Choices theme={theme} label={w.category} value={value.category} onChange={set('category')} options={options} />
+        <View style={{ gap: 6 }}>
+          <Text style={[styles.fieldLabel, { color: theme.muted }]}>{w.category}</Text>
+          <View style={styles.catFilterWrap}>
+            {options.map(([id, label]) => {
+              const active = value.category === id;
+              return (
+                <Pressable
+                  key={id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => {
+                    haptics.selection();
+                    set('category')(id);
+                  }}
+                  style={[
+                    styles.catFilterChip,
+                    { backgroundColor: active ? theme.accent : theme.soft },
+                  ]}
+                >
+                  <Text style={[styles.catFilterText, { color: active ? theme.onAccent : theme.ink }]}>
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
 
         <View style={styles.twoCol}>
-          <View style={{ flex: 1 }}>
+          <View style={styles.flex1}>
             <Field theme={theme} numeric label={w.min} value={value.min} onChangeText={set('min')} keyboardType="decimal-pad" />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={styles.flex1}>
             <Field theme={theme} numeric label={w.max} value={value.max} onChangeText={set('max')} keyboardType="decimal-pad" />
           </View>
         </View>
 
-        <Choices
-          theme={theme}
-          label={w.type}
-          value={value.type}
-          onChange={set('type')}
-          options={[
-            ['', w.allTypes],
-            ['actual', w.count],
-            ['total', w.combinedFilter],
-            ...Object.entries(types).map(([id, key]) => [id, w[key]]),
-            ['recurring-payment', w.paid],
-          ]}
-        />
+        <View style={{ gap: 6 }}>
+          <Text style={[styles.fieldLabel, { color: theme.muted }]}>{w.type}</Text>
+          <RadioList theme={theme} options={filterTypeOptions} value={value.type} onChange={set('type')} />
+        </View>
 
         <View style={{ gap: 6 }}>
           <Text style={[styles.fieldLabel, { color: theme.muted }]}>{w.sort}</Text>
-          <SegmentedControl
-            theme={theme}
-            compact
-            options={['newest', 'oldest', 'high', 'low'].map((key) => [key, w[key]])}
-            value={value.sort}
-            onChange={set('sort')}
-          />
+          <RadioList theme={theme} options={sortOptions} value={value.sort} onChange={set('sort')} />
         </View>
       </BottomSheet>
 
@@ -365,7 +491,7 @@ function JournalFilters({ theme, lang, options, initial, current, onApply, close
   );
 }
 
-export function ExpensesScreen({
+export const ExpensesScreen = memo(function ExpensesScreen({
   theme,
   lang,
   profile,
@@ -375,12 +501,21 @@ export function ExpensesScreen({
   busy,
   runMutation,
   requestHold,
+  showToast,
   composerRequest,
   target,
+  scroll,
+  offset,
 }) {
   const w = WORDS[lang];
   const t = INCOME[lang];
   const ru = lang === 'ru';
+  const holdHint = ru ? 'Удерживайте 1 с для отмены' : '1 Sek. halten zum Aufheben';
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
   const [filters, setFilters] = useState(() => ({
     ...defaults,
     month: target?.month ?? current,
@@ -395,6 +530,7 @@ export function ExpensesScreen({
       : {}),
   }));
   const [filterOpen, setFilterOpen] = useState(false);
+  const [quickMonthOpen, setQuickMonthOpen] = useState(false);
   const [editor, setEditor] = useState(null);
   const [selectedRow, setSelectedRow] = useState(null);
   const [dateInput, setDateInput] = useState(null);
@@ -439,11 +575,17 @@ export function ExpensesScreen({
     setEditor({});
   }, [composerRequest, period]);
 
-  const names = categoryList(profile, period?.categories ?? [], lang);
-  const display = (row) => paymentDisplayName(row, lang, profile) || names.get(row.categoryId) || w.uncat;
+  const names = useMemo(
+    () => categoryList(profile, period?.categories ?? [], lang),
+    [profile, period?.categories, lang],
+  );
+  const display = useCallback(
+    (row) => paymentDisplayName(row, lang, profile) || names.get(row.categoryId) || w.uncat,
+    [lang, profile, names, w.uncat],
+  );
   const date = dateInput ?? (month === current ? zurichDate() : month + '-01');
   const checkedDate = validatePaymentDate(date, month);
-  const overview = period && expenseOverview(period);
+  const overview = useMemo(() => (period ? expenseOverview(period) : null), [period]);
   const journal = useMemo(
     () =>
       period
@@ -453,7 +595,7 @@ export function ExpensesScreen({
             { locale: lang, displayName: display, known: period.journalKnown },
           )
         : null,
-    [period, filters, lang, names],
+    [period, filters, lang, display],
   );
 
   const count = [
@@ -468,28 +610,48 @@ export function ExpensesScreen({
   ].filter(Boolean).length;
 
   const activeChips = [];
-  if (filters.direction !== 'all') activeChips.push(['direction', filters.direction === 'income' ? t.income : t.expense]);
   if (filters.category !== 'all') activeChips.push(['category', names.get(filters.category) ?? filters.category]);
   if (filters.type) activeChips.push(['type', w[types[filters.type]] ?? w[filters.type] ?? filters.type]);
   if (filters.min || filters.max) activeChips.push(['amount', `${filters.min || '0'}–${filters.max || '∞'} CHF`]);
+  if (filters.sort !== 'newest') activeChips.push(['sort', w[filters.sort] ?? filters.sort]);
   if (filters.operation) activeChips.push(['operation', ru ? 'Выбранная запись' : 'Ausgewählte Buchung']);
 
-  function mutate(work, message) {
-    return runMutation((db) => {
-      if (db.state.activeProfileId !== profile.id) throw new Error('Profile changed');
-      return work(db);
-    }, message);
+  const mutate = useCallback(
+    (work, message, options) =>
+      runMutation((db) => {
+        if (db.state.activeProfileId !== profile.id) throw new Error('Profile changed');
+        return work(db);
+      }, message, options),
+    [runMutation, profile.id],
+  );
+
+  const restoreScroll = useCallback(
+    (y) => {
+      requestAnimationFrame(() => {
+        if (mountedRef.current) scroll?.current?.scrollTo({ y, animated: false });
+      });
+    },
+    [scroll],
+  );
+
+  async function confirmPaymentDirect(rowId, options) {
+    const y = offset?.current ?? 0;
+    const ok = await mutate((db) => db.confirmPayment(profile.id, month, rowId, date), w.paymentSaved, options);
+    restoreScroll(y);
+    return ok;
   }
 
-  function remove(row) {
-    const paid = row.type === 'recurring-payment';
+  async function undoPaymentDirect(row, options) {
+    const y = offset?.current ?? 0;
+    const ok = await mutate((db) => db.undoPayment(profile.id, row.id), w.paymentSaved, options);
+    restoreScroll(y);
+    return ok;
+  }
+
+  function removeTransaction(row) {
     requestHold(
-      paid ? w.confirmUndo : isIncome(row) ? w.deleteIncome : w.confirm,
-      () =>
-        mutate(
-          (db) => (paid ? db.undoPayment(profile.id, row.id) : db.removeExpense(profile.id, row.id)),
-          paid ? w.paymentSaved : tr(lang).toast.deleted,
-        ),
+      isIncome(row) ? w.deleteIncome : w.confirm,
+      () => mutate((db) => db.removeExpense(profile.id, row.id), tr(lang).toast.deleted),
     );
   }
 
@@ -509,31 +671,107 @@ export function ExpensesScreen({
     ? `${formatMonthShort(month, lang)} – ${formatMonthShort(end, lang)}`
     : formatMonthShort(month, lang);
 
+  const recurringDoneCount = overview
+    ? overview.paymentRows.filter((r) => r.type === 'recurring-payment' || overview.paid.has(r.id)).length
+    : 0;
+
   return (
     <View style={styles.stack}>
-      <View style={styles.topRow}>
+      <View style={styles.headerRow}>
+        <Text accessibilityRole="header" style={[TYPOGRAPHY.screenTitle, styles.headerTitle, { color: theme.ink }]} numberOfLines={1}>
+          {tr(lang).tabs.expenses}
+        </Text>
         <PressableScale
           theme={theme}
           haptic="selection"
+          disabled={busy}
           onPress={() => setFilterOpen(true)}
-          style={[styles.periodPill, { backgroundColor: theme.glass, borderColor: theme.glassBorder }]}
+          style={[
+            styles.filterPill,
+            { backgroundColor: count ? theme.accent : theme.panel, borderColor: count ? theme.accent : theme.cardBorder ?? theme.line },
+          ]}
         >
-          <AppIcon name="calendar" size={16} color={theme.accent} />
-          <Text style={[styles.periodText, TABULAR, { color: theme.ink }]} numberOfLines={1}>
+          <AppIcon name="sliders" size={15} color={count ? theme.onAccent : theme.ink} />
+          <Text style={[styles.filterPillText, { color: count ? theme.onAccent : theme.ink }]} numberOfLines={1}>
+            {count ? `${w.filters} · ${count}` : w.filters}
+          </Text>
+        </PressableScale>
+      </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.quickStrip}
+      >
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            haptics.selection();
+            if (end) setFilterOpen(true);
+            else setQuickMonthOpen(true);
+          }}
+          style={[styles.stripPill, { backgroundColor: theme.panel, borderColor: theme.cardBorder ?? theme.line }]}
+        >
+          <AppIcon name="calendar" size={14} color={theme.accent} />
+          <Text style={[styles.stripText, TABULAR, { color: theme.ink }]} numberOfLines={1}>
             {periodLabel}
           </Text>
-          <AppIcon name="chevron-down" size={15} color={theme.muted} />
-        </PressableScale>
+          <AppIcon name="chevron-down" size={13} color={theme.muted} />
+        </Pressable>
 
-        <PillButton
-          theme={theme}
-          variant={count ? 'primary' : 'surface'}
-          icon="sliders"
-          label={count ? `${w.filters} · ${count}` : w.filters}
-          onPress={() => setFilterOpen(true)}
-          disabled={busy}
-        />
-      </View>
+        {[
+          ['all', ru ? 'Все' : 'Alle'],
+          ['expense', t.expense],
+          ['income', t.income],
+        ].map(([dir, label]) => {
+          const active = filters.direction === dir;
+          return (
+            <Pressable
+              key={dir}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              onPress={() => {
+                haptics.selection();
+                setFilters((prev) => ({ ...prev, direction: dir }));
+              }}
+              style={[
+                styles.stripPill,
+                {
+                  backgroundColor: active ? theme.accentSoft : theme.panel,
+                  borderColor: active ? theme.accent : theme.cardBorder ?? theme.line,
+                },
+              ]}
+            >
+              <Text style={[styles.stripText, { color: active ? theme.accent : theme.ink }]} numberOfLines={1}>
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+
+        {activeChips.map(([key, label]) => (
+          <Pressable
+            key={key}
+            accessibilityRole="button"
+            onPress={() => {
+              haptics.selection();
+              setFilters((prev) => {
+                if (key === 'category') return { ...prev, category: 'all' };
+                if (key === 'type') return { ...prev, type: '' };
+                if (key === 'amount') return { ...prev, min: '', max: '' };
+                if (key === 'sort') return { ...prev, sort: 'newest' };
+                return { ...defaults, month: prev.month, end: '' };
+              });
+            }}
+            style={[styles.stripPill, { backgroundColor: theme.accentSoft, borderColor: 'transparent' }]}
+          >
+            <Text style={[styles.stripText, { color: theme.accent }]} numberOfLines={1}>
+              {label}
+            </Text>
+            <AppIcon name="close" size={12} color={theme.accent} />
+          </Pressable>
+        ))}
+      </ScrollView>
 
       {view?.error ? (
         <GlassCard theme={theme}>
@@ -549,172 +787,207 @@ export function ExpensesScreen({
         <LoadingState theme={theme} rows={3} />
       ) : (
         <>
-          <View style={styles.statsGrid}>
-            {[
-              [w.totalShort, formatChf(overview.actualExpenses, lang), theme.ink],
-              [t.received, formatChf(overview.receivedIncome, lang), theme.positive],
-              [w.additional, formatChf(overview.additionalExpenses, lang), theme.ink],
-              [w.count, String(overview.count ?? '—'), theme.accent],
-            ].map(([label, val, color]) => (
-              <GlassCard key={label} theme={theme} style={styles.statCard} contentStyle={{ padding: 12, gap: 3 }}>
-                <Text style={[styles.statLabel, { color: theme.muted }]} numberOfLines={1}>{label}</Text>
-                <Text style={[styles.statVal, TABULAR, { color }]} numberOfLines={1} adjustsFontSizeToFit>
-                  {val}
+          <GlassCard theme={theme} padded={false}>
+            <View style={styles.kpiGridRow}>
+              <View style={[styles.kpiCell, { borderRightWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }]}>
+                <Text style={[styles.kpiLabel, { color: theme.muted }]} numberOfLines={1}>{w.totalShort}</Text>
+                <Text style={[styles.kpiVal, TABULAR, { color: theme.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
+                  {formatChf(overview.actualExpenses, lang)}
                 </Text>
-              </GlassCard>
-            ))}
-          </View>
+              </View>
+              <View style={[styles.kpiCell, { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.line }]}>
+                <Text style={[styles.kpiLabel, { color: theme.muted }]} numberOfLines={1}>{t.received}</Text>
+                <Text style={[styles.kpiVal, TABULAR, { color: theme.positive }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
+                  {formatChf(overview.receivedIncome, lang)}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.kpiGridRow}>
+              <View style={[styles.kpiCell, { borderRightWidth: StyleSheet.hairlineWidth, borderColor: theme.line }]}>
+                <Text style={[styles.kpiLabel, { color: theme.muted }]} numberOfLines={1}>{w.additional}</Text>
+                <Text style={[styles.kpiVal, TABULAR, { color: theme.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
+                  {formatChf(overview.additionalExpenses, lang)}
+                </Text>
+              </View>
+              <View style={styles.kpiCell}>
+                <Text style={[styles.kpiLabel, { color: theme.muted }]} numberOfLines={1}>{w.count}</Text>
+                <Text style={[styles.kpiVal, TABULAR, { color: theme.accent }]} numberOfLines={1}>
+                  {String(overview.count ?? '—')}
+                </Text>
+              </View>
+            </View>
+          </GlassCard>
 
           {overview.paymentRows.length ? (
-            <CollapsibleSection
-              theme={theme}
-              title={overview.paymentRows.some(isIncome) ? t.paymentTitle : w.payments}
-              icon="budget"
-              badge={`${overview.paymentRows.filter((r) => r.type === 'recurring-payment' || overview.paid.has(r.id)).length}/${overview.paymentRows.length}`}
-              expanded={recurringOpen}
-              onToggle={setRecurringOpen}
-            >
-              <GlassCard theme={theme} contentStyle={{ padding: 14, gap: 10 }}>
-                <View style={styles.miniStrip}>
-                  <View style={styles.miniCell}>
-                    <Text style={[styles.miniLabel, { color: theme.muted }]}>{w.scheduled}</Text>
-                    <Text style={[styles.miniVal, TABULAR, { color: theme.ink }]}>{formatChf(overview.planned, lang)}</Text>
-                  </View>
-                  <View style={styles.miniCell}>
-                    <Text style={[styles.miniLabel, { color: theme.muted }]}>{w.paid}</Text>
-                    <Text style={[styles.miniVal, TABULAR, { color: theme.positive }]}>{formatChf(overview.confirmed, lang)}</Text>
-                  </View>
-                  <View style={styles.miniCell}>
-                    <Text style={[styles.miniLabel, { color: theme.muted }]}>{w.remaining}</Text>
-                    <Text style={[styles.miniVal, TABULAR, { color: theme.amber }]}>{formatChf(overview.open, lang)}</Text>
-                  </View>
-                </View>
-
-                {overview.paymentRows.some((row) => row.type === 'recurring' && !overview.paid.has(row.id)) && month <= current ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => { haptics.selection(); setPayDateOpen(true); }}
-                    style={[styles.datePill, { backgroundColor: theme.soft }]}
+            <View style={styles.groupBlock}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: recurringOpen }}
+                onPress={() => {
+                  haptics.selection();
+                  setRecurringOpen((v) => !v);
+                }}
+                style={styles.collapsibleHeader}
+              >
+                <Text accessibilityRole="header" style={[styles.collapsibleTitle, { color: theme.muted }]} numberOfLines={2}>
+                  {overview.paymentRows.some(isIncome) ? t.paymentTitle : w.payments}
+                </Text>
+                <View style={styles.collapsibleRight}>
+                  <Text
+                    style={[
+                      styles.collapsibleMeta,
+                      TABULAR,
+                      { color: recurringDoneCount === overview.paymentRows.length ? theme.positive : theme.muted },
+                    ]}
+                    numberOfLines={1}
                   >
-                    <AppIcon name="calendar" size={15} color={theme.accent} />
-                    <Text style={[styles.datePillLabel, { color: theme.muted }]}>{t.paymentDate}</Text>
-                    <Text style={[styles.datePillVal, TABULAR, { color: theme.ink }]}>{formatDate(date, lang)}</Text>
-                  </Pressable>
-                ) : null}
+                    {recurringDoneCount}/{overview.paymentRows.length}
+                  </Text>
+                  <AppIcon name={recurringOpen ? 'chevron-up' : 'chevron-down'} size={15} color={theme.muted} />
+                </View>
+              </Pressable>
 
-                {overview.paymentRows.map((row, idx) => {
-                  const paid = row.type === 'recurring-payment' ? row : overview.paid.get(row.id);
-                  const income = isIncome(row);
-                  const targetRow = paid ?? row;
-                  return (
-                    <View
-                      key={row.id}
-                      style={[
-                        styles.recRow,
-                        idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.line },
-                      ]}
-                    >
-                      <CategoryBadge categoryId={targetRow.categoryId} theme={theme} size={34} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.rowTitle, { color: theme.ink }]} numberOfLines={1}>
-                          {display(targetRow)}
-                        </Text>
-                        <Text style={[styles.rowSub, TABULAR, { color: paid ? theme.positive : theme.muted }]}>
-                          {formatChf(cents(targetRow.amount), lang)}
-                          {paid ? ` · ${income ? t.confirmed : w.paid} · ${formatDate(paid.date, lang)}` : ''}
-                        </Text>
-                      </View>
-                      <PaymentCheckButton
-                        checked={Boolean(paid)}
-                        disabled={busy || (!paid && !checkedDate)}
-                        theme={theme}
-                        accessibilityLabel={display(targetRow)}
-                        onPress={() =>
-                          paid
-                            ? remove(paid)
-                            : mutate((db) => db.confirmPayment(profile.id, month, row.id, date), w.paymentSaved)
-                        }
-                      />
+              {recurringOpen ? (
+                <GlassCard theme={theme} padded={false}>
+                  <View style={[styles.miniStrip, { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.line }]}>
+                    <View style={styles.miniCell}>
+                      <Text style={[styles.miniLabel, { color: theme.muted }]} numberOfLines={1}>{w.scheduled}</Text>
+                      <Text style={[styles.miniVal, TABULAR, { color: theme.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
+                        {formatChf(overview.planned, lang)}
+                      </Text>
                     </View>
-                  );
-                })}
-              </GlassCard>
-            </CollapsibleSection>
+                    <View style={styles.miniCell}>
+                      <Text style={[styles.miniLabel, { color: theme.muted }]} numberOfLines={1}>{w.paid}</Text>
+                      <Text style={[styles.miniVal, TABULAR, { color: theme.positive }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
+                        {formatChf(overview.confirmed, lang)}
+                      </Text>
+                    </View>
+                    <View style={styles.miniCell}>
+                      <Text style={[styles.miniLabel, { color: theme.muted }]} numberOfLines={1}>{w.remaining}</Text>
+                      <Text style={[styles.miniVal, TABULAR, { color: theme.amber }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
+                        {formatChf(overview.open, lang)}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {overview.paymentRows.some((row) => row.type === 'recurring' && !overview.paid.has(row.id)) && month <= current ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => { haptics.selection(); setPayDateOpen(true); }}
+                      style={[styles.datePillRow, { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.line }]}
+                    >
+                      <AppIcon name="calendar" size={15} color={theme.accent} />
+                      <Text style={[styles.datePillLabel, { color: theme.muted }]} numberOfLines={1}>{t.paymentDate}</Text>
+                      <Text style={[styles.datePillVal, TABULAR, { color: theme.accent }]} numberOfLines={1}>
+                        {formatDate(date, lang)}
+                      </Text>
+                      <AppIcon name="chevron-right" size={15} color={theme.muted} />
+                    </Pressable>
+                  ) : null}
+
+                  {overview.paymentRows.map((row, idx) => {
+                    const paid = row.type === 'recurring-payment' ? row : overview.paid.get(row.id);
+                    const income = isIncome(row);
+                    const targetRow = paid ?? row;
+                    const rowTitle = display(targetRow);
+                    const statusText = paid
+                      ? `${income ? t.confirmed : w.paid} · ${formatDate(paid.date, lang)}`
+                      : (income ? t.planned : w.scheduled);
+                    return (
+                      <View key={row.id}>
+                        {idx > 0 ? <View style={[styles.insetDivider, { backgroundColor: theme.line }]} /> : null}
+                        <View style={styles.recRow}>
+                          <Pressable
+                            accessibilityRole="button"
+                            onPress={() => {
+                              haptics.selection();
+                              setSelectedRow(targetRow);
+                            }}
+                            style={({ pressed }) => [styles.recMainTouch, pressed && { backgroundColor: theme.soft }]}
+                          >
+                            <CategoryBadge categoryId={targetRow.categoryId} theme={theme} size={34} />
+                            <View style={styles.rowTextCol}>
+                              <Text style={[styles.rowTitle, { color: theme.ink }]} numberOfLines={2}>
+                                {rowTitle}
+                              </Text>
+                              <Text style={[styles.rowSub, TABULAR, { color: paid ? theme.positive : theme.muted }]} numberOfLines={1}>
+                                {statusText}
+                              </Text>
+                            </View>
+                            <Text
+                              style={[
+                                styles.rowAmt,
+                                TABULAR,
+                                { color: income ? theme.positive : theme.ink },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {income ? '+' : ''}{formatChf(cents(targetRow.amount), lang)}
+                            </Text>
+                          </Pressable>
+                          <PaymentHoldButton
+                            checked={Boolean(paid)}
+                            disabled={busy || (!paid && !checkedDate)}
+                            theme={theme}
+                            accessibilityLabel={rowTitle}
+                            accessibilityHint={paid ? holdHint : undefined}
+                            reverseActionLabel={income ? t.undo : w.undo}
+                            confirmActionLabel={income ? t.confirm : tr(lang).pay}
+                            onConfirm={() => confirmPaymentDirect(row.id, { haptic: 'none' })}
+                            onReverse={() => undoPaymentDirect(paid, { haptic: 'none' })}
+                            onShortTapPaid={() => showToast?.(holdHint)}
+                          />
+                        </View>
+                      </View>
+                    );
+                  })}
+                </GlassCard>
+              ) : null}
+            </View>
           ) : null}
 
-          <GlassCard theme={theme}>
-            <View style={styles.stack}>
-              <View style={[styles.searchBox, { backgroundColor: theme.panel, borderColor: theme.line }]}>
-                <AppIcon name="search" size={16} color={theme.muted} />
-                <TextInput
-                  value={filters.search}
-                  accessibilityLabel={w.search}
-                  placeholder={w.search}
-                  placeholderTextColor={theme.muted}
-                  onChangeText={(search) => setFilters((previous) => ({ ...previous, search, operation: '' }))}
-                  style={[styles.searchInput, { color: theme.ink }]}
-                />
-                {filters.search ? (
-                  <Pressable hitSlop={8} onPress={() => setFilters((prev) => ({ ...prev, search: '' }))}>
-                    <AppIcon name="close" size={16} color={theme.muted} />
-                  </Pressable>
-                ) : null}
-              </View>
+          <View style={styles.groupBlock}>
+            <SectionHeaderRow
+              theme={theme}
+              title={`${w.filtered} · ${journal.visible.length}`}
+              right={`−${formatChf(journal.actualExpenses, lang)}${journal.receivedIncome > 0 ? `  +${formatChf(journal.receivedIncome, lang)}` : ''}`}
+              rightColor={theme.ink}
+            />
 
-              {activeChips.length ? (
-                <View style={styles.chipRow}>
-                  {activeChips.map(([key, label]) => (
-                    <Pressable
-                      key={key}
-                      accessibilityRole="button"
-                      onPress={() => {
-                        haptics.selection();
-                        setFilters((prev) => {
-                          if (key === 'direction') return { ...prev, direction: 'all' };
-                          if (key === 'category') return { ...prev, category: 'all' };
-                          if (key === 'type') return { ...prev, type: '' };
-                          if (key === 'amount') return { ...prev, min: '', max: '' };
-                          return { ...defaults, month: prev.month, end: '' };
-                        });
-                      }}
-                      style={[styles.filterChip, { backgroundColor: theme.accentSoft }]}
-                    >
-                      <Text style={[styles.filterChipText, { color: theme.accent }]}>{label}</Text>
-                      <AppIcon name="close" size={12} color={theme.accent} />
-                    </Pressable>
-                  ))}
-                </View>
+            <View style={[styles.searchBox, { backgroundColor: theme.panel, borderColor: theme.cardBorder ?? theme.line }]}>
+              <AppIcon name="search" size={16} color={theme.muted} />
+              <TextInput
+                value={filters.search}
+                accessibilityLabel={w.search}
+                placeholder={w.search}
+                placeholderTextColor={theme.muted}
+                onChangeText={(search) => setFilters((previous) => ({ ...previous, search, operation: '' }))}
+                style={[styles.searchInput, { color: theme.ink }]}
+              />
+              {filters.search ? (
+                <Pressable hitSlop={8} onPress={() => setFilters((prev) => ({ ...prev, search: '' }))}>
+                  <AppIcon name="close" size={16} color={theme.muted} />
+                </Pressable>
               ) : null}
+            </View>
 
-              <View style={styles.summaryStrip}>
-                <Text accessibilityRole="header" style={[TYPOGRAPHY.sectionTitle, { color: theme.ink }]}>
-                  {w.filtered} · {journal.visible.length}
-                </Text>
-                <View style={styles.summaryRight}>
-                  <Text style={[styles.summaryAmt, TABULAR, { color: theme.ink }]}>
-                    −{formatChf(journal.actualExpenses, lang)}
-                  </Text>
-                  {journal.receivedIncome > 0 ? (
-                    <Text style={[styles.summaryAmt, TABULAR, { color: theme.positive }]}>
-                      +{formatChf(journal.receivedIncome, lang)}
-                    </Text>
-                  ) : null}
-                </View>
-              </View>
-              {journal.plans.length ? (
-                <Text style={[styles.rowSub, TABULAR, { color: theme.muted }]}>
-                  {w.scheduled}: {formatChf(journal.plannedRecurring, lang)}
-                </Text>
-              ) : null}
+            {journal.plans.length ? (
+              <Text style={[styles.scheduledHint, TABULAR, { color: theme.muted }]}>
+                {w.scheduled}: {formatChf(journal.plannedRecurring, lang)}
+              </Text>
+            ) : null}
 
+            <GlassCard theme={theme} padded={false}>
               {!journal.visible.length ? (
-                <EmptyState
-                  theme={theme}
-                  icon="expenses"
-                  title={w.empty}
-                  actionLabel={ru ? 'Добавить' : 'Hinzufügen'}
-                  onAction={() => setEditor({})}
-                />
+                <View style={{ padding: 16 }}>
+                  <EmptyState
+                    theme={theme}
+                    icon="expenses"
+                    title={w.empty}
+                    actionLabel={ru ? 'Добавить' : 'Hinzufügen'}
+                    onAction={() => setEditor({})}
+                  />
+                </View>
               ) : (
                 <View>
                   {journal.visible.map((row, index) => {
@@ -727,19 +1000,31 @@ export function ExpensesScreen({
                     return (
                       <View key={row.id}>
                         {!sameDate ? (
-                          <Text style={[styles.dateHeader, TABULAR, { color: theme.muted }]}>
-                            {formatDate(row.date, lang)}
-                          </Text>
-                        ) : null}
-                        <PressableScale
-                          theme={theme}
-                          haptic="selection"
-                          onPress={() => setSelectedRow(row)}
-                          style={[styles.txRow, { borderBottomColor: theme.line }]}
+                          <View
+                            style={[
+                              styles.dateHeaderBar,
+                              { backgroundColor: theme.soft },
+                              index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.line },
+                            ]}
+                          >
+                            <Text style={[styles.dateHeaderText, TABULAR, { color: theme.muted }]}>
+                              {formatDate(row.date, lang)}
+                            </Text>
+                          </View>
+                        ) : (
+                          <View style={[styles.insetDivider, { backgroundColor: theme.line }]} />
+                        )}
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() => {
+                            haptics.selection();
+                            setSelectedRow(row);
+                          }}
+                          style={({ pressed }) => [styles.txRow, pressed && { backgroundColor: theme.soft }]}
                         >
                           <CategoryBadge categoryId={row.categoryId} theme={theme} size={36} />
-                          <View style={{ flex: 1 }}>
-                            <Text style={[styles.rowTitle, { color: theme.ink }]} numberOfLines={1}>
+                          <View style={styles.rowTextCol}>
+                            <Text style={[styles.rowTitle, { color: theme.ink }]} numberOfLines={2}>
                               {display(row)}
                             </Text>
                             <Text style={[styles.rowSub, { color: theme.muted }]} numberOfLines={1}>
@@ -748,21 +1033,22 @@ export function ExpensesScreen({
                           </View>
                           <Text
                             style={[
-                              styles.txAmt,
+                              styles.rowAmt,
                               TABULAR,
                               { color: income ? theme.positive : theme.ink },
                             ]}
+                            numberOfLines={1}
                           >
                             {income ? '+' : ''}{formatChf(cents(row.amount), lang)}
                           </Text>
-                        </PressableScale>
+                        </Pressable>
                       </View>
                     );
                   })}
                 </View>
               )}
-            </View>
-          </GlassCard>
+            </GlassCard>
+          </View>
         </>
       )}
 
@@ -775,8 +1061,22 @@ export function ExpensesScreen({
           onClose={() => setSelectedRow(null)}
           closeLabel={w.cancel}
           footer={
-            <>
-              {selectedRow.type !== 'recurring-payment' ? (
+            selectedRow.type === 'recurring-payment' ? (
+              <PillButton
+                theme={theme}
+                variant="danger"
+                icon="undo"
+                label={isIncome(selectedRow) ? t.undo : w.undo}
+                disabled={busy}
+                onPress={async () => {
+                  const row = selectedRow;
+                  setSelectedRow(null);
+                  await undoPaymentDirect(row, { haptic: 'warning' });
+                }}
+                style={{ flex: 1 }}
+              />
+            ) : (
+              <>
                 <PillButton
                   theme={theme}
                   variant="primary"
@@ -790,27 +1090,27 @@ export function ExpensesScreen({
                   }}
                   style={{ flex: 1 }}
                 />
-              ) : null}
-              <PillButton
-                theme={theme}
-                variant="danger"
-                icon="trash"
-                label={selectedRow.type === 'recurring-payment' ? (isIncome(selectedRow) ? t.undo : w.undo) : w.del}
-                disabled={busy}
-                onPress={() => {
-                  const row = selectedRow;
-                  setSelectedRow(null);
-                  remove(row);
-                }}
-                style={{ flex: 1 }}
-              />
-            </>
+                <PillButton
+                  theme={theme}
+                  variant="danger"
+                  icon="trash"
+                  label={w.del}
+                  disabled={busy}
+                  onPress={() => {
+                    const row = selectedRow;
+                    setSelectedRow(null);
+                    removeTransaction(row);
+                  }}
+                  style={{ flex: 1 }}
+                />
+              </>
+            )
           }
         >
           <View style={styles.detailSheetRow}>
             <CategoryBadge categoryId={selectedRow.categoryId} theme={theme} size={44} />
-            <View style={{ flex: 1 }}>
-              <Text style={[TYPOGRAPHY.bodyStrong, { color: theme.ink }]}>
+            <View style={styles.rowTextCol}>
+              <Text style={[TYPOGRAPHY.bodyStrong, { color: theme.ink }]} numberOfLines={2}>
                 {names.get(selectedRow.categoryId) ?? w.uncat}
               </Text>
               <Text style={[styles.rowSub, { color: theme.muted }]}>
@@ -824,6 +1124,9 @@ export function ExpensesScreen({
             <View style={[styles.noteBox, { backgroundColor: theme.soft }]}>
               <Text style={[styles.noteText, { color: theme.ink }]}>{selectedRow.note}</Text>
             </View>
+          ) : null}
+          {selectedRow.type === 'recurring-payment' ? (
+            <Text style={[styles.hint, { color: theme.muted }]}>{holdHint}</Text>
           ) : null}
         </BottomSheet>
       ) : null}
@@ -845,10 +1148,23 @@ export function ExpensesScreen({
       {editor ? (
         <ExpenseEditor
           {...{ theme, lang, profile, names, busy, save }}
+          recentRows={period?.rows ?? []}
           currentRow={editor.row}
           close={() => !busy && setEditor(null)}
         />
       ) : null}
+
+      <MonthPickerSheet
+        visible={quickMonthOpen}
+        theme={theme}
+        lang={lang}
+        value={month}
+        onSelect={(m) => {
+          setFilters((prev) => ({ ...prev, month: m, end: '' }));
+          setDateInput(null);
+        }}
+        onClose={() => setQuickMonthOpen(false)}
+      />
 
       <DatePickerSheet
         visible={payDateOpen}
@@ -862,109 +1178,163 @@ export function ExpensesScreen({
       />
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
-  stack: { gap: 12 },
-  topRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  periodPill: {
-    flex: 1,
-    minHeight: TOUCH_MIN,
+  stack: { gap: 14 },
+  flex1: { flex: 1, minWidth: 0 },
+  groupBlock: { gap: 8 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 2 },
+  headerTitle: { flex: 1, minWidth: 0 },
+  filterPill: {
+    flexShrink: 0,
+    minHeight: 38,
+    paddingHorizontal: 13,
     borderRadius: RADIUS.pill,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  periodText: { flex: 1, fontSize: 14, fontWeight: '700' },
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  statCard: { flexBasis: '46%', flexGrow: 1 },
-  statLabel: { fontSize: 12, fontWeight: '600' },
-  statVal: { fontSize: 17, fontWeight: '800' },
-  miniStrip: { flexDirection: 'row', gap: 8 },
-  miniCell: { flex: 1, gap: 2 },
-  miniLabel: { fontSize: 11, fontWeight: '600' },
-  miniVal: { fontSize: 14, fontWeight: '700' },
-  datePill: {
-    minHeight: TOUCH_MIN,
-    borderRadius: RADIUS.pill,
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  datePillLabel: { flex: 1, fontSize: 12, fontWeight: '600' },
-  datePillVal: { fontSize: 13, fontWeight: '700' },
-  recRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
-  rowTitle: { fontSize: 14, fontWeight: '600' },
-  rowSub: { fontSize: 12, marginTop: 1 },
-  searchBox: {
-    minHeight: TOUCH_MIN,
-    borderRadius: RADIUS.pill,
-    borderWidth: 1.5,
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  searchInput: { flex: 1, fontSize: 15 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  filterChip: {
-    minHeight: 32,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 10,
-    borderRadius: RADIUS.pill,
   },
-  filterChipText: { fontSize: 12, fontWeight: '700' },
-  summaryStrip: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  summaryRight: { flexDirection: 'row', gap: 10, alignItems: 'center' },
-  summaryAmt: { fontSize: 13, fontWeight: '700' },
-  dateHeader: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 12, marginBottom: 4 },
-  txRow: {
+  filterPillText: { fontSize: 13, fontWeight: '600' },
+  quickStrip: { gap: 8, paddingHorizontal: 2, paddingVertical: 1 },
+  stripPill: {
+    minHeight: 36,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.pill,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 6,
   },
-  txAmt: { fontSize: 15, fontWeight: '700' },
+  stripText: { fontSize: 13, fontWeight: '500' },
+  kpiGridRow: { flexDirection: 'row' },
+  kpiCell: { flex: 1, minWidth: 0, paddingHorizontal: 14, paddingVertical: 12, gap: 3 },
+  kpiLabel: { fontSize: 12, fontWeight: '500' },
+  kpiVal: { fontSize: 17, fontWeight: '700', letterSpacing: -0.3 },
+  collapsibleHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingHorizontal: 6,
+    minHeight: 28,
+  },
+  collapsibleTitle: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.35,
+    textTransform: 'uppercase',
+  },
+  collapsibleRight: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  collapsibleMeta: { fontSize: 12, fontWeight: '600' },
+  miniStrip: { flexDirection: 'row', paddingHorizontal: 14, paddingVertical: 11, gap: 8 },
+  miniCell: { flex: 1, minWidth: 0, gap: 2 },
+  miniLabel: { fontSize: 11, fontWeight: '500' },
+  miniVal: { fontSize: 13.5, fontWeight: '600' },
+  datePillRow: {
+    minHeight: TOUCH_MIN,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  datePillLabel: { flex: 1, minWidth: 0, fontSize: 13, fontWeight: '500' },
+  datePillVal: { flexShrink: 0, fontSize: 13, fontWeight: '600' },
+  recRow: { flexDirection: 'row', alignItems: 'center', paddingRight: 10 },
+  recMainTouch: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    paddingLeft: 14,
+    paddingRight: 6,
+    paddingVertical: 10,
+  },
+  rowTextCol: { flex: 1, minWidth: 0 },
+  rowTitle: { fontSize: 14.5, fontWeight: '500', lineHeight: 19 },
+  rowSub: { fontSize: 12, marginTop: 1 },
+  rowAmt: { flexShrink: 0, fontSize: 14.5, fontWeight: '600', marginLeft: 8 },
+  insetDivider: { height: StyleSheet.hairlineWidth, marginLeft: 60 },
+  searchBox: {
+    minHeight: TOUCH_MIN,
+    borderRadius: RADIUS.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  searchInput: { flex: 1, minWidth: 0, fontSize: 15, paddingVertical: 8 },
+  scheduledHint: { fontSize: 12, paddingHorizontal: 6 },
+  dateHeaderBar: { paddingHorizontal: 14, paddingVertical: 6 },
+  dateHeaderText: { fontSize: 11, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4 },
+  txRow: {
+    minHeight: 58,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
   detailSheetRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   noteBox: { borderRadius: RADIUS.md, padding: 12 },
   noteText: { fontSize: 14, lineHeight: 20 },
+  resetLink: { fontSize: 14, fontWeight: '600' },
   fieldLabel: { fontSize: 12, fontWeight: '600' },
-  heroInput: { fontSize: 24, fontWeight: '800', minHeight: 56 },
+  heroInput: { fontSize: 24, fontWeight: '700', minHeight: 56 },
+  recentWrap: { gap: 6 },
+  recentHint: { fontSize: 11, fontWeight: '500' },
+  quickChipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  recentChip: {
+    minHeight: 34,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    justifyContent: 'center',
+  },
+  recentChipText: { fontSize: 12.5, fontWeight: '600' },
   catGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   catCell: {
-    width: '31%',
+    flexBasis: '30%',
     flexGrow: 1,
     borderRadius: RADIUS.md,
     borderWidth: 1.5,
-    paddingVertical: 10,
+    paddingVertical: 9,
     paddingHorizontal: 6,
     alignItems: 'center',
     gap: 5,
   },
-  catCellText: { fontSize: 11, fontWeight: '600', textAlign: 'center' },
-  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  catCellText: { fontSize: 11, fontWeight: '500', textAlign: 'center' },
+  catFilterWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  catFilterChip: {
+    minHeight: 34,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.pill,
+    justifyContent: 'center',
+  },
+  catFilterText: { fontSize: 12.5, fontWeight: '500' },
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   dateTrigger: {
     flex: 1,
+    minWidth: 130,
     minHeight: TOUCH_MIN,
     borderRadius: RADIUS.sm,
-    borderWidth: 1.5,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
   },
-  dateTriggerText: { fontSize: 14, fontWeight: '600' },
+  dateTriggerText: { fontSize: 14, fontWeight: '500' },
   hint: { fontSize: 12, lineHeight: 17 },
   errorBox: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: RADIUS.sm },
   errorText: { flex: 1, fontSize: 13, fontWeight: '600' },
   twoCol: { flexDirection: 'row', gap: 8 },
-  rangeTile: { flex: 1, borderRadius: RADIUS.md, padding: 12, gap: 3, minHeight: 58, justifyContent: 'center' },
-  rangeLabel: { fontSize: 11, fontWeight: '600' },
-  rangeVal: { fontSize: 15, fontWeight: '700' },
+  rangeTile: { flex: 1, minWidth: 0, borderRadius: RADIUS.md, padding: 12, gap: 3, minHeight: 58, justifyContent: 'center' },
+  rangeLabel: { fontSize: 11, fontWeight: '500' },
+  rangeVal: { fontSize: 15, fontWeight: '600' },
 });

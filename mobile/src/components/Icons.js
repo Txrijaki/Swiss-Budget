@@ -244,6 +244,13 @@ function renderPaths(name, color) {
       );
     case 'refresh':
       return <Path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.5M20 3v5.5h-5.5" />;
+    case 'undo':
+      return (
+        <>
+          <Path d="M9 14 4 9l5-5" />
+          <Path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+        </>
+      );
     case 'sparkles':
       return <Path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7ZM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z" />;
     case 'vibrate':

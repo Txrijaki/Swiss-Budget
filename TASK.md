@@ -1,11 +1,11 @@
-# 4.8B Premium Product Experience
+# 4.8B Premium Native Experience Refinement (Swiss Clarity)
 
-PR #33 (`4.8A.4 Functional Parity`, `8d33377`) merged в `main`. Владелец успешно прошёл все 11 проверок 4.8A.4 на физическом iPhone через Expo Go и разрешил переход к Module 4.8B.
+PR #34 (`c7a8a9d`, Alpine Glass 3.0) merged в `main`. Владелец протестировал сборку на физическом iPhone (Expo Go) и запросил глубокую доработку UX, визуальной иерархии, анимаций и жестов.
 
-Ветка: `feat/module-4-8b-premium-product-experience`. Дизайн-система: **Alpine Glass 3.0** ([docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md)). Без изменений PWA, `js/core/`, схемы SQLite и финансовых правил.
+Ветка: `feat/module-4-8b-ux-refinement`. Направление: **Swiss Clarity** ([docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md)). Без изменений PWA, `sw.js`, `js/core/`, схемы SQLite и финансовых формул.
 
-- [x] Checkpoint 1 · Зависимости (`react-native-svg@15.16.0`, `expo-linear-gradient@~58.0.4`), дизайн-система, SVG-иконки (`Icons.js`), централизованная хаптика (`haptics.js`), базовые примитивы (`DesignSystem.js`, `DatePickerSheet.js`, `GlassCard.js`, `NativeForm.js`, `HoldConfirmationModal.js`, `FeedbackOverlay.js`, `CantonPicker.js`, `ProfileSwitcherModal.js`) и 5 новых unit-тестов.
-- [x] Checkpoint 2 · Нативные SVG-графики (`Charts.js`), свайп-навигация и скользящая капсула дока (`App.js`), редизайн `HomeScreen`, `BudgetScreen`, `ExpensesScreen`.
-- [x] Checkpoint 3 · Редизайн `MoreScreen`, `PlanningScreens` (`Historie`, `Sparziele`), `SettingsScreen`, `PayrollEditor`, `CategorySettings`, `SettingsInfo`, `OnboardingFlow`.
-- [x] Checkpoint 4 · Интегрированный UX-аудит (исправлены `CantonPicker` под массив `CANTONS`, ветка `warning` в `runMutation`, двойная `checkbox` роль в `BudgetScreen`), документация, финальные проверки и публикация PR.
-- [ ] Ручная проверка на физическом iPhone (Expo Go) и Android, решение владельца по PR.
+- [x] Checkpoint 1 · Ветка, `react-native-pager-view@9.0.7`, `hold-payment-logic.mjs`, `dockProgressToOffset`, подмаршрут `'payroll'`, кеширование `Intl`, `theme.js`, `GlassCard.js`, `PaymentHoldButton.js`, `DesignSystem.js`, `NativeForm.js`, unit-тесты (`3551af1`).
+- [x] Checkpoint 2 · `App.js` (без глобальной шапки, нативный `PagerView`, скрытие дока на подэкранах/клавиатуре, `route === 'payroll'`), редизайн `HomeScreen` и `BudgetScreen` (`3f72676`).
+- [x] Checkpoint 3 · Редизайн `ExpensesScreen`, `MoreScreen`, `PlanningScreens`, иконка `undo` (`01c52f1`).
+- [x] Checkpoint 4 · `SettingsScreen`, выделенный `PayrollEditor`, `CategorySettings`, `SettingsInfo`, `OnboardingFlow` + аудит-правки скролла, клавиатуры `BottomSheet`, `pressRetentionOffset`, возврата boolean, дублей хаптики и весов `'700'` (`48431a1`).
+- [x] Checkpoint 5 · Обновление документации (`DESIGN-SYSTEM.md`, `ROADMAP.md` с будущим пунктом эмуляторного/визуального тестирования, `ARCHITECTURE.md`, `NATIVE-PWA-PARITY.md`, `PROJECT-log.md`), финальные проверки и один PR (ожидает ручной проверки на физическом iPhone).

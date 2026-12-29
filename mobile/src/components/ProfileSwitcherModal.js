@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  avatarText: { fontSize: 16, fontWeight: '800' },
+  avatarText: { fontSize: 16, fontWeight: '700' },
   info: { flex: 1 },
   rowText: { fontSize: 15, fontWeight: '700' },
   subText: { fontSize: 12, marginTop: 1 },

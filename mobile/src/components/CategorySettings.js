@@ -7,9 +7,17 @@ import { CollapsibleSection, PillButton, SegmentedControl } from './DesignSystem
 import { CategoryBadge } from './Icons';
 import { Field } from './NativeForm';
 import { newId, prepareCategory } from '../expenses.mjs';
-import { RADIUS } from '../theme';
 
-export function CategorySettings({ theme, lang, profile, categories, busy, runMutation, requestHold }) {
+export function CategorySettings({
+  theme,
+  lang,
+  profile,
+  categories,
+  busy,
+  embedded = false,
+  runMutation,
+  requestHold,
+}) {
   const w = WORDS[lang];
   const t = INCOME[lang];
   const [name, setName] = useState('');
@@ -66,6 +74,67 @@ export function CategorySettings({ theme, lang, profile, categories, busy, runMu
     else requestHold(w.archiveCategory, change, w.archive);
   }
 
+  const body = !categories ? (
+    <Text style={{ color: theme.danger, fontSize: 13, fontWeight: '600' }}>{w.readError}</Text>
+  ) : (
+    <View style={styles.stack}>
+      <SegmentedControl
+        theme={theme}
+        compact
+        options={[['expense', t.expense], ['income', t.income]]}
+        value={direction}
+        onChange={setDirection}
+      />
+      <Field theme={theme} label={w.catName} maxLength={120} value={name} onChangeText={setName} />
+      <PillButton
+        theme={theme}
+        variant="primary"
+        icon="plus"
+        label={w.catSave}
+        disabled={busy || !name.trim()}
+        onPress={add}
+      />
+      {notice ? (
+        <Text style={[styles.notice, { color: theme.accent }]}>{notice}</Text>
+      ) : null}
+      <View style={styles.list}>
+        {[...names].map(([id, label], idx) => {
+          const archived = Object.hasOwn(profile.archivedCategories ?? {}, id);
+          return (
+            <View
+              key={id}
+              style={[
+                styles.row,
+                idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.line },
+              ]}
+            >
+              <CategoryBadge categoryId={id} theme={theme} size={32} />
+              <View style={styles.textCol}>
+                <Text style={[styles.label, { color: archived ? theme.muted : theme.ink }]} numberOfLines={2}>
+                  {label}
+                </Text>
+                {archived ? (
+                  <Text style={[styles.archivedTag, { color: theme.amber }]}>{w.archived}</Text>
+                ) : null}
+              </View>
+              <PillButton
+                theme={theme}
+                compact
+                variant={archived ? 'tinted' : 'secondary'}
+                label={archived ? w.restore : w.archive}
+                disabled={busy}
+                onPress={() => toggle(id, label)}
+                style={styles.actionBtn}
+              />
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+
+  if (embedded) return body;
+
   return (
     <GlassCard theme={theme}>
       <CollapsibleSection
@@ -76,73 +145,19 @@ export function CategorySettings({ theme, lang, profile, categories, busy, runMu
         expanded={expanded}
         onToggle={setExpanded}
       >
-        {!categories ? (
-          <Text style={{ color: theme.danger, fontSize: 13, fontWeight: '600' }}>{w.readError}</Text>
-        ) : (
-          <View style={styles.stack}>
-            <SegmentedControl
-              theme={theme}
-              compact
-              options={[['expense', t.expense], ['income', t.income]]}
-              value={direction}
-              onChange={setDirection}
-            />
-            <Field theme={theme} label={w.catName} maxLength={120} value={name} onChangeText={setName} />
-            <PillButton
-              theme={theme}
-              variant="primary"
-              icon="plus"
-              label={w.catSave}
-              disabled={busy || !name.trim()}
-              onPress={add}
-            />
-            {notice ? (
-              <Text style={[styles.notice, { color: theme.accent }]}>{notice}</Text>
-            ) : null}
-            <View style={styles.list}>
-              {[...names].map(([id, label], idx) => {
-                const archived = Object.hasOwn(profile.archivedCategories ?? {}, id);
-                return (
-                  <View
-                    key={id}
-                    style={[
-                      styles.row,
-                      idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.line },
-                    ]}
-                  >
-                    <CategoryBadge categoryId={id} theme={theme} size={32} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.label, { color: archived ? theme.muted : theme.ink }]} numberOfLines={1}>
-                        {label}
-                      </Text>
-                      {archived ? (
-                        <Text style={[styles.archivedTag, { color: theme.amber }]}>{w.archived}</Text>
-                      ) : null}
-                    </View>
-                    <PillButton
-                      theme={theme}
-                      compact
-                      variant={archived ? 'tinted' : 'secondary'}
-                      label={archived ? w.restore : w.archive}
-                      disabled={busy}
-                      onPress={() => toggle(id, label)}
-                    />
-                  </View>
-                );
-              })}
-            </View>
-          </View>
-        )}
+        {body}
       </CollapsibleSection>
     </GlassCard>
   );
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: 10 },
+  stack: { gap: 12 },
   notice: { fontSize: 13, fontWeight: '600' },
   list: { marginTop: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
-  label: { fontSize: 14, fontWeight: '600' },
-  archivedTag: { fontSize: 11, fontWeight: '700', marginTop: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  textCol: { flex: 1, minWidth: 0 },
+  label: { fontSize: 14, fontWeight: '500' },
+  archivedTag: { fontSize: 11, fontWeight: '600', marginTop: 2 },
+  actionBtn: { flexShrink: 0 },
 });

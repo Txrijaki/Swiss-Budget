@@ -1,7 +1,7 @@
 import { zurichDate } from '../../js/core/index.mjs';
 
 export const MAIN_TABS = ['home', 'budget', 'expenses', 'more'];
-export const MORE_SUBROUTES = ['history', 'goals', 'settings'];
+export const MORE_SUBROUTES = ['history', 'goals', 'settings', 'payroll'];
 
 export function resolveActiveTab(route) {
   return MAIN_TABS.includes(route) ? route : 'more';
@@ -9,6 +9,7 @@ export function resolveActiveTab(route) {
 
 export function resolveBackAction({ route, creatingProfile }) {
   if (creatingProfile) return { type: 'cancel-profile' };
+  if (route === 'payroll') return { type: 'navigate', route: 'settings' };
   if (MORE_SUBROUTES.includes(route)) return { type: 'navigate', route: 'more' };
   if (route !== 'home') return { type: 'navigate', route: 'home' };
   return { type: 'exit' };

@@ -157,3 +157,79 @@ test('4.8B settings helpers resolve glass quality and haptics default safely', (
   assert.equal(resolveHapticsEnabled({ nativeUi: { haptics: false } }), false);
   assert.equal(resolveHapticsEnabled({ nativeUi: { haptics: true } }), true);
 });
+
+import { createHoldProgressController } from '../../mobile/src/hold-payment-logic.mjs';
+import { dockProgressToOffset } from '../../mobile/src/gesture-logic.mjs';
+import { resolveActiveTab, resolveBackAction } from '../../mobile/src/shell-helpers.mjs';
+import { formatMonthLong, formatMonthShort } from '../../mobile/src/date-picker-logic.mjs';
+import { formatDate } from '../../mobile/src/expenses.mjs';
+
+test('4.8B refinement: inline hold controller guarantees single completion, midpoint, and clean cancel', () => {
+  let now = 0;
+  let seq = 1;
+  const timers = new Map();
+  const events = [];
+  const ctrl = createHoldProgressController({
+    durationMs: 1000,
+    nowFn: () => now,
+    setTimer: (fn, ms) => {
+      const id = seq++;
+      timers.set(id, { fn, at: now + ms });
+      return id;
+    },
+    clearTimer: (id) => timers.delete(id),
+    onStart: () => events.push('start'),
+    onMidpoint: () => events.push('mid'),
+    onComplete: () => events.push('complete'),
+    onCancel: (elapsed) => events.push(`cancel:${elapsed}`),
+  });
+
+  // Early release cancels cleanly without completing.
+  assert.equal(ctrl.start(), true);
+  now = 250;
+  assert.equal(ctrl.elapsedRatio(), 0.25);
+  assert.equal(ctrl.cancel(), true);
+  assert.equal(timers.size, 0);
+  assert.deepEqual(events, ['start', 'cancel:250']);
+
+  // Full hold fires midpoint once and complete strictly once.
+  events.length = 0;
+  now = 1000;
+  assert.equal(ctrl.start(), true);
+  now = 1500;
+  for (const [id, entry] of [...timers]) {
+    if (entry.at <= now) { timers.delete(id); entry.fn(); }
+  }
+  now = 2000;
+  for (const [id, entry] of [...timers]) {
+    if (entry.at <= now) { timers.delete(id); entry.fn(); }
+  }
+  assert.equal(ctrl.cancel(), false); // already completed
+  assert.deepEqual(events, ['start', 'mid', 'complete']);
+
+  // Silent cancel on scroll interrupt / background suppresses onCancel callback.
+  events.length = 0;
+  now = 3000;
+  ctrl.start();
+  now = 3400;
+  ctrl.cancel({ silent: true });
+  assert.deepEqual(events, ['start']);
+});
+
+test('4.8B refinement: dock progress clamping, payroll subroute back stack, and cached formatters', () => {
+  assert.equal(dockProgressToOffset(0, 0.5, 80, 4), 40);
+  assert.equal(dockProgressToOffset(3, 0.4, 80, 4), 240); // clamped to last tab
+  assert.equal(dockProgressToOffset(-1, 0, 80, 4), 0); // clamped to first tab
+  assert.equal(dockProgressToOffset(1, 0, 0, 4), 0);
+
+  assert.equal(resolveActiveTab('payroll'), 'more');
+  assert.deepEqual(resolveBackAction({ route: 'payroll', creatingProfile: false }), {
+    type: 'navigate',
+    route: 'settings',
+  });
+
+  // Verify repeated calls return consistent UTC formatted outputs.
+  assert.equal(formatMonthShort('2026-12', 'de'), formatMonthShort('2026-12', 'de'));
+  assert.equal(formatMonthLong('2026-12', 'ru'), formatMonthLong('2026-12', 'ru'));
+  assert.equal(formatDate('2026-12-01', 'de'), formatDate('2026-12-01', 'de'));
+});

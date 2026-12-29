@@ -53,14 +53,26 @@ export function recentMonths(currentMonth, count = 18) {
   return list;
 }
 
+const monthFmtCache = new Map();
+
+function getMonthFormatter(lang, style) {
+  const locale = lang === 'ru' ? 'ru-CH' : 'de-CH';
+  const key = `${locale}:${style}`;
+  let fmt = monthFmtCache.get(key);
+  if (!fmt) {
+    const opts = style === 'shortName'
+      ? { timeZone: 'UTC', month: 'short' }
+      : { timeZone: 'UTC', year: 'numeric', month: style };
+    fmt = new Intl.DateTimeFormat(locale, opts);
+    monthFmtCache.set(key, fmt);
+  }
+  return fmt;
+}
+
 export function formatMonthShort(month, lang = 'de') {
   if (!validMonth(month)) return String(month ?? '');
   try {
-    return new Intl.DateTimeFormat(lang === 'ru' ? 'ru-CH' : 'de-CH', {
-      timeZone: 'UTC',
-      year: 'numeric',
-      month: 'short',
-    }).format(parseUtcDate(month + '-01'));
+    return getMonthFormatter(lang, 'short').format(parseUtcDate(month + '-01'));
   } catch {
     return month;
   }
@@ -69,11 +81,7 @@ export function formatMonthShort(month, lang = 'de') {
 export function formatMonthLong(month, lang = 'de') {
   if (!validMonth(month)) return String(month ?? '');
   try {
-    return new Intl.DateTimeFormat(lang === 'ru' ? 'ru-CH' : 'de-CH', {
-      timeZone: 'UTC',
-      year: 'numeric',
-      month: 'long',
-    }).format(parseUtcDate(month + '-01'));
+    return getMonthFormatter(lang, 'long').format(parseUtcDate(month + '-01'));
   } catch {
     return month;
   }
@@ -82,10 +90,7 @@ export function formatMonthLong(month, lang = 'de') {
 export function formatMonthNameOnly(monthIndex, lang = 'de') {
   const m = String(monthIndex + 1).padStart(2, '0');
   try {
-    return new Intl.DateTimeFormat(lang === 'ru' ? 'ru-CH' : 'de-CH', {
-      timeZone: 'UTC',
-      month: 'short',
-    }).format(parseUtcDate(`2026-${m}-01`));
+    return getMonthFormatter(lang, 'shortName').format(parseUtcDate(`2026-${m}-01`));
   } catch {
     return m;
   }

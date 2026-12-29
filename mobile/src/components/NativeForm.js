@@ -35,8 +35,8 @@ export function Field({ theme, label, numeric = false, error, style, ...input })
           numeric || input.keyboardType === 'decimal-pad' || input.keyboardType === 'number-pad' ? TABULAR : null,
           {
             color: theme.ink,
-            backgroundColor: theme.panel,
-            borderColor: error ? theme.danger : focused ? theme.accent : theme.line,
+            backgroundColor: theme.soft,
+            borderColor: error ? theme.danger : focused ? theme.accent : 'transparent',
           },
           style,
         ]}
@@ -67,13 +67,14 @@ export function Choices({ theme, label, options, value, onChange, disabled }) {
   );
 }
 
-export function FormModal({ theme, title, subtitle, onClose, footer, children }) {
+export function FormModal({ theme, title, subtitle, headerAction, onClose, footer, children }) {
   return (
     <BottomSheet
       visible
       theme={theme}
       title={title}
       subtitle={subtitle}
+      headerAction={headerAction}
       onClose={onClose}
       footer={footer}
     >
@@ -83,8 +84,8 @@ export function FormModal({ theme, title, subtitle, onClose, footer, children })
 }
 
 const styles = StyleSheet.create({
-  field: { gap: 6 },
-  label: { fontSize: 12, fontWeight: '600' },
+  field: { gap: 5 },
+  label: { fontSize: 12, fontWeight: '500', paddingHorizontal: 2 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   input: {
     minHeight: TOUCH_MIN,
@@ -94,5 +95,5 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 16,
   },
-  error: { fontSize: 12, fontWeight: '600' },
+  error: { fontSize: 12, fontWeight: '500' },
 });

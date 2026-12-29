@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -10,36 +10,26 @@ import {
 import { profileNumber } from '../core';
 import { haptics } from '../haptics';
 import { CantonPicker } from '../components/CantonPicker';
-import { AppearanceSettings, SettingsInfo } from '../components/SettingsInfo';
-import { CollapsibleSection, PillButton, SegmentedControl } from '../components/DesignSystem';
-import { AppIcon } from '../components/Icons';
+import { SettingsInfo } from '../components/SettingsInfo';
+import {
+  BottomSheet,
+  CollapsibleSection,
+  ListRow,
+  PillButton,
+  RadioList,
+  SectionHeaderRow,
+  SegmentedControl,
+} from '../components/DesignSystem';
+import { CategoryBadge } from '../components/Icons';
 import { Field } from '../components/NativeForm';
 import { convertSalary } from '../settings.mjs';
 import { I18N } from '../../../js/modules/i18n.mjs';
 import { GlassCard } from '../components/GlassCard';
-import { PayrollEditor } from '../components/PayrollEditor';
 import { tr } from '../i18n';
-import { RADIUS, TABULAR, TOUCH_MIN, TYPOGRAPHY } from '../theme';
+import { RADIUS, TOUCH_MIN } from '../theme';
 
 const PERMITS = ['S', 'B', 'C', 'other'];
 const MODELS = ['comfort', 'balanced', 'saver'];
-
-function OptionChips({ theme, options, value, onChange }) {
-  return (
-    <View style={styles.chipRow}>
-      {options.map(([key, label]) => (
-        <PillButton
-          key={String(key)}
-          theme={theme}
-          compact
-          selected={key === value}
-          label={label}
-          onPress={() => onChange(key)}
-        />
-      ))}
-    </View>
-  );
-}
 
 function profileToForm(profile) {
   return {
@@ -71,53 +61,51 @@ function profileToForm(profile) {
   };
 }
 
-export function SettingsScreen({
+function ProfileEditorSheet({
   theme,
   lang,
-  appearance,
-  glass,
-  swipe,
-  hapticsEnabled = true,
-  currentPeriod,
-  profiles,
   activeProfile,
+  canDelete,
   busy,
-  onSelectProfile,
-  onStartNewProfile,
-  onUpdateProfile,
-  onDeleteProfile,
-  onSavePayroll,
-  onToggleLang,
-  onSaveAppearance,
-  onReset,
-  onImportBackup,
+  onSave,
+  onDelete,
+  onOpenPayroll,
+  onClose,
 }) {
   const w = tr(lang);
   const pf = w.profile;
   const i = I18N[lang];
   const ru = lang === 'ru';
-
   const [form, setForm] = useState(() => profileToForm(activeProfile));
-  const [detailsOpen, setDetailsOpen] = useState(false);
-  const [backupOpen, setBackupOpen] = useState(false);
-  const [profileSaved, setProfileSaved] = useState('');
-  const [backupJson, setBackupJson] = useState('');
-  const [status, setStatus] = useState({ ok: false, text: '' });
-
-  useEffect(() => {
-    setForm(profileToForm(activeProfile));
-    setProfileSaved('');
-  }, [activeProfile.id, activeProfile.name, activeProfile.gross, activeProfile.model]);
+  const [savedNotice, setSavedNotice] = useState('');
+  const payrollActive = Boolean(activeProfile.payroll?.enabled);
 
   const setField = (key, value) => {
-    setProfileSaved('');
+    setSavedNotice('');
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
   const num = (key, raw) => profileNumber(key, String(raw).replace(',', '.'));
 
-  async function handleSaveProfile() {
-    const saved = await onUpdateProfile({
+  const permitOptions = useMemo(
+    () => PERMITS.map((p) => [p, p === 'other' ? pf.permitOther : `Ausweis ${p}`]),
+    [pf.permitOther],
+  );
+  const tariffOptions = useMemo(
+    () => [['A0N', i.tariffA0N], ['A0Y', i.tariffA0Y], ['other', i.tariffOther]],
+    [i.tariffA0N, i.tariffA0Y, i.tariffOther],
+  );
+  const familyOptions = useMemo(
+    () => [['single', pf.single], ['married', pf.married], ['children', pf.childrenStatus]],
+    [pf.single, pf.married, pf.childrenStatus],
+  );
+  const modelOptions = useMemo(
+    () => MODELS.map((m) => [m, pf[m], pf[`${m}Desc`]]),
+    [pf],
+  );
+
+  async function submit() {
+    const saved = await onSave({
       name: form.name.trim() || activeProfile.name,
       age: Math.round(num('age', form.age)),
       permit: form.permit,
@@ -144,8 +132,237 @@ export function SettingsScreen({
       otherDeduct: num('otherDeduct', form.otherDeduct),
       model: form.model,
     });
-    if (saved) setProfileSaved(pf.saved);
+    if (saved) {
+      setSavedNotice(pf.saved);
+      onClose();
+    }
   }
+
+  return (
+    <BottomSheet
+      visible
+      theme={theme}
+      title={pf.editDetails}
+      subtitle={`${activeProfile.canton} · ${pf[activeProfile.model] ?? activeProfile.model}`}
+      onClose={onClose}
+      closeLabel={ru ? 'Отмена' : 'Abbrechen'}
+      footer={
+        <>
+          <PillButton theme={theme} variant="secondary" label={ru ? 'Отмена' : 'Abbrechen'} disabled={busy} onPress={onClose} style={{ flex: 1 }} />
+          <PillButton theme={theme} variant="primary" label={pf.saveProfile} disabled={busy} onPress={submit} style={{ flex: 1.4 }} />
+        </>
+      }
+    >
+      <Field theme={theme} label={pf.name} value={form.name} onChangeText={(v) => setField('name', v)} />
+      <View style={styles.twoCol}>
+        <View style={styles.col}>
+          <Field theme={theme} numeric label={pf.age} value={form.age} onChangeText={(v) => setField('age', v)} keyboardType="number-pad" />
+        </View>
+        <View style={styles.col}>
+          <CantonPicker theme={theme} lang={lang} label={pf.canton} value={form.canton} onChange={(v) => setField('canton', v)} />
+        </View>
+      </View>
+      <Field theme={theme} label={pf.municipality} value={form.municipality} onChangeText={(v) => setField('municipality', v)} />
+
+      <View style={styles.fieldGroup}>
+        <Text style={[styles.label, { color: theme.muted }]}>{ru ? 'Жильё и фиксированные расходы' : 'Wohnen & Fixkosten'}</Text>
+        <View style={styles.twoCol}>
+          <View style={styles.col}>
+            <Field theme={theme} numeric label={pf.rent} value={form.rent} onChangeText={(v) => setField('rent', v)} keyboardType="decimal-pad" />
+          </View>
+          <View style={styles.col}>
+            <Field theme={theme} numeric label={pf.health} value={form.health} onChangeText={(v) => setField('health', v)} keyboardType="decimal-pad" />
+          </View>
+        </View>
+        <View style={styles.twoCol}>
+          <View style={styles.col}>
+            <Field theme={theme} numeric label={pf.householdSize} value={form.householdSize} onChangeText={(v) => setField('householdSize', v)} keyboardType="number-pad" />
+          </View>
+          <View style={styles.col}>
+            <Field theme={theme} numeric label={pf.serafeAnnual} value={form.serafeAnnual} onChangeText={(v) => setField('serafeAnnual', v)} keyboardType="decimal-pad" />
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.fieldGroup}>
+        <Text style={[styles.label, { color: theme.muted }]}>{pf.model}</Text>
+        <RadioList theme={theme} options={modelOptions} value={form.model} onChange={(v) => setField('model', v)} />
+      </View>
+
+      <View style={styles.fieldGroup}>
+        <Text style={[styles.label, { color: theme.muted }]}>{pf.incomeSection}</Text>
+        {payrollActive ? (
+          <View style={[styles.infoPill, { backgroundColor: theme.accentSoft }]}>
+            <Text style={[styles.noteText, { color: theme.ink }]}>{pf.payrollActiveNotice}</Text>
+            <PillButton
+              theme={theme}
+              compact
+              variant="primary"
+              label={ru ? 'Открыть' : 'Öffnen'}
+              onPress={() => {
+                onClose();
+                onOpenPayroll?.();
+              }}
+            />
+          </View>
+        ) : (
+          <View style={styles.stackTight}>
+            <SegmentedControl
+              theme={theme}
+              compact
+              options={[['gross', pf.gross], ['net', pf.net]]}
+              value={form.salaryMode}
+              onChange={(mode) => {
+                setSavedNotice('');
+                setForm((previous) => convertSalary(previous, mode));
+              }}
+            />
+            <View style={styles.twoCol}>
+              <View style={{ flex: 1.4, minWidth: 0 }}>
+                <Field
+                  theme={theme}
+                  numeric
+                  label={form.salaryMode === 'net' ? pf.netAmount : pf.grossAmount}
+                  value={form.salaryMode === 'net' ? form.netInput : form.gross}
+                  onChangeText={(v) => setField(form.salaryMode === 'net' ? 'netInput' : 'gross', v)}
+                  keyboardType="decimal-pad"
+                />
+              </View>
+              <View style={styles.col}>
+                <Text style={[styles.label, { color: theme.muted, marginBottom: 4 }]}>{pf.payments}</Text>
+                <SegmentedControl
+                  theme={theme}
+                  compact
+                  options={[[12, '12×'], [13, '13×']]}
+                  value={form.payments}
+                  onChange={(v) => setField('payments', v)}
+                />
+              </View>
+            </View>
+            <CollapsibleSection
+              theme={theme}
+              title={ru ? 'Ставки и удержания' : 'Abzüge & Sätze anpassen'}
+              subtitle={`${form.socialRate}% · ${form.taxRate}%`}
+              icon="sliders"
+            >
+              <View style={styles.twoCol}>
+                <View style={styles.col}>
+                  <Field theme={theme} numeric label={pf.workHours} value={form.workHours} onChangeText={(v) => setField('workHours', v)} keyboardType="decimal-pad" />
+                </View>
+                <View style={styles.col}>
+                  <Field theme={theme} numeric label={pf.socialRate} value={form.socialRate} onChangeText={(v) => setField('socialRate', v)} keyboardType="decimal-pad" />
+                </View>
+              </View>
+              <View style={styles.twoCol}>
+                <View style={styles.col}>
+                  <Field theme={theme} numeric label={pf.taxRate} value={form.taxRate} onChangeText={(v) => setField('taxRate', v)} keyboardType="decimal-pad" />
+                </View>
+                <View style={styles.col}>
+                  <Field theme={theme} numeric label={pf.nbuRate} value={form.nbuRate} onChangeText={(v) => setField('nbuRate', v)} keyboardType="decimal-pad" />
+                </View>
+              </View>
+              <View style={styles.twoCol}>
+                <View style={styles.col}>
+                  <Field theme={theme} numeric label={pf.bvg} value={form.bvg} onChangeText={(v) => setField('bvg', v)} keyboardType="decimal-pad" />
+                </View>
+                <View style={styles.col}>
+                  <Field theme={theme} numeric label={pf.otherDeduct} value={form.otherDeduct} onChangeText={(v) => setField('otherDeduct', v)} keyboardType="decimal-pad" />
+                </View>
+              </View>
+            </CollapsibleSection>
+          </View>
+        )}
+      </View>
+
+      <CollapsibleSection
+        theme={theme}
+        title={ru ? 'Статус и налоговые параметры' : 'Aufenthalt & Steuertarif'}
+        subtitle={`Ausweis ${form.permit} · ${form.taxTariff}`}
+        icon="taxes"
+      >
+        <Text style={[styles.label, { color: theme.muted }]}>{pf.permit}</Text>
+        <RadioList theme={theme} options={permitOptions} value={form.permit} onChange={(v) => setField('permit', v)} />
+
+        <Text style={[styles.label, { color: theme.muted }]}>{i.taxTariff}</Text>
+        <RadioList theme={theme} options={tariffOptions} value={form.taxTariff} onChange={(v) => setField('taxTariff', v)} />
+
+        <Text style={[styles.label, { color: theme.muted }]}>{pf.family}</Text>
+        <RadioList theme={theme} options={familyOptions} value={form.family} onChange={(v) => setField('family', v)} />
+
+        <View style={styles.twoCol}>
+          <View style={styles.col}>
+            <Field theme={theme} numeric label={pf.children} value={form.children} onChangeText={(v) => setField('children', v)} keyboardType="number-pad" />
+          </View>
+          <View style={styles.col}>
+            <Text style={[styles.label, { color: theme.muted, marginBottom: 4 }]}>{pf.church}</Text>
+            <SegmentedControl
+              theme={theme}
+              compact
+              options={[['no', pf.no], ['yes', pf.yes]]}
+              value={form.church}
+              onChange={(v) => setField('church', v)}
+            />
+          </View>
+        </View>
+        <Text style={[styles.noteHint, { color: theme.muted }]}>{i.profileNote}</Text>
+      </CollapsibleSection>
+
+      {savedNotice ? (
+        <Text style={[styles.statusText, { color: theme.positive }]}>{savedNotice}</Text>
+      ) : null}
+
+      {canDelete ? (
+        <PillButton
+          theme={theme}
+          variant="danger"
+          icon="trash"
+          disabled={busy}
+          label={pf.deleteProfile}
+          onPress={() => {
+            onClose();
+            onDelete();
+          }}
+        />
+      ) : null}
+    </BottomSheet>
+  );
+}
+
+export function SettingsScreen({
+  theme,
+  lang,
+  appearance,
+  profiles,
+  activeProfile,
+  busy,
+  onOpenProfileSwitcher,
+  onOpenPayroll,
+  onUpdateProfile,
+  onDeleteProfile,
+  onToggleLang,
+  onSaveAppearance,
+  onReset,
+  onImportBackup,
+  homeLayoutContent,
+  categoryContent,
+}) {
+  const w = tr(lang);
+  const pf = w.profile;
+  const i = I18N[lang];
+  const ru = lang === 'ru';
+
+  const [profileSheetOpen, setProfileSheetOpen] = useState(false);
+  const [homeSheetOpen, setHomeSheetOpen] = useState(false);
+  const [catSheetOpen, setCatSheetOpen] = useState(false);
+  const [infoSheetOpen, setInfoSheetOpen] = useState(false);
+  const [backupSheetOpen, setBackupSheetOpen] = useState(false);
+  const [backupJson, setBackupJson] = useState('');
+  const [backupStatus, setBackupStatus] = useState({ ok: false, text: '' });
+
+  const payrollActive = Boolean(activeProfile.payroll?.enabled);
+  const payrollYears = Object.keys(activeProfile.payroll?.years ?? {});
+  const latestPayrollYear = payrollYears.sort().at(-1) ?? '2026';
+  const initial = (activeProfile?.name || 'S').trim().slice(0, 1).toUpperCase();
 
   function handleConfirmDelete() {
     if (profiles.length <= 1) {
@@ -159,364 +376,273 @@ export function SettingsScreen({
   async function handleImport() {
     try {
       const parsed = JSON.parse(backupJson);
-      await onImportBackup(parsed);
-      setBackupJson('');
-      setStatus({ ok: true, text: w.importOk });
+      const ok = await onImportBackup(parsed);
+      if (ok) {
+        setBackupJson('');
+        setBackupStatus({ ok: true, text: w.importOk });
+      } else {
+        setBackupStatus({ ok: false, text: w.importErr });
+      }
     } catch {
       haptics.error();
-      setStatus({ ok: false, text: w.importErr });
+      setBackupStatus({ ok: false, text: w.importErr });
     }
   }
 
-  const payrollActive = Boolean(activeProfile.payroll?.enabled);
-
   return (
     <View style={styles.stack}>
-      {/* 1. Profiles & Personal Details */}
-      <GlassCard theme={theme}>
-        <View style={styles.stack}>
-          <View style={styles.rowBetween}>
-            <Text accessibilityRole="header" style={[TYPOGRAPHY.sectionTitle, { color: theme.ink }]}>
-              {w.profiles}
-            </Text>
-            <PillButton
-              theme={theme}
-              compact
-              variant="tinted"
-              icon="plus"
-              label={w.newProfile.replace(/^\+\s*/, '')}
-              disabled={busy}
-              onPress={onStartNewProfile}
-            />
-          </View>
-
-          <View style={styles.profileList}>
-            {profiles.map((p) => {
-              const active = p.id === activeProfile.id;
-              return (
-                <PillButton
-                  key={p.id}
-                  theme={theme}
-                  compact
-                  selected={active}
-                  label={`${p.name}${active ? ` · ${w.active}` : ''}`}
-                  onPress={() => onSelectProfile(p.id)}
-                />
-              );
-            })}
-          </View>
-
-          <CollapsibleSection
+      {/* 1. Profile & Finances */}
+      <View style={styles.groupBlock}>
+        <SectionHeaderRow theme={theme} title={ru ? 'Профиль и финансы' : 'Profil & Finanzen'} />
+        <GlassCard theme={theme} padded={false}>
+          <ListRow
             theme={theme}
-            title={pf.editDetails}
-            subtitle={`${form.canton} · ${pf[form.model] ?? form.model}`}
-            icon="user"
-            expanded={detailsOpen}
-            onToggle={setDetailsOpen}
-          >
-            <View style={styles.stack}>
-              <Text style={[styles.groupKicker, { color: theme.accent }]}>
-                {ru ? 'Основные данные' : 'Basisdaten'}
-              </Text>
-              <Field theme={theme} label={pf.name} value={form.name} onChangeText={(v) => setField('name', v)} />
-              <View style={styles.twoCol}>
-                <View style={styles.col}>
-                  <Field theme={theme} numeric label={pf.age} value={form.age} onChangeText={(v) => setField('age', v)} keyboardType="number-pad" />
-                </View>
-                <View style={styles.col}>
-                  <CantonPicker theme={theme} lang={lang} label={pf.canton} value={form.canton} onChange={(v) => setField('canton', v)} />
-                </View>
+            hasIcon
+            left={
+              <View style={[styles.avatar, { backgroundColor: theme.accent }]}>
+                <Text style={[styles.avatarText, { color: theme.onAccent }]}>{initial}</Text>
               </View>
-              <Field theme={theme} label={pf.municipality} value={form.municipality} onChangeText={(v) => setField('municipality', v)} />
+            }
+            title={activeProfile.name}
+            subtitle={`${activeProfile.canton} · ${pf[activeProfile.model] ?? activeProfile.model}`}
+            value={ru ? 'Сменить' : 'Wechseln'}
+            valueColor={theme.accent}
+            onPress={onOpenProfileSwitcher}
+          />
+          <ListRow
+            theme={theme}
+            hasIcon
+            left={<CategoryBadge iconName="user" color="#2d68b8" theme={theme} size={34} />}
+            title={ru ? 'Личные данные и базовая модель' : 'Persönliche Angaben & Basismodell'}
+            subtitle={pf.editDetails}
+            onPress={() => setProfileSheetOpen(true)}
+          />
+          <ListRow
+            theme={theme}
+            hasIcon
+            left={<CategoryBadge iconName="taxes" color="#126b50" theme={theme} size={34} />}
+            title={ru ? 'Швейцарская зарплата' : 'Schweizer Lohnrechnung'}
+            subtitle={payrollActive ? `${latestPayrollYear} · ${activeProfile.canton}` : (ru ? 'Базовая модель' : 'Basismodell')}
+            value={payrollActive ? (ru ? 'Активна' : 'Aktiv') : (ru ? 'Выкл.' : 'Aus')}
+            valueColor={payrollActive ? theme.positive : theme.muted}
+            onPress={onOpenPayroll}
+            showDivider={false}
+          />
+        </GlassCard>
+      </View>
 
-              <Text style={[styles.label, { color: theme.muted }]}>{pf.permit}</Text>
-              <OptionChips
-                theme={theme}
-                options={PERMITS.map((p) => [p, p === 'other' ? pf.permitOther : `Ausweis ${p}`])}
-                value={form.permit}
-                onChange={(v) => setField('permit', v)}
-              />
-
-              <Text style={[styles.label, { color: theme.muted }]}>{i.taxTariff}</Text>
-              <OptionChips
-                theme={theme}
-                options={[['A0N', i.tariffA0N], ['A0Y', i.tariffA0Y], ['other', i.tariffOther]]}
-                value={form.taxTariff}
-                onChange={(value) => setField('taxTariff', value)}
-              />
-
-              <Text style={[styles.label, { color: theme.muted }]}>{i.region}</Text>
-              <OptionChips theme={theme} options={[['2', i.bernRegion]]} value={form.region} onChange={(value) => setField('region', value)} />
-
-              <View style={[styles.notePill, { backgroundColor: theme.amberSoft }]}>
-                <AppIcon name="info" size={14} color={theme.amber} />
-                <Text style={[styles.noteText, { color: theme.amber }]}>{i.profileNote}</Text>
-              </View>
-
-              <Text style={[styles.label, { color: theme.muted }]}>{pf.family}</Text>
-              <OptionChips
-                theme={theme}
-                options={[['single', pf.single], ['married', pf.married], ['children', pf.childrenStatus]]}
-                value={form.family}
-                onChange={(v) => setField('family', v)}
-              />
-
-              <View style={styles.twoCol}>
-                <View style={styles.col}>
-                  <Field theme={theme} numeric label={pf.children} value={form.children} onChangeText={(v) => setField('children', v)} keyboardType="number-pad" />
-                </View>
-                <View style={styles.col}>
-                  <Text style={[styles.label, { color: theme.muted }]}>{pf.church}</Text>
-                  <OptionChips theme={theme} options={[['no', pf.no], ['yes', pf.yes]]} value={form.church} onChange={(v) => setField('church', v)} />
-                </View>
-              </View>
-
-              <Text style={[styles.groupKicker, { color: theme.accent }]}>
-                {ru ? 'Жильё и фиксированные расходы' : 'Wohnen & Fixkosten'}
-              </Text>
-              <View style={styles.twoCol}>
-                <View style={styles.col}>
-                  <Field theme={theme} numeric label={pf.rent} value={form.rent} onChangeText={(v) => setField('rent', v)} keyboardType="decimal-pad" />
-                </View>
-                <View style={styles.col}>
-                  <Field theme={theme} numeric label={pf.health} value={form.health} onChangeText={(v) => setField('health', v)} keyboardType="decimal-pad" />
-                </View>
-              </View>
-              <View style={styles.twoCol}>
-                <View style={styles.col}>
-                  <Field theme={theme} numeric label={pf.householdSize} value={form.householdSize} onChangeText={(v) => setField('householdSize', v)} keyboardType="number-pad" />
-                </View>
-                <View style={styles.col}>
-                  <Field theme={theme} numeric label={pf.serafeAnnual} value={form.serafeAnnual} onChangeText={(v) => setField('serafeAnnual', v)} keyboardType="decimal-pad" />
-                </View>
-              </View>
-
-              <Text style={[styles.label, { color: theme.muted }]}>{pf.model}</Text>
+      {/* 2. Appearance & App */}
+      <View style={styles.groupBlock}>
+        <SectionHeaderRow theme={theme} title={ru ? 'Оформление и приложение' : 'Darstellung & App'} />
+        <GlassCard theme={theme} padded={false}>
+          <View style={[styles.inlineRow, { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.line }]}>
+            <Text style={[styles.inlineLabel, { color: theme.ink }]}>{w.language}</Text>
+            <View style={{ width: 116 }}>
               <SegmentedControl
                 theme={theme}
                 compact
-                options={MODELS.map((m) => [m, pf[m]])}
-                value={form.model}
-                onChange={(v) => setField('model', v)}
+                value={lang}
+                options={[['de', 'DE'], ['ru', 'RU']]}
+                onChange={(next) => { if (next !== lang) onToggleLang(); }}
               />
-
-              <Text style={[styles.groupKicker, { color: theme.accent }]}>{pf.incomeSection}</Text>
-              {payrollActive ? (
-                <View style={[styles.infoPill, { backgroundColor: theme.accentSoft }]}>
-                  <AppIcon name="info" size={15} color={theme.accent} />
-                  <Text style={[styles.noteText, { color: theme.ink }]}>{pf.payrollActiveNotice}</Text>
-                </View>
-              ) : (
-                <View style={styles.stack}>
-                  <SegmentedControl
-                    theme={theme}
-                    compact
-                    options={[['gross', pf.gross], ['net', pf.net]]}
-                    value={form.salaryMode}
-                    onChange={(mode) => {
-                      setProfileSaved('');
-                      setForm((previous) => convertSalary(previous, mode));
-                    }}
-                  />
-                  <View style={styles.twoCol}>
-                    <View style={styles.col}>
-                      <Field
-                        theme={theme}
-                        numeric
-                        label={form.salaryMode === 'net' ? pf.netAmount : pf.grossAmount}
-                        value={form.salaryMode === 'net' ? form.netInput : form.gross}
-                        onChangeText={(v) => setField(form.salaryMode === 'net' ? 'netInput' : 'gross', v)}
-                        keyboardType="decimal-pad"
-                      />
-                    </View>
-                    <View style={styles.col}>
-                      <Text style={[styles.label, { color: theme.muted }]}>{pf.payments}</Text>
-                      <SegmentedControl
-                        theme={theme}
-                        compact
-                        options={[[12, '12×'], [13, '13×']]}
-                        value={form.payments}
-                        onChange={(v) => setField('payments', v)}
-                      />
-                    </View>
-                  </View>
-
-                  <View style={styles.twoCol}>
-                    <View style={styles.col}>
-                      <Field theme={theme} numeric label={pf.workHours} value={form.workHours} onChangeText={(v) => setField('workHours', v)} keyboardType="decimal-pad" />
-                    </View>
-                    <View style={styles.col}>
-                      <Field theme={theme} numeric label={pf.socialRate} value={form.socialRate} onChangeText={(v) => setField('socialRate', v)} keyboardType="decimal-pad" />
-                    </View>
-                  </View>
-                  <View style={styles.twoCol}>
-                    <View style={styles.col}>
-                      <Field theme={theme} numeric label={pf.taxRate} value={form.taxRate} onChangeText={(v) => setField('taxRate', v)} keyboardType="decimal-pad" />
-                    </View>
-                    <View style={styles.col}>
-                      <Field theme={theme} numeric label={pf.nbuRate} value={form.nbuRate} onChangeText={(v) => setField('nbuRate', v)} keyboardType="decimal-pad" />
-                    </View>
-                  </View>
-                  <View style={styles.twoCol}>
-                    <View style={styles.col}>
-                      <Field theme={theme} numeric label={pf.bvg} value={form.bvg} onChangeText={(v) => setField('bvg', v)} keyboardType="decimal-pad" />
-                    </View>
-                    <View style={styles.col}>
-                      <Field theme={theme} numeric label={pf.otherDeduct} value={form.otherDeduct} onChangeText={(v) => setField('otherDeduct', v)} keyboardType="decimal-pad" />
-                    </View>
-                  </View>
-                </View>
-              )}
-
-              {profileSaved ? (
-                <Text style={[styles.statusText, { color: theme.positive }]}>{profileSaved}</Text>
-              ) : null}
-
-              <PillButton
-                theme={theme}
-                variant="primary"
-                icon="check"
-                disabled={busy}
-                label={pf.saveProfile}
-                onPress={handleSaveProfile}
-              />
-
-              {profiles.length > 1 ? (
-                <PillButton
-                  theme={theme}
-                  variant="danger"
-                  icon="trash"
-                  disabled={busy}
-                  label={pf.deleteProfile}
-                  onPress={handleConfirmDelete}
-                />
-              ) : null}
             </View>
-          </CollapsibleSection>
-        </View>
-      </GlassCard>
+          </View>
 
-      {/* 2. Swiss Payroll Engine */}
-      <PayrollEditor
-        theme={theme}
-        lang={lang}
-        profile={activeProfile}
-        currentPeriod={currentPeriod}
-        busy={busy}
-        onSavePayroll={onSavePayroll}
-      />
-
-      {/* 3. Appearance, Language, Swipe & Haptics */}
-      <GlassCard theme={theme}>
-        <View style={styles.stack}>
-          <Text accessibilityRole="header" style={[TYPOGRAPHY.sectionTitle, { color: theme.ink }]}>
-            {ru ? 'Оформление и управление' : 'Darstellung & Bedienung'}
-          </Text>
-          <View style={{ gap: 6 }}>
-            <Text style={[styles.label, { color: theme.muted }]}>{w.language}</Text>
+          <View style={[styles.stackedRow, { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.line }]}>
+            <Text style={[styles.inlineLabel, { color: theme.ink }]}>{w.theme}</Text>
             <SegmentedControl
               theme={theme}
               compact
-              value={lang}
-              options={[['de', 'Deutsch (DE)'], ['ru', 'Русский (RU)']]}
-              onChange={(next) => { if (next !== lang) onToggleLang(); }}
+              disabled={busy}
+              value={appearance}
+              options={[['light', w.light], ['dark', w.dark], ['system', ru ? 'Системная' : 'System']]}
+              onChange={(v) => onSaveAppearance('appearance', v)}
             />
           </View>
-          <AppearanceSettings
-            {...{ theme, lang, appearance, glass, swipe, hapticsEnabled, busy }}
-            save={onSaveAppearance}
-          />
-        </View>
-      </GlassCard>
 
-      {/* 4. Information & Legal */}
-      <SettingsInfo {...{ theme, lang }} profile={activeProfile} />
-
-      {/* 5. JSON Backup Import (collapsible) */}
-      <GlassCard theme={theme}>
-        <CollapsibleSection
-          theme={theme}
-          title={w.backupImport}
-          icon="income"
-          expanded={backupOpen}
-          onToggle={setBackupOpen}
-        >
-          <TextInput
-            value={backupJson}
-            onChangeText={setBackupJson}
-            placeholder={w.backupPlaceholder}
-            placeholderTextColor={theme.muted}
-            multiline
-            numberOfLines={4}
-            style={[
-              styles.multiline,
-              {
-                color: theme.ink,
-                backgroundColor: theme.panel,
-                borderColor: theme.line,
-              },
-            ]}
-          />
-          {status.text ? (
-            <Text style={[styles.statusText, { color: status.ok ? theme.positive : theme.danger }]}>
-              {status.text}
-            </Text>
+          {homeLayoutContent ? (
+            <ListRow
+              theme={theme}
+              hasIcon
+              left={<CategoryBadge iconName="sliders" color="#5b67ca" theme={theme} size={34} />}
+              title={ru ? 'Настроить главную' : 'Home anpassen'}
+              onPress={() => setHomeSheetOpen(true)}
+            />
           ) : null}
+
+          {categoryContent ? (
+            <ListRow
+              theme={theme}
+              hasIcon
+              left={<CategoryBadge iconName="expenses" color="#b77213" theme={theme} size={34} />}
+              title={ru ? 'Категории' : 'Kategorien'}
+              onPress={() => setCatSheetOpen(true)}
+              showDivider={false}
+            />
+          ) : null}
+        </GlassCard>
+      </View>
+
+      {/* 3. Info & Data */}
+      <View style={styles.groupBlock}>
+        <SectionHeaderRow theme={theme} title={ru ? 'Информация и данные' : 'Information & Daten'} />
+        <GlassCard theme={theme} padded={false}>
+          <ListRow
+            theme={theme}
+            hasIcon
+            left={<CategoryBadge iconName="info" color="#2d68b8" theme={theme} size={34} />}
+            title={ru ? 'Справка и источники' : 'Information & Quellen'}
+            onPress={() => setInfoSheetOpen(true)}
+          />
+          <ListRow
+            theme={theme}
+            hasIcon
+            left={<CategoryBadge iconName="income" color="#126b50" theme={theme} size={34} />}
+            title={ru ? 'Импорт копии (JSON)' : 'Backup importieren (JSON)'}
+            onPress={() => {
+              setBackupStatus({ ok: false, text: '' });
+              setBackupSheetOpen(true);
+            }}
+          />
+          <ListRow
+            theme={theme}
+            hasIcon
+            danger
+            left={<CategoryBadge iconName="trash" color={theme.danger} theme={theme} size={34} />}
+            title={ru ? 'Удалить все данные' : 'Alle Daten löschen'}
+            disabled={busy}
+            onPress={onReset}
+            showDivider={false}
+          />
+        </GlassCard>
+      </View>
+
+      <Text style={[styles.disclaimer, { color: theme.muted }]}>{i.taxDisclaimer}</Text>
+
+      {profileSheetOpen ? (
+        <ProfileEditorSheet
+          theme={theme}
+          lang={lang}
+          activeProfile={activeProfile}
+          canDelete={profiles.length > 1}
+          busy={busy}
+          onSave={onUpdateProfile}
+          onDelete={handleConfirmDelete}
+          onOpenPayroll={onOpenPayroll}
+          onClose={() => setProfileSheetOpen(false)}
+        />
+      ) : null}
+
+      <BottomSheet
+        visible={homeSheetOpen}
+        theme={theme}
+        title={ru ? 'Настроить главную' : 'Home anpassen'}
+        onClose={() => setHomeSheetOpen(false)}
+        closeLabel={ru ? 'Готово' : 'Fertig'}
+      >
+        {homeLayoutContent}
+      </BottomSheet>
+
+      <BottomSheet
+        visible={catSheetOpen}
+        theme={theme}
+        title={ru ? 'Категории' : 'Kategorien'}
+        onClose={() => setCatSheetOpen(false)}
+        closeLabel={ru ? 'Готово' : 'Fertig'}
+      >
+        {categoryContent}
+      </BottomSheet>
+
+      <BottomSheet
+        visible={infoSheetOpen}
+        theme={theme}
+        title={ru ? 'Справка и источники' : 'Information & Quellen'}
+        onClose={() => setInfoSheetOpen(false)}
+        closeLabel={ru ? 'Готово' : 'Fertig'}
+      >
+        <SettingsInfo embedded theme={theme} lang={lang} profile={activeProfile} />
+      </BottomSheet>
+
+      <BottomSheet
+        visible={backupSheetOpen}
+        theme={theme}
+        title={ru ? 'Импорт копии (JSON)' : 'Backup importieren (JSON)'}
+        onClose={() => setBackupSheetOpen(false)}
+        closeLabel={ru ? 'Отмена' : 'Abbrechen'}
+        footer={
           <PillButton
             theme={theme}
             variant="primary"
             disabled={busy || !backupJson.trim()}
             label={w.importNow}
             onPress={handleImport}
+            style={{ flex: 1 }}
           />
-        </CollapsibleSection>
-      </GlassCard>
-
-      {/* 6. Danger Zone */}
-      <GlassCard theme={theme} style={{ borderColor: theme.danger + '44' }}>
-        <View style={styles.stack}>
-          <View style={[styles.notePill, { backgroundColor: theme.amberSoft }]}>
-            <AppIcon name="alert" size={15} color={theme.amber} />
-            <Text style={[styles.noteText, { color: theme.ink }]}>{i.taxDisclaimer}</Text>
-          </View>
-          <PillButton
-            theme={theme}
-            variant="danger"
-            icon="trash"
-            disabled={busy}
-            label={ru ? 'Удалить все данные' : 'Daten löschen'}
-            onPress={onReset}
-          />
-        </View>
-      </GlassCard>
+        }
+      >
+        <TextInput
+          value={backupJson}
+          onChangeText={setBackupJson}
+          placeholder={w.backupPlaceholder}
+          placeholderTextColor={theme.muted}
+          multiline
+          numberOfLines={6}
+          style={[
+            styles.multiline,
+            { color: theme.ink, backgroundColor: theme.soft },
+          ]}
+        />
+        {backupStatus.text ? (
+          <Text style={[styles.statusText, { color: backupStatus.ok ? theme.positive : theme.danger }]}>
+            {backupStatus.text}
+          </Text>
+        ) : null}
+      </BottomSheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: 12 },
-  groupKicker: { fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.7, marginTop: 6 },
-  label: { fontSize: 12, fontWeight: '600', marginTop: 2 },
-  profileList: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  twoCol: { flexDirection: 'row', gap: 8 },
-  col: { flex: 1 },
-  rowBetween: {
+  stack: { gap: 18 },
+  stackTight: { gap: 10 },
+  groupBlock: { gap: 8 },
+  fieldGroup: { gap: 6 },
+  label: { fontSize: 12, fontWeight: '600' },
+  avatar: { width: 34, height: 34, borderRadius: 17, justifyContent: 'center', alignItems: 'center' },
+  avatarText: { fontSize: 15, fontWeight: '700' },
+  inlineRow: {
+    minHeight: TOUCH_MIN + 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  stackedRow: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     gap: 8,
   },
-  notePill: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 10, borderRadius: RADIUS.sm },
-  infoPill: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: RADIUS.sm },
-  noteText: { flex: 1, fontSize: 12, lineHeight: 17, fontWeight: '500' },
+  inlineLabel: { fontSize: 15, fontWeight: '500' },
+  twoCol: { flexDirection: 'row', gap: 8, alignItems: 'flex-end' },
+  col: { flex: 1, minWidth: 0 },
+  infoPill: {
+    borderRadius: RADIUS.md,
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  noteText: { flex: 1, minWidth: 0, fontSize: 12.5, lineHeight: 18 },
+  noteHint: { fontSize: 12, lineHeight: 17 },
   multiline: {
-    minHeight: 96,
-    borderWidth: 1.5,
-    borderRadius: RADIUS.sm,
+    minHeight: 140,
+    borderRadius: RADIUS.md,
     padding: 12,
     fontSize: 14,
     textAlignVertical: 'top',
   },
-  statusText: { fontSize: 12, fontWeight: '700' },
+  statusText: { fontSize: 13, fontWeight: '600' },
+  disclaimer: { fontSize: 12, lineHeight: 17, paddingHorizontal: 6 },
 });
