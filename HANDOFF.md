@@ -6,10 +6,10 @@
 ## Статус контрольных точек
 
 - [x] Checkpoint 1 (`1af99ad`) — Expo SDK 58 пакеты (`expo-file-system`, `expo-sharing`, `expo-document-picker`), `backup-helpers.mjs`, `backup-io.js`, иконки, DE/RU словарь, `backup-helpers.test.mjs` (2/2).
-- [x] Checkpoint 2 — `BackupError` и сохранение `nativeUi` в `js/core/state.mjs`, новый модуль `js/core/backup.mjs`, `sw.js` `sbo-pwa-v34`, `BackupSheet.js` (Export + Import с превью, конфликтами, `as-new`/`replace`, full-restore/single-profile, `smartQuotesType="no"` fallback), интеграция в `SettingsScreen.js`, `OnboardingFlow.js`, `App.js` (`surfaceError` после `HoldConfirmationModal`) и `tests/unit/backup-portability.test.mjs` (12/12 targeted).
-- [ ] Checkpoint 3 — Укрепление SQLite (`WAL`, `busy_timeout`, откат памяти, сериализованные чтения, `INSERT`, `recoveryBackup`, транзакционные методы backup/import/restore), исправление симметрии `cents()`, аудит `js/core/` и эталонные фикстуры (`docs/FINANCIAL-AUDIT-48C.md`).
+- [x] Checkpoint 2 (`5619854`) — `BackupError`, `nativeUi`, `js/core/backup.mjs`, `sw.js` `sbo-pwa-v34`, `BackupSheet.js`, интеграция в `SettingsScreen`/`OnboardingFlow`/`App.js`, `backup-portability.test.mjs` (12/12 targeted).
+- [x] Checkpoint 3 — Укреплён `mobile/src/storage/sqlite-store.mjs` (`WAL`, `busy_timeout`, откат `state`/`observedMonth` при ошибке транзакции, сериализованные чтения, проверка старта, `INSERT`, `recoveryBackup` в `meta`, транзакционные `exportFullBackup`/`exportProfileBackup`/`importFullBackup`/`importProfileBackup`/`getRecoveryInfo`/`restoreRecoverySnapshot`). Исправлена симметрия `cents()` для отрицательных полу-раппенов в `js/core/finance.mjs`. Проведён независимый аудит `js/core/` (`docs/FINANCIAL-AUDIT-48C.md`). Targeted: `sqlite-reliability.test.mjs` (5/5), `sqlite-store.test.mjs` (7/7), `financial-audit.test.mjs` (5/5).
 - [ ] Checkpoint 4 — Документация, финальные проверки и PR.
 
 ## Следующее действие
 
-Выполнить Checkpoint 3: укрепить `mobile/src/storage/sqlite-store.mjs`, исправить `cents()` в `js/core/finance.mjs`, добавить `tests/unit/sqlite-reliability.test.mjs`, `tests/unit/financial-audit.test.mjs` и `docs/FINANCIAL-AUDIT-48C.md`.
+Выполнить Checkpoint 4: обновить `ROADMAP.md`, `ARCHITECTURE.md`, `docs/NATIVE-PWA-PARITY.md`, `docs/history/PROJECT-log.md`, проверить `APP_SHELL`, прогнать `npm run test:unit`, `EXPO_OFFLINE=1 npm --prefix mobile run export`, `git diff --check`, запушить ветку и открыть один PR (без merge).
