@@ -176,6 +176,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  code: { width: 28, fontSize: 14, fontWeight: '800' },
+  code: { width: 28, fontSize: 14, fontWeight: '700' },
   name: { flex: 1, fontSize: 14, fontWeight: '600' },
 });

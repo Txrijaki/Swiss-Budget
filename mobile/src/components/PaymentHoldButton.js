@@ -202,6 +202,7 @@ export function PaymentHoldButton({
       onAccessibilityAction={handleAccessibilityAction}
       disabled={disabled}
       hitSlop={4}
+      pressRetentionOffset={{ top: 12, bottom: 12, left: 12, right: 12 }}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       onPress={handlePress}

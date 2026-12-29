@@ -114,6 +114,7 @@ function SwissBudgetShell() {
   const expensesScrollRef = useRef(null);
   const moreScrollRef = useRef(null);
   const budgetOffsetRef = useRef(0);
+  const expensesOffsetRef = useRef(0);
   const scrollOffsetsRef = useRef({});
   const targetSeqRef = useRef(0);
   const loadedProfileRef = useRef(null);
@@ -480,7 +481,7 @@ function SwissBudgetShell() {
 
   const handleSavePayroll = useCallback(
     async (payroll) => {
-      await runMutation(async (dbStore) => {
+      return runMutation(async (dbStore) => {
         const next = dbStore.state;
         const idx = next.profiles.findIndex((p) => p.id === next.activeProfileId);
         if (idx >= 0) next.profiles[idx] = { ...next.profiles[idx], payroll };
@@ -548,7 +549,7 @@ function SwissBudgetShell() {
 
   const handleImportBackup = useCallback(
     async (parsed) => {
-      await runMutation(async (dbStore) => {
+      return runMutation(async (dbStore) => {
         await dbStore.importJsonBackup(parsed);
       }, w.importOk);
     },
@@ -637,6 +638,7 @@ function SwissBudgetShell() {
     const y = event.nativeEvent.contentOffset.y;
     scrollOffsetsRef.current[`${activeProfile.id}:${tab}`] = y;
     if (tab === 'budget') budgetOffsetRef.current = y;
+    if (tab === 'expenses') expensesOffsetRef.current = y;
   };
 
   const tabContentPad = {
@@ -807,6 +809,8 @@ function SwissBudgetShell() {
                     showToast={showToast}
                     composerRequest={expenseComposerRequest}
                     target={journalTarget?.profileId === activeProfile.id ? journalTarget : null}
+                    scroll={expensesScrollRef}
+                    offset={expensesOffsetRef}
                   />
                 </ScrollView>
               </View>
@@ -828,10 +832,7 @@ function SwissBudgetShell() {
                     history={appState.history}
                     themeMode={themeMode}
                     onOpenProfileSwitcher={openProfileSwitcher}
-                    onNavigate={(nextRoute) => {
-                      haptics.selection();
-                      setRoute(nextRoute);
-                    }}
+                    onNavigate={(nextRoute) => setRoute(nextRoute)}
                   />
                 </ScrollView>
               </View>
@@ -920,18 +921,11 @@ function SwissBudgetShell() {
                       theme={theme}
                       lang={lang}
                       appearance={appearance}
-                      themeMode={themeMode}
-                      currentPeriod={month}
                       profiles={appState.profiles}
                       activeProfile={activeProfile}
-                      categories={period?.categories}
                       busy={busy}
-                      runMutation={runMutation}
-                      requestHold={requestHoldConfirm}
                       onOpenProfileSwitcher={openProfileSwitcher}
                       onOpenPayroll={openPayrollRoute}
-                      onSelectProfile={handleSelectProfile}
-                      onStartNewProfile={() => setCreatingProfile(true)}
                       onUpdateProfile={handleUpdateProfile}
                       onDeleteProfile={handleDeleteProfile}
                       onToggleLang={handleToggleLang}

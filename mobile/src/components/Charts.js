@@ -425,7 +425,7 @@ const styles = StyleSheet.create({
   donutWrap: { alignItems: 'center', justifyContent: 'center', paddingVertical: 6 },
   donutCenter: { position: 'absolute', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   donutLabel: { fontSize: 11, fontWeight: '600', textAlign: 'center' },
-  donutValue: { fontSize: 16, fontWeight: '800', marginTop: 2, textAlign: 'center' },
+  donutValue: { fontSize: 16, fontWeight: '700', marginTop: 2, textAlign: 'center' },
   donutSub: { fontSize: 11, fontWeight: '700', marginTop: 1 },
   chartContainer: { width: '100%', gap: 6 },
   emptyChart: {

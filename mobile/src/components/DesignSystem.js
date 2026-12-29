@@ -587,6 +587,7 @@ export function BottomSheet({
   const insets = useSafeAreaInsets();
   const { height: winHeight } = useWindowDimensions();
   const [kbOpen, setKbOpen] = useState(false);
+  const [kbHeight, setKbHeight] = useState(0);
   const translateY = useRef(new Animated.Value(0)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
   const sheetY = useRef(new Animated.Value(48)).current;
@@ -595,8 +596,14 @@ export function BottomSheet({
   useEffect(() => {
     const sEv = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hEv = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const sSub = Keyboard.addListener(sEv, () => setKbOpen(true));
-    const hSub = Keyboard.addListener(hEv, () => setKbOpen(false));
+    const sSub = Keyboard.addListener(sEv, (e) => {
+      setKbOpen(true);
+      setKbHeight(e?.endCoordinates?.height ?? 0);
+    });
+    const hSub = Keyboard.addListener(hEv, () => {
+      setKbOpen(false);
+      setKbHeight(0);
+    });
     return () => {
       sSub.remove();
       hSub.remove();
@@ -643,7 +650,8 @@ export function BottomSheet({
   if (!visible) return null;
 
   const useBlur = Boolean(theme?.glassQuality?.useBlur && !theme?.liteGlass);
-  const sheetMaxHeight = Math.max(260, Math.round(winHeight * 0.88) - insets.top);
+  const availableHeight = Math.max(260, winHeight - insets.top - (kbOpen ? kbHeight + 16 : 24));
+  const sheetMaxHeight = Math.min(Math.round(winHeight * 0.9) - insets.top, availableHeight);
   const bottomPad = kbOpen ? 10 : Math.max(insets.bottom, 14);
 
   return (

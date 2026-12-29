@@ -504,11 +504,18 @@ export const ExpensesScreen = memo(function ExpensesScreen({
   showToast,
   composerRequest,
   target,
+  scroll,
+  offset,
 }) {
   const w = WORDS[lang];
   const t = INCOME[lang];
   const ru = lang === 'ru';
   const holdHint = ru ? 'Удерживайте 1 с для отмены' : '1 Sek. halten zum Aufheben';
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
   const [filters, setFilters] = useState(() => ({
     ...defaults,
     month: target?.month ?? current,
@@ -618,8 +625,27 @@ export const ExpensesScreen = memo(function ExpensesScreen({
     [runMutation, profile.id],
   );
 
-  function undoPaymentDirect(row, options) {
-    return mutate((db) => db.undoPayment(profile.id, row.id), w.paymentSaved, options);
+  const restoreScroll = useCallback(
+    (y) => {
+      requestAnimationFrame(() => {
+        if (mountedRef.current) scroll?.current?.scrollTo({ y, animated: false });
+      });
+    },
+    [scroll],
+  );
+
+  async function confirmPaymentDirect(rowId, options) {
+    const y = offset?.current ?? 0;
+    const ok = await mutate((db) => db.confirmPayment(profile.id, month, rowId, date), w.paymentSaved, options);
+    restoreScroll(y);
+    return ok;
+  }
+
+  async function undoPaymentDirect(row, options) {
+    const y = offset?.current ?? 0;
+    const ok = await mutate((db) => db.undoPayment(profile.id, row.id), w.paymentSaved, options);
+    restoreScroll(y);
+    return ok;
   }
 
   function removeTransaction(row) {
@@ -907,9 +933,7 @@ export const ExpensesScreen = memo(function ExpensesScreen({
                             accessibilityHint={paid ? holdHint : undefined}
                             reverseActionLabel={income ? t.undo : w.undo}
                             confirmActionLabel={income ? t.confirm : tr(lang).pay}
-                            onConfirm={() =>
-                              mutate((db) => db.confirmPayment(profile.id, month, row.id, date), w.paymentSaved, { haptic: 'none' })
-                            }
+                            onConfirm={() => confirmPaymentDirect(row.id, { haptic: 'none' })}
                             onReverse={() => undoPaymentDirect(paid, { haptic: 'none' })}
                             onShortTapPaid={() => showToast?.(holdHint)}
                           />

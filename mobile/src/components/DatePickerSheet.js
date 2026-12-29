@@ -64,7 +64,6 @@ export function MonthPickerSheet({
               variant="tinted"
               label={ru ? 'Текущий месяц' : 'Aktueller Monat'}
               onPress={() => {
-                haptics.selection();
                 onSelect(current);
                 onClose();
               }}
@@ -193,7 +192,6 @@ export function DatePickerSheet({
               disabled={!canPickManual}
               label={ru ? 'Применить' : 'Übernehmen'}
               onPress={() => {
-                haptics.selection();
                 onSelect(manualText);
                 onClose();
               }}
@@ -219,7 +217,6 @@ export function DatePickerSheet({
               disabled={!allowed}
               label={label}
               onPress={() => {
-                haptics.selection();
                 onSelect(d);
                 onClose();
               }}

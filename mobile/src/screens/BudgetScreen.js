@@ -550,7 +550,7 @@ export const BudgetScreen = memo(function BudgetScreen({
           <PillButton
             theme={theme}
             variant="danger"
-            icon="refresh"
+            icon="undo"
             label={w.undo}
             onPress={() => {
               const target = detailRow.row;
@@ -586,7 +586,7 @@ export const BudgetScreen = memo(function BudgetScreen({
               <View style={styles.compareRow}>
                 <View style={styles.compareHead}>
                   <CategoryBadge categoryId={c.id} theme={theme} size={32} />
-                  <Text style={[styles.payTitle, { color: theme.ink }]} numberOfLines={1}>{category(c.id)}</Text>
+                  <Text style={[styles.payTitle, styles.compareName, { color: theme.ink }]} numberOfLines={2}>{category(c.id)}</Text>
                   <Text style={[styles.comparePct, TABULAR, { color: c.used > 100 ? theme.danger : theme.accent }]}>
                     {c.used == null ? '—' : `${Math.round(c.used)}%`}
                   </Text>
@@ -708,5 +708,6 @@ const styles = StyleSheet.create({
   compareList: { gap: 2 },
   compareRow: { paddingVertical: 12, gap: 6 },
   compareHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  compareName: { flex: 1, minWidth: 0 },
   comparePct: { flexShrink: 0, fontSize: 14, fontWeight: '600' },
 });
