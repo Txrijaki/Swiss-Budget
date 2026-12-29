@@ -74,8 +74,17 @@ const text = (value, fallback = '') =>
 const id = (value) =>
   typeof value === 'string' && value.length > 0 && value.length <= 512;
 const sortTime = (x) => x.updatedAt || x.createdAt;
-const requireData = (value) => {
-  if (!value) throw new Error('Invalid backup');
+export class BackupError extends Error {
+  constructor(code, message = code, meta = {}) {
+    super(message);
+    this.name = 'BackupError';
+    this.code = code;
+    this.meta = meta;
+  }
+}
+
+const requireData = (value, code = 'INVALID_STRUCTURE', message = 'Invalid backup', meta) => {
+  if (!value) throw new BackupError(code, message, meta);
 };
 const finiteMoney = (value) =>
   typeof value === 'number' && value >= 0 && value <= MAX_CHF;
@@ -119,18 +128,20 @@ function normalizedProfile(input, profileId, lang, strict) {
   for (const [key, fallback] of Object.entries(defaults)) {
     if (choices[key]) {
       const value = key === 'payments' ? Number(input[key]) : input[key];
-      if (strict) requireData(choices[key].includes(value));
+      if (strict) requireData(choices[key].includes(value), 'CORRUPT_PROFILE', `Invalid profile field: ${key}`);
       if (choices[key].includes(value)) profile[key] = value;
     } else if (typeof fallback === 'number') {
       if (strict)
         requireData(
           finiteMoney(input[key]) &&
             profileNumber(key, input[key]) === input[key],
+          'CORRUPT_PROFILE',
+          `Invalid numeric profile field: ${key}`,
         );
       if (input[key] !== undefined && input[key] !== null)
         profile[key] = profileNumber(key, input[key]);
     } else {
-      if (strict) requireData(typeof input[key] === 'string');
+      if (strict) requireData(typeof input[key] === 'string', 'CORRUPT_PROFILE', `Invalid text profile field: ${key}`);
       profile[key] = text(input[key], fallback);
     }
   }
@@ -144,6 +155,8 @@ function normalizedProfile(input, profileId, lang, strict) {
         Array.isArray(input.custom) &&
         isObject(input.amounts) &&
         isObject(input.categoryNames),
+      'CORRUPT_PROFILE',
+      'Invalid profile metadata or goal',
     );
   profile.name = text(input.name, profile.name);
   if (isObject(input.goal)) {
@@ -166,6 +179,8 @@ function normalizedProfile(input, profileId, lang, strict) {
         valid &&
           finiteMoney(row.base) &&
           (row.expenseCategoryId === undefined || id(row.expenseCategoryId)),
+        'CORRUPT_PROFILE',
+        'Invalid custom budget row',
       );
     if (!valid) continue;
     profile.custom.push({
@@ -183,7 +198,7 @@ function normalizedProfile(input, profileId, lang, strict) {
     profile.amounts = Object.fromEntries(
       Object.entries(input.amounts)
         .filter(([key, value]) => {
-          if (strict) requireData(rowIds.has(key) && finiteMoney(value));
+          if (strict) requireData(rowIds.has(key) && finiteMoney(value), 'CORRUPT_PROFILE', 'Invalid budget amount');
           return rowIds.has(key);
         })
         .map(([key, value]) => [key, safeNum(value)]),
@@ -191,18 +206,18 @@ function normalizedProfile(input, profileId, lang, strict) {
   if (isObject(input.categoryNames))
     profile.categoryNames = Object.fromEntries(
       Object.entries(input.categoryNames).filter(([key, value]) => {
-        if (strict) requireData(rowIds.has(key) && typeof value === 'string');
+        if (strict) requireData(rowIds.has(key) && typeof value === 'string', 'CORRUPT_PROFILE', 'Invalid category label');
         return rowIds.has(key) && typeof value === 'string';
       }),
     );
   for (const field of ['archivedCategories', 'retainedCategories']) {
     if (input[field] === undefined) continue;
-    if (strict) requireData(isObject(input[field]));
+    if (strict) requireData(isObject(input[field]), 'CORRUPT_PROFILE', `Invalid ${field}`);
     if (isObject(input[field]))
       profile[field] = Object.fromEntries(
         Object.entries(input[field]).filter(([key, value]) => {
           const valid = id(key) && typeof value === 'string';
-          if (strict) requireData(valid);
+          if (strict) requireData(valid, 'CORRUPT_PROFILE', `Invalid entry in ${field}`);
           return valid;
         }),
       );
@@ -226,7 +241,7 @@ function normalizedProfile(input, profileId, lang, strict) {
           String(Number(year)) === year &&
           validPayrollYear(value, Number(year)),
       );
-    if (strict) requireData(valid);
+    if (strict) requireData(valid, 'CORRUPT_PROFILE', 'Invalid payroll configuration');
     if (valid) profile.payroll = structuredClone(input.payroll);
   }
   return profile;
@@ -268,11 +283,16 @@ function normalizeState(raw, expenseData, strict) {
         raw.profiles.length &&
         Array.isArray(raw.history) &&
         id(raw.activeProfileId),
+      'INVALID_STRUCTURE',
+      'Invalid application state',
     );
   if (!isObject(raw)) raw = {};
   state.lang = raw.lang === 'ru' ? 'ru' : 'de';
   state.theme = raw.theme === 'dark' ? 'dark' : 'light';
   state.onboarded = raw.onboarded === true;
+  if (isObject(raw.nativeUi) && ['light', 'dark', 'system'].includes(raw.nativeUi.appearance)) {
+    state.nativeUi = { appearance: raw.nativeUi.appearance };
+  }
   const sources = Array.isArray(raw.profiles) ? raw.profiles : [];
   const profileIds = new Set();
   let activeId = raw.activeProfileId;
@@ -291,7 +311,7 @@ function normalizeState(raw, expenseData, strict) {
   for (const source of sources.length ? sources : [{ id: activeId }]) {
     const valid =
       isObject(source) && id(source.id) && !profileIds.has(source.id);
-    if (strict) requireData(valid);
+    if (strict) requireData(valid, 'CORRUPT_PROFILE', 'Duplicate or invalid profile id');
     if (!valid) continue;
     // The last active legacy profile owns the global budget, salary and goal.
     const data =
@@ -316,6 +336,8 @@ function normalizeState(raw, expenseData, strict) {
     if (strict)
       requireData(
         valid && finiteMoney(row.actual) && typeof row.note === 'string',
+        'INVALID_STRUCTURE',
+        'Invalid savings history entry',
       );
     if (valid)
       history.set(JSON.stringify([profileId, row.month]), {
@@ -332,7 +354,7 @@ function normalizeState(raw, expenseData, strict) {
     ...state.history,
   ]) {
     if (profileIds.has(profileId)) continue;
-    if (strict) requireData(false);
+    if (strict) requireData(false, 'ORPHAN_REFERENCE', `Record references missing profile: ${profileId}`);
     // Older builds could leave records behind after deleting a profile or clearing localStorage.
     const recovered = newProfile(profileId, state.lang);
     recovered.name =
@@ -342,7 +364,7 @@ function normalizeState(raw, expenseData, strict) {
     state.profiles.push(recovered);
     profileIds.add(profileId);
   }
-  if (strict) requireData(profileIds.has(activeId));
+  if (strict) requireData(profileIds.has(activeId), 'ORPHAN_REFERENCE', 'activeProfileId not found in profiles');
   state.activeProfileId = profileIds.has(activeId)
     ? activeId
     : state.profiles[0].id;
@@ -354,22 +376,28 @@ export function migrateLegacy(raw, expenseData) {
 }
 
 export function decodeBackup(backup, now = new Date()) {
-  requireData(isObject(backup));
+  requireData(isObject(backup), 'INVALID_STRUCTURE', 'Backup must be a JSON object');
   const strict = Object.hasOwn(backup, 'version');
   const hasSnapshots = [3, BACKUP_VERSION].includes(backup.version);
   const validDirection = (row) => row.direction === undefined || row.direction === 'expense' ||
     (backup.version === BACKUP_VERSION && row.direction === 'income' && !(typeof row.scheduleId === 'string' && row.scheduleId.startsWith('budget:')));
-  if (strict)
+  if (strict) {
     requireData(
-      [2, 3, BACKUP_VERSION].includes(backup.version) && isObject(backup.state),
+      [2, 3, BACKUP_VERSION].includes(backup.version),
+      'UNSUPPORTED_VERSION',
+      `Unsupported backup version: ${String(backup.version)}`,
+      { foundVersion: backup.version, supportedVersions: [2, 3, BACKUP_VERSION] },
     );
-  else {
+    requireData(isObject(backup.state), 'INVALID_STRUCTURE', 'Backup state must be an object');
+  } else {
     const raw = backup.state ?? backup;
     requireData(
       isObject(raw) &&
         Object.hasOwn(MODELS, raw.model) &&
         Array.isArray(raw.custom) &&
         isObject(raw.goal),
+      'INVALID_STRUCTURE',
+      'Unrecognized legacy backup format',
     );
   }
   const data = backup.expenseData ?? { expenses: [], categories: [] };
@@ -378,9 +406,11 @@ export function decodeBackup(backup, now = new Date()) {
       isObject(data) &&
       Array.isArray(data.expenses) &&
       Array.isArray(data.categories),
+    'INVALID_STRUCTURE',
+    'Invalid expenseData container',
   );
 
-  const clean = (rows, validate, convert) => {
+  const clean = (rows, validate, convert, code) => {
     const ids = new Set();
     return rows.map((row) => {
       requireData(
@@ -389,6 +419,8 @@ export function decodeBackup(backup, now = new Date()) {
           id(row.profileId) &&
           !ids.has(row.id) &&
           validate(row),
+        code,
+        `Invalid or duplicate record in ${code}`,
       );
       ids.add(row.id);
       return convert(row);
@@ -403,6 +435,7 @@ export function decodeBackup(backup, now = new Date()) {
       name: x.name,
       createdAt: text(x.createdAt),
     }),
+    'CORRUPT_CATEGORY',
   );
   const expenses = clean(
     data.expenses,
@@ -437,6 +470,7 @@ export function decodeBackup(backup, now = new Date()) {
       createdAt: text(x.createdAt),
       updatedAt: text(x.updatedAt),
     }),
+    'CORRUPT_EXPENSE',
   );
   const expenseData = { expenses, categories };
   const state = normalizeState(backup.state ?? backup, expenseData, strict);
@@ -447,9 +481,11 @@ export function decodeBackup(backup, now = new Date()) {
       : currentMonth;
   requireData(
     validMonth(observedMonth) && observedMonth <= currentMonth,
+    'CORRUPT_SNAPSHOT',
+    'Invalid or future observedMonth',
   );
   const months = hasSnapshots ? backup.months : [];
-  requireData(Array.isArray(months));
+  requireData(Array.isArray(months), 'CORRUPT_SNAPSHOT', 'Backup months must be an array');
   const monthKeys = new Set();
   const profileIds = new Set(state.profiles.map((profile) => profile.id));
   const moneyInCents = (amount) =>
@@ -521,9 +557,11 @@ export function decodeBackup(backup, now = new Date()) {
           (row) =>
             row.profileId === entry.profileId && typeof row.name === 'string',
         ),
+      'CORRUPT_SNAPSHOT',
+      'Invalid monthly snapshot entry',
     );
     const key = JSON.stringify([entry.profileId, entry.month]);
-    requireData(!monthKeys.has(key));
+    requireData(!monthKeys.has(key), 'CORRUPT_SNAPSHOT', 'Duplicate monthly snapshot key');
     monthKeys.add(key);
   }
   const payments = expenses.filter((row) => row.type === 'recurring-payment');
@@ -533,6 +571,8 @@ export function decodeBackup(backup, now = new Date()) {
         JSON.stringify([row.profileId, row.scheduleId, row.paymentMonth]),
       ),
     ).size === payments.length,
+    'DUPLICATE_PAYMENT',
+    'Duplicate recurring payment confirmation in backup',
   );
   return { state, expenseData, months, observedMonth };
 }

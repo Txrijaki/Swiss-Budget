@@ -5,11 +5,11 @@
 
 ## Статус контрольных точек
 
-- [x] Checkpoint 1 — Установлены `expo-file-system@~58.0.18`, `expo-sharing@~58.0.25`, `expo-document-picker@~58.0.5` (Expo SDK 58; `expo-sharing` plugin добавлен в `mobile/app.json`). Созданы `mobile/src/backup-helpers.mjs`, `mobile/src/backup-io.js` (SDK 58 `File`/`Paths` API), добавлены иконки `share`/`download`/`upload`/`shield`, полный DE/RU словарь `backup` в `mobile/src/i18n.js` и unit-тесты `tests/unit/backup-helpers.test.mjs` (2/2 pass).
-- [ ] Checkpoint 2 — `BackupError`, `nativeUi`, `js/core/backup.mjs`, `sw.js` v34, `BackupSheet.js`, интеграция UI.
-- [ ] Checkpoint 3 — Укрепление SQLite, `recoveryBackup`, фикс `cents()`, аудит `js/core/`.
+- [x] Checkpoint 1 (`1af99ad`) — Expo SDK 58 пакеты (`expo-file-system`, `expo-sharing`, `expo-document-picker`), `backup-helpers.mjs`, `backup-io.js`, иконки, DE/RU словарь, `backup-helpers.test.mjs` (2/2).
+- [x] Checkpoint 2 — `BackupError` и сохранение `nativeUi` в `js/core/state.mjs`, новый модуль `js/core/backup.mjs`, `sw.js` `sbo-pwa-v34`, `BackupSheet.js` (Export + Import с превью, конфликтами, `as-new`/`replace`, full-restore/single-profile, `smartQuotesType="no"` fallback), интеграция в `SettingsScreen.js`, `OnboardingFlow.js`, `App.js` (`surfaceError` после `HoldConfirmationModal`) и `tests/unit/backup-portability.test.mjs` (12/12 targeted).
+- [ ] Checkpoint 3 — Укрепление SQLite (`WAL`, `busy_timeout`, откат памяти, сериализованные чтения, `INSERT`, `recoveryBackup`, транзакционные методы backup/import/restore), исправление симметрии `cents()`, аудит `js/core/` и эталонные фикстуры (`docs/FINANCIAL-AUDIT-48C.md`).
 - [ ] Checkpoint 4 — Документация, финальные проверки и PR.
 
 ## Следующее действие
 
-Выполнить Checkpoint 2: `BackupError` и сохранение `nativeUi` в `js/core/state.mjs`, `js/core/backup.mjs`, `sw.js`, `BackupSheet.js` и интеграцию.
+Выполнить Checkpoint 3: укрепить `mobile/src/storage/sqlite-store.mjs`, исправить `cents()` в `js/core/finance.mjs`, добавить `tests/unit/sqlite-reliability.test.mjs`, `tests/unit/financial-audit.test.mjs` и `docs/FINANCIAL-AUDIT-48C.md`.

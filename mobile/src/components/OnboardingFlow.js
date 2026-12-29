@@ -34,6 +34,7 @@ export function OnboardingFlow({
   busy,
   onComplete,
   onCancel,
+  onOpenImport,
 }) {
   const w = tr(lang);
   const o = w.onboarding;
@@ -240,6 +241,17 @@ export function OnboardingFlow({
               <Text style={[styles.noteHint, { color: theme.muted }]}>{i.profileNote}</Text>
             </CollapsibleSection>
           </GlassCard>
+
+          {onOpenImport ? (
+            <PillButton
+              theme={theme}
+              variant="ghost"
+              icon="upload"
+              disabled={busy}
+              label={w.backup.onboardingImport}
+              onPress={onOpenImport}
+            />
+          ) : null}
         </View>
       ) : step === 1 ? (
         <View style={styles.stack}>
