@@ -1,4 +1,4 @@
-import { cents, isIncome, payrollKeys, summarizeMonth, validMonth } from '../../js/core/index.mjs';
+import { cents, isIncome, payrollKeys, previousMonth, summarizeMonth, validMonth } from '../../js/core/index.mjs';
 import { parseAmount } from './budget.mjs';
 
 export function historySeries(history, profileId) {
@@ -53,4 +53,14 @@ export function editedSnapshot(data, profileId, month, payroll, budget, recurrin
     recurring: [...previous.filter(isIncome), ...recurring],
     categories: base?.categories ?? data.categories,
   };
+}
+
+export function savingsWindow(rows, month, length) {
+  const values = new Map(rows.map(row => [row.month, row]));
+  const cells = [];
+  for (let index = 0; index < length; index += 1) {
+    cells.unshift({ month, actual: values.get(month)?.actual ?? null });
+    month = previousMonth(month);
+  }
+  return cells;
 }

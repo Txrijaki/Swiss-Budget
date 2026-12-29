@@ -329,3 +329,39 @@ test('Native history: editing a past snapshot preserves paid facts and other pro
     db.close();
   }
 });
+
+test('Native settings: salary conversion and confirmed reset data contract', async () => {
+  const { convertSalary, resolveTheme } = await import('../../mobile/src/settings.mjs');
+  const profile = { ...core.newProfile(), gross: 5000, payments: 13 };
+  const netProfile = convertSalary(profile,'net');
+  assert.equal(Number(netProfile.netInput),core.cents(core.calculatePayroll(profile).net)/100);
+  const roundTrip = convertSalary(netProfile,'gross');
+  assert.ok(Math.abs(Number(roundTrip.gross)-5000) < 0.03);
+  assert.equal(resolveTheme({theme:'light',nativeUi:{appearance:'system'}},'dark'),'dark');
+  assert.equal(resolveTheme({theme:'light',nativeUi:{appearance:'light'}},'dark'),'light');
+  const db = adaptNodeSqlite(':memory:');
+  try {
+    const now = () => new Date('2026-12-15T12:00:00Z');
+    let store = await createSqliteStore(db,{now});
+    const state = store.state;
+    state.onboarded = true;
+    state.nativeUi = { appearance:'system',glass:'lite',swipe:false };
+    state.history = [{profileId:'default',month:'2026-11',actual:1,note:''}];
+    await store.save(state);
+    await store.saveCategory({id:'cat-reset',profileId:'default',name:'Reset',createdAt:now().toISOString()},state);
+    await store.saveMonth(core.snapshot(profile,'2026-11',[],[]));
+    await store.confirmPayment('default','2026-12','budget:food','2026-12-15');
+    store = await createSqliteStore(db,{now});
+    assert.deepEqual(store.state.nativeUi,state.nativeUi);
+    await store.replace(core.newState(),{expenses:[],categories:[]},[]);
+    store = await createSqliteStore(db,{now});
+    assert.equal(store.state.onboarded,false);
+    assert.equal(store.state.history.length,0);
+    assert.equal(store.state.nativeUi,undefined);
+    assert.equal((await store.readPeriod('default','2026-12')).rows.length,0);
+    assert.equal((await store.readPeriod('default','2026-12')).categories.length,0);
+    assert.equal((await store.readMonth('default','2026-11')).base,undefined);
+  } finally {
+    db.close();
+  }
+});

@@ -9,6 +9,9 @@ import {
 } from 'react-native';
 import { profileNumber } from '../core';
 import { CantonPicker } from '../components/CantonPicker';
+import { AppearanceSettings, SettingsInfo } from '../components/SettingsInfo';
+import { convertSalary } from '../settings.mjs';
+import { I18N } from '../../../js/modules/i18n.mjs';
 import { GlassCard } from '../components/GlassCard';
 import { PayrollEditor } from '../components/PayrollEditor';
 import { tr } from '../i18n';
@@ -52,6 +55,8 @@ function profileToForm(profile) {
     name: profile.name,
     age: String(profile.age),
     permit: profile.permit,
+    taxTariff: profile.taxTariff,
+    region: profile.region,
     family: profile.family,
     children: String(profile.children),
     church: profile.church,
@@ -78,7 +83,7 @@ function profileToForm(profile) {
 export function SettingsScreen({
   theme,
   lang,
-  themeMode,
+  appearance, glass, swipe,
   currentPeriod,
   profiles,
   activeProfile,
@@ -89,11 +94,12 @@ export function SettingsScreen({
   onDeleteProfile,
   onSavePayroll,
   onToggleLang,
-  onToggleTheme,
+  onSaveAppearance, onReset,
   onImportBackup,
 }) {
   const w = tr(lang);
   const pf = w.profile;
+  const i = I18N[lang];
 
   const [form, setForm] = useState(() => profileToForm(activeProfile));
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -114,10 +120,12 @@ export function SettingsScreen({
   const num = (key, raw) => profileNumber(key, String(raw).replace(',', '.'));
 
   async function handleSaveProfile() {
-    await onUpdateProfile({
+    const saved = await onUpdateProfile({
       name: form.name.trim() || activeProfile.name,
       age: Math.round(num('age', form.age)),
       permit: form.permit,
+      taxTariff: form.taxTariff,
+      region: form.region,
       family: form.family,
       children: Math.round(num('children', form.children)),
       church: form.church,
@@ -139,7 +147,7 @@ export function SettingsScreen({
       otherDeduct: num('otherDeduct', form.otherDeduct),
       model: form.model,
     });
-    setProfileSaved(pf.saved);
+    if (saved) setProfileSaved(pf.saved);
   }
 
   function handleConfirmDelete() {
@@ -281,6 +289,13 @@ export function SettingsScreen({
               onChange={(v) => setField('permit', v)}
             />
 
+            <Text style={[styles.label, { color: theme.muted }]}>{i.taxTariff}</Text>
+            <OptionChips theme={theme} options={[[ 'A0N',i.tariffA0N ],['A0Y',i.tariffA0Y],['other',i.tariffOther]]}
+              value={form.taxTariff} onChange={value => setField('taxTariff',value)} />
+            <Text style={[styles.label, { color: theme.muted }]}>{i.region}</Text>
+            <OptionChips theme={theme} options={[[ '2',i.bernRegion ]]} value={form.region} onChange={value => setField('region',value)} />
+            <Text style={[styles.hint, { color: theme.amber }]}>{i.profileNote}</Text>
+
             <Text style={[styles.label, { color: theme.muted }]}>
               {pf.family}
             </Text>
@@ -399,7 +414,7 @@ export function SettingsScreen({
                     ['net', pf.net],
                   ]}
                   value={form.salaryMode}
-                  onChange={(v) => setField('salaryMode', v)}
+                  onChange={mode => { setProfileSaved(''); setForm(previous => convertSalary(previous,mode)); }}
                 />
                 <View style={styles.twoCol}>
                   <View style={styles.col}>
@@ -570,17 +585,16 @@ export function SettingsScreen({
             </Text>
           </Pressable>
         </View>
-        <View style={[styles.rowBetween, styles.mt10]}>
-          <Text style={[styles.title, { color: theme.ink }]}>{w.theme}</Text>
-          <Pressable
-            onPress={onToggleTheme}
-            style={[styles.btn, { backgroundColor: theme.soft }]}
-          >
-            <Text style={[styles.btnText, { color: theme.ink }]}>
-              {themeMode === 'dark' ? w.dark : w.light}
-            </Text>
-          </Pressable>
-        </View>
+        <AppearanceSettings {...{theme,lang,appearance,glass,swipe,busy}} save={onSaveAppearance} />
+      </GlassCard>
+
+      <SettingsInfo {...{theme,lang}} profile={activeProfile} />
+      <GlassCard theme={theme}>
+        <Text style={[styles.hint, { color: theme.amber }]}>{i.taxDisclaimer}</Text>
+        <Pressable accessibilityRole="button" disabled={busy} onPress={onReset}
+          style={[styles.btn, { backgroundColor:theme.soft, minHeight:44, justifyContent:'center' }]}>
+          <Text style={{color:theme.danger}}>{lang === 'ru' ? 'Удалить все данные' : 'Daten löschen'}</Text>
+        </Pressable>
       </GlassCard>
 
       <GlassCard theme={theme}>

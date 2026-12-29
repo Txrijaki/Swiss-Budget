@@ -5,7 +5,7 @@ import { Action, Choices, Field, FormModal } from '../components/NativeForm';
 import { GlassCard } from '../components/GlassCard';
 import { label as budgetLabel, parseAmount } from '../budget.mjs';
 import { formatDate, newId } from '../expenses.mjs';
-import { editedSnapshot, goalProgress, historicalPayroll, historySeries, setHistory } from '../history.mjs';
+import { editedSnapshot, goalProgress, historicalPayroll, historySeries, savingsWindow, setHistory } from '../history.mjs';
 import { formatChf, tr } from '../i18n';
 import { I18N } from '../../../js/modules/i18n.mjs';
 import { categoryList, incomeCategory, WORDS, INCOME } from '../../../js/modules/expense-labels.mjs';
@@ -132,8 +132,7 @@ export function HistoryScreen({ theme, lang, profile, history, current, store, r
   const metric = (title,value) => <Text style={{color:theme.ink}}>{title} · {formatChf(value,lang)}</Text>;
   const displayMonth = value => formatDate(value+'-01',lang);
   const end = rows.at(-1)?.month ?? current;
-  const endNumber = Number(end.slice(0,4))*12 + Number(end.slice(5));
-  const recent = rows.filter(row => Number(row.month.slice(0,4))*12 + Number(row.month.slice(5)) > endNumber-windowSize);
+  const recent = savingsWindow(rows,end,windowSize);
   return <View style={stack}>
     <GlassCard theme={theme}><View style={stack}>
       <Field theme={theme} label={w.month + ' (YYYY-MM)'} value={month} onChangeText={setMonth} maxLength={7} />
@@ -150,6 +149,11 @@ export function HistoryScreen({ theme, lang, profile, history, current, store, r
           {!data.base?.budget && <Text style={{color:theme.muted}}>{ru ? 'Полный план отсутствует' : 'Keine vollständigen Plandaten'}</Text>}
           {metric(payrollLabels.gross[Number(ru)],data.base?.payroll.gross)}
           {metric(payrollLabels.net[Number(ru)],data.base?.payroll.net)}
+          {payrollKeys.slice(2).map(key => <View key={key}>{metric(payrollLabels[key][Number(ru)],data.base?.payroll[key])}</View>)}
+          {data.base?.payrollDetails && <>
+            {metric(ru ? 'Налоговый резерв' : 'Steuerrücklage',data.base.payrollDetails.reserve.amount)}
+            <Text style={{color:theme.muted}}>{data.base.payrollDetails.year} · {data.base.payrollDetails.canton}</Text>
+          </>}
           {metric(ru ? 'Бюджет' : 'Budget',data.planned)}{metric(w.scheduled,data.plannedRecurring)}
           {metric(w.paid,data.confirmedRecurring)}{metric(w.additional,data.additionalExpenses)}
           {metric(w.total,data.actualExpenses)}{metric(INCOME[lang].received,data.receivedIncome)}
@@ -162,11 +166,13 @@ export function HistoryScreen({ theme, lang, profile, history, current, store, r
     <GlassCard theme={theme}><View style={stack}>
       <Choices theme={theme} label={top} value={windowSize} onChange={setWindowSize}
         options={[[3,'3M'],[6,'6M'],[12,ru ? '1Г' : '1J']]} />
-      {recent.map(row => <View key={row.month}>{metric(displayMonth(row.month),cents(row.actual))}</View>)}
-      {!recent.length && <Text style={{color:theme.muted}}>{i.noHistory}</Text>}
+      {recent.map(row => <View key={row.month}>{metric(displayMonth(row.month),row.actual === null ? null : cents(row.actual))}</View>)}
+      {!rows.length && <Text style={{color:theme.muted}}>{i.noHistory}</Text>}
     </View></GlassCard>
     <GlassCard theme={theme}><View style={stack}>
       {metric(top,rows.reduce((sum,row) => sum+cents(row.actual),0))}
+      <Text style={{color:theme.muted}}>{ru ? 'Последние 12 записей' : 'Letzte 12 Einträge'}</Text>
+      {rows.slice(-12).map(row => <View key={row.month}>{metric(displayMonth(row.month),cents(row.actual))}</View>)}
       {[...rows].reverse().map(row => <View key={row.month} style={stack}>
         {metric(displayMonth(row.month),cents(row.actual))}
         {!!row.note && <Text style={{color:theme.muted}}>{row.note}</Text>}

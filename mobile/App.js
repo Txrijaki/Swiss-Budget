@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   AppState,
   BackHandler,
@@ -19,7 +20,7 @@ import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { dashboard, newProfile, snapshot, zurichDate } from './src/core';
+import { dashboard, newProfile, newState, snapshot, zurichDate } from './src/core';
 import {
   StorageErrorBanner,
   ToastBanner,
@@ -38,6 +39,8 @@ import {
   MoreSubscreenHeader,
 } from './src/screens/MoreScreen';
 import { GoalsScreen, HistoryScreen } from './src/screens/PlanningScreens';
+import { resolveTheme } from './src/settings.mjs';
+import { I18N } from '../js/modules/i18n.mjs';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import {
   MAIN_TABS,
@@ -84,13 +87,25 @@ function SwissBudgetShell() {
   const rolloverBusyRef = useRef(false);
 
   const lang = appState?.lang === 'ru' ? 'ru' : 'de';
-  const themeMode =
-    appState?.theme === 'dark' || appState?.theme === 'light'
-      ? appState.theme
-      : systemScheme === 'dark'
-        ? 'dark'
-        : 'light';
-  const theme = PALETTES[themeMode];
+  const [reduceTransparency, setReduceTransparency] = useState(false);
+  const themeMode = resolveTheme(appState, systemScheme);
+  const appearance = appState?.nativeUi?.appearance ?? themeMode;
+  const glass = appState?.nativeUi?.glass ?? 'auto';
+  const swipe = appState?.nativeUi?.swipe ?? true;
+  const liteGlass = glass === 'lite' || (glass === 'auto' && reduceTransparency);
+  const theme = useMemo(() => ({
+    ...PALETTES[themeMode], liteGlass,
+    ...(liteGlass ? { glass: PALETTES[themeMode].panel } : {}),
+  }), [themeMode,liteGlass]);
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    let active = true;
+    AccessibilityInfo.isReduceTransparencyEnabled().then(value => {
+      if (active) setReduceTransparency(value);
+    }).catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('reduceTransparencyChanged',setReduceTransparency);
+    return () => { active = false; sub.remove(); };
+  }, []);
   const w = tr(lang);
 
   const showToast = useCallback((message) => {
@@ -285,10 +300,10 @@ function SwissBudgetShell() {
   async function handleUpdateProfile(patch) {
     return runMutation(async (dbStore) => {
       const next = dbStore.state;
-      const idx = next.profiles.findIndex(
-        (p) => p.id === next.activeProfileId,
-      );
-      if (idx >= 0) next.profiles[idx] = { ...next.profiles[idx], ...patch };
+      if (next.activeProfileId !== activeProfile.id) throw new Error('Profile changed');
+      const idx = next.profiles.findIndex(p => p.id === activeProfile.id);
+      if (idx < 0) throw new Error('Profile unavailable');
+      next.profiles[idx] = { ...next.profiles[idx], ...patch };
       await dbStore.save(next);
     }, w.toast.saved);
   }
@@ -333,12 +348,34 @@ function SwissBudgetShell() {
     });
   }
 
-  async function handleToggleTheme() {
-    await runMutation(async (dbStore) => {
-      const next = dbStore.state;
-      next.theme = themeMode === 'dark' ? 'light' : 'dark';
-      await dbStore.save(next);
+  function handleSaveAppearance(key, value) {
+    return runMutation(async db => {
+      const next = db.state;
+      next.nativeUi = { ...next.nativeUi, [key]:value };
+      if (key === 'appearance' && value !== 'system') next.theme = value;
+      await db.save(next);
     });
+  }
+
+  function handleToggleTheme() {
+    return handleSaveAppearance('appearance',themeMode === 'dark' ? 'light' : 'dark');
+  }
+
+  function handleReset() {
+    requestHoldConfirm(I18N[lang].confirmReset, async () => {
+      const reset = newState();
+      reset.lang = lang;
+      reset.profiles = [newProfile(reset.activeProfileId, lang)];
+      const done = await runMutation(db => db.replace(reset,{ expenses:[],categories:[] },[]));
+      if (done) {
+        setRoute('home');
+        setMode('actual');
+        setCreatingProfile(false);
+        setSelectedHome(null);
+        setBudgetTarget(null);
+        setJournalTarget(null);
+      }
+    }, I18N[lang].delete);
   }
 
   async function handleImportBackup(parsed) {
@@ -509,7 +546,7 @@ function SwissBudgetShell() {
           ) : route === 'home' ? (
             <HomeScreen key={activeProfile.id} theme={theme} lang={lang}
               month={selectedHome?.profileId === activeProfile.id ? selectedHome.month : month}
-              current={month} profile={activeProfile} period={period} store={store}
+              current={month} profile={activeProfile} period={period} store={store} history={appState.history}
               setMonth={target => setSelectedHome({ profileId: activeProfile.id, month: target })}
               mode={mode} onModeChange={setMode} busy={busy}
               openJournal={target => { setJournalTarget({ ...target, profileId: activeProfile.id }); setRoute('expenses'); }}
@@ -576,7 +613,7 @@ function SwissBudgetShell() {
               <SettingsScreen
                 theme={theme}
                 lang={lang}
-                themeMode={themeMode}
+                appearance={appearance} glass={glass} swipe={swipe}
                 currentPeriod={month}
                 profiles={appState.profiles}
                 activeProfile={activeProfile}
@@ -587,7 +624,7 @@ function SwissBudgetShell() {
                 onDeleteProfile={handleDeleteProfile}
                 onSavePayroll={handleSavePayroll}
                 onToggleLang={handleToggleLang}
-                onToggleTheme={handleToggleTheme}
+                onSaveAppearance={handleSaveAppearance} onReset={handleReset}
                 onImportBackup={handleImportBackup}
               />
               <GlassCard theme={theme}>
@@ -641,11 +678,11 @@ function SwissBudgetShell() {
               },
             ]}
           >
-            <BlurView
+            {!theme.liteGlass && <BlurView
               intensity={Platform.OS === 'ios' ? 40 : 20}
               tint={theme.blurTint}
               style={StyleSheet.absoluteFill}
-            />
+            />}
             {MAIN_TABS.map((id) => {
               const active = id === activeTab;
               return (

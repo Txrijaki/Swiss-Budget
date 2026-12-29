@@ -1,13 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { previousMonth, validMonth } from '../core';
+import { cents, previousMonth, validMonth } from '../core';
 import { homeGroup, homeLayout, homePeriod, homeReports } from '../home.mjs';
 import { GlassCard } from '../components/GlassCard';
 import { Action, Choices, Field, FormModal } from '../components/NativeForm';
 import { formatChf, tr } from '../i18n';
+import { historySeries, savingsWindow } from '../history.mjs';
 import { formatDate } from '../expenses.mjs';
 import { I18N } from '../../../js/modules/i18n.mjs';
 import { categoryList, INCOME, paymentDisplayName, WORDS } from '../../../js/modules/expense-labels.mjs';
+
+const explanations = {
+  actual: ['Netto + erhaltene Einnahmen − gebuchte Ausgaben.', 'Нетто + полученные доходы − фактические расходы.'],
+  budget: ['Netto + erwartete Einnahmen − Budget.', 'Нетто + ожидаемые доходы − бюджет.'],
+  total: ['Netto + erwartete Einnahmen − bezahlte und offene Verpflichtungen − zusätzliche Ausgaben.',
+    'Нетто + ожидаемые доходы − оплаченные и открытые обязательства − дополнительные расходы.'],
+};
 
 const labels = {
   overview: ['Übersicht', 'Обзор'], metrics: ['Monatsübersicht', 'Показатели месяца'],
@@ -29,6 +37,7 @@ export function HomeLayoutSettings({ theme, lang, profile, save, busy }) {
     save({ order: next, hidden });
   }
   return <View style={styles.stack}>
+    {Object.entries(explanations).map(([mode,values]) => <Text key={mode} style={{color:theme.muted}}>{tr(lang).modes[mode]} · {values[Number(ru)]}</Text>)}
     {order.map((id,index) => <View key={id} style={styles.row}>
       <View style={{ flex: 1 }}>
         <Action theme={theme} label={(hidden.includes(id) ? '○ ' : '✓ ') + labels[id][Number(ru)]}
@@ -43,10 +52,11 @@ export function HomeLayoutSettings({ theme, lang, profile, save, busy }) {
 }
 
 export function HomeScreen({ theme, lang, month, current, setMonth, profile, mode, onModeChange,
-  period, store, busy, openJournal, openBudget, openSettings, saveModel }) {
+  period, store, history, busy, openJournal, openBudget, openSettings, saveModel }) {
   const [record, setRecord] = useState(null);
   const [retry, setRetry] = useState(0);
   const [monthDraft, setMonthDraft] = useState(null);
+  const [range,setRange] = useState(3);
   const [details, setDetails] = useState(false);
   const [extra, setExtra] = useState(false);
   const native = tr(lang), w = WORDS[lang], i = I18N[lang], ru = lang === 'ru';
@@ -74,6 +84,14 @@ export function HomeScreen({ theme, lang, month, current, setMonth, profile, mod
   const change = item => majority(item.delta) + (item.delta == null ? '' : ' · ' + pct(item.percent));
   const { order, hidden } = homeLayout(profile.dashboard);
 
+  function progress(percent) {
+    if (percent == null) return null;
+    const value = Math.min(100,Math.max(0,percent));
+    return <View accessibilityRole="progressbar" accessibilityValue={{min:0,max:100,now:value}}
+      style={{height:7,borderRadius:4,overflow:'hidden',backgroundColor:theme.soft}}>
+      <View style={{height:7,width:value+'%',backgroundColor:percent > 100 ? theme.danger : theme.accent}} />
+    </View>;
+  }
   function sections() {
     const {report:r, prior, forecast, differences} = reports;
     const p = r.base?.payroll;
@@ -97,7 +115,8 @@ export function HomeScreen({ theme, lang, month, current, setMonth, profile, mod
         {details && <>{metric('Brutto',p?.gross)}{metric(labels.deductions[Number(ru)],r.deductionTotal)}
           {r.base?.payrollDetails && metric(ru ? 'Налоговый резерв' : 'Steuerrücklage',r.base.payrollDetails.reserve.amount)}
           {metric(ru ? 'Бюджет' : 'Budget',r.planned)}{metric(w.paid,r.confirmedRecurring)}
-          {metric(w.additional,r.additionalExpenses)}{metric(w.remaining,r.remaining)}</>}
+          {metric(w.additional,r.additionalExpenses)}{metric(w.remaining,r.remaining)}
+          {progress(r.planned > 0 && r.actualExpenses != null ? 100*r.actualExpenses/r.planned : null)}</>}
       </>,
       structure: r.ranked.length ? r.ranked.map(category) : empty,
       top: r.ranked.length ? r.ranked.slice(0,5).map(category) : empty,
@@ -108,14 +127,14 @@ export function HomeScreen({ theme, lang, month, current, setMonth, profile, mod
         {metric(w.remaining,r.remaining)}
         <Action theme={theme} label={ru ? 'Открыть платежи в Budget' : 'Zahlungen in Budget ansehen'} onPress={() => openBudget(month)} /></>,
       goal: <>{r.base?.goal && <>{line(r.base.goal.name,cash(r.saved) + ' / ' + cash(r.target))}
-        {line(ru ? 'Прогресс' : 'Fortschritt',pct(r.goalPercent))}
+        {line(ru ? 'Прогресс' : 'Fortschritt',pct(r.goalPercent))}{progress(r.goalPercent)}
         {metric(w.remaining,Math.max(0,r.target-r.saved))}</>}{metric(native.plannedSavings,r.plannedSavings)}</>,
       compare: <>{metric(month,r.spending)}{metric(previousMonth(month),prior.spending)}
         {line(i.expenseLegend,change(differences.total))}
         {differences.total.delta != null && differences.items.map(item => <View key={item.id}>{line(name(item.id),change(item))}</View>)}</>,
       variance: r.categories.size ? [...r.categories.values()].map(item => <View key={item.id} style={styles.stack}>
         <Action theme={theme} label={name(item.id) + ' · ' + pct(item.used)} onPress={() => openJournal({ month, category:item.id, mode })} />
-        {metric(ru ? 'План' : 'Plan',item.plan)}{metric(ru ? 'Факт' : 'Ist',item.actual)}
+        {progress(item.used)}{metric(ru ? 'План' : 'Plan',item.plan)}{metric(ru ? 'Факт' : 'Ist',item.actual)}
         {line(ru ? 'Отклонение' : 'Abweichung',change(item))}{metric(w.remaining,item.remaining)}
       </View>) : empty,
       deductions: <>{[['AHV / IV / EO','ahvIveo'],['ALV','alv'],[i.taxDeduction,'tax'],['NBU','nbu'],['BVG','bvg'],[i.otherDeduct,'other']]
@@ -145,6 +164,12 @@ export function HomeScreen({ theme, lang, month, current, setMonth, profile, mod
         {forecast.balance == null && text(i.forecastIncomplete)}
       </View></GlassCard>
       {visible.filter(id => homeGroup(id) !== 'extra').map(block)}
+      <GlassCard theme={theme}><View style={styles.stack}>
+        <Choices theme={theme} label={ru ? 'История накоплений' : 'Sparverlauf'} options={[[3,'3M'],[6,'6M'],[12,ru?'1Г':'1J']]}
+          value={range} onChange={setRange} />
+        {savingsWindow(historySeries(history,profile.id),month,range).map(row =>
+          <View key={row.month}>{metric(row.month,row.actual === null ? null : cents(row.actual))}</View>)}
+      </View></GlassCard>
       {!!extraBlocks.length && <Action theme={theme} label={i.financialDetails} selected={extra} onPress={() => setExtra(!extra)} />}
       {extra && extraBlocks.map(block)}
     </>;
@@ -156,6 +181,7 @@ export function HomeScreen({ theme, lang, month, current, setMonth, profile, mod
       <Action theme={theme} label={ru ? 'Настроить Home' : 'Home anpassen'} onPress={openSettings} />
     </View>
     <Choices theme={theme} label={ru ? 'Режим' : 'Ansicht'} options={Object.entries(native.modes)} value={mode} onChange={onModeChange} />
+    {text(explanations[mode][Number(ru)])}
     {reports ? sections() : selected?.error ?
       <Action theme={theme} label={native.errors.readError + ' ↻'} onPress={() => setRetry(retry + 1)} /> : text('…')}
     {monthDraft !== null && <FormModal theme={theme} title={ru ? 'Месяц' : 'Monat'} onClose={() => setMonthDraft(null)}
